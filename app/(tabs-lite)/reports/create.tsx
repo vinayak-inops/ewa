@@ -5,13 +5,12 @@ import { Alert, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { authedFetch } from '@/hooks/api/authed-fetch';
+import { getApiBaseUrl } from '@/constants/api';
 import { BasicInformation } from './_components/basic-information';
 import { SelectReports } from './_components/select-reports';
 import { StepIndicator } from './_components/step-indicator';
 import { TableFilterSection } from './_components/table-filter-section';
 import { TableMenuItem, EMPTY_FILTER_DATA, TableType } from './_components/types';
-
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 
 const TABLE_MENU_ITEMS: TableMenuItem[] = [
   { id: 'subsidiaries',       label: 'Subsidiaries',       icon: 'git-branch-outline',   parent: 'organization' },
@@ -102,7 +101,7 @@ export default function CreateReportScreen() {
         employeeID: filterData.contractEmployees,
       };
 
-      const response = await authedFetch(`${API_BASE}/api/command/attendance/reports`, {
+      const response = await authedFetch(`${getApiBaseUrl()}/api/command/attendance/reports`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

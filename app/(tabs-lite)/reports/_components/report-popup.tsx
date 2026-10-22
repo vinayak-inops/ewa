@@ -12,13 +12,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { authedFetch } from '@/hooks/api/authed-fetch';
+import { getApiBaseUrl } from '@/constants/api';
 import { BasicInformation } from './basic-information';
 import { SelectReports } from './select-reports';
 import { StepIndicator } from './step-indicator';
 import { TableFilterSection } from './table-filter-section';
 import { EMPTY_FILTER_DATA, TableMenuItem, TableType } from './types';
-
-const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -153,7 +152,7 @@ export function ReportPopup({
         employeeID: filterData.contractEmployees,
       };
 
-      const response = await authedFetch(`${API_BASE}/api/command/attendance/reports`, {
+      const response = await authedFetch(`${getApiBaseUrl()}/api/command/attendance/reports`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

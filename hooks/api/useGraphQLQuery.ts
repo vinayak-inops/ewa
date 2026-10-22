@@ -1,8 +1,8 @@
 import { authedFetch } from '@/hooks/api/authed-fetch'
+import { getApiBaseUrl } from '@/constants/api'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? ''
-const GRAPHQL_URL = process.env.EXPO_PUBLIC_GRAPHQL_URL ?? `${API_BASE_URL}/graphql`
+const getGraphQLUrl = () => process.env.EXPO_PUBLIC_GRAPHQL_URL ?? `${getApiBaseUrl()}/graphql`
 
 export type UseGraphQLQueryOptions<TData, TVariables> = {
   query: string
@@ -44,7 +44,7 @@ export function useGraphQLQuery<TData = any, TVariables = Record<string, unknown
       setLoading(true)
       setError(null)
 
-      const response = await authedFetch(GRAPHQL_URL, {
+      const response = await authedFetch(getGraphQLUrl(), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

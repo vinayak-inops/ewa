@@ -1,7 +1,9 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-const BFF_BASE = (process.env.EXPO_PUBLIC_API_BASE_URL ?? '').replace(/\/+$/, '');
+import { getApiBaseUrl } from '@/constants/api';
+
+const getBffBase = () => getApiBaseUrl();
 const USER_PROFILE_KEY   = 'ewa_bff_user_profile';
 const SESSION_COOKIE_KEY = 'ewa_bff_session_cookie';
 const XSRF_COOKIE_KEY    = 'ewa_bff_xsrf_cookie';
@@ -91,8 +93,8 @@ export async function ensureCsrf(): Promise<string> {
 
 export async function fetchCsrf(): Promise<string> {
   await ensureSessionLoaded();
-  console.log('[BFF] fetchCsrf → GET', `${BFF_BASE}/bff/csrf`);
-  const res = await fetch(`${BFF_BASE}/bff/csrf`, {
+  console.log('[BFF] fetchCsrf → GET', `${getBffBase()}/bff/csrf`);
+  const res = await fetch(`${getBffBase()}/bff/csrf`, {
     credentials: 'include',
     headers: { ...buildCookieHeader() },
   });
@@ -130,11 +132,11 @@ export async function bffLogin(username: string, password: string): Promise<BffU
     'X-XSRF-TOKEN': csrfToken!,
     ...buildCookieHeader(),
   };
-  console.log('[BFF] bffLogin → POST', `${BFF_BASE}/bff/login`);
+  console.log('[BFF] bffLogin → POST', `${getBffBase()}/bff/login`);
   console.log('[BFF] bffLogin request headers:', requestHeaders);
   console.log('[BFF] bffLogin request body:', { username, password: '***' });
 
-  const res = await fetch(`${BFF_BASE}/bff/login`, {
+  const res = await fetch(`${getBffBase()}/bff/login`, {
     method: 'POST',
     credentials: 'include',
     headers: requestHeaders,
@@ -164,7 +166,7 @@ export async function bffLogin(username: string, password: string): Promise<BffU
 export async function bffGetUser(): Promise<BffUserProfile | null> {
   try {
     await ensureSessionLoaded();
-    const res = await fetch(`${BFF_BASE}/bff/user`, {
+    const res = await fetch(`${getBffBase()}/bff/user`, {
       credentials: 'include',
       headers: { ...buildCookieHeader() },
     });
@@ -186,7 +188,7 @@ export async function bffLogout(): Promise<void> {
     try { await fetchCsrf(); } catch { /* best effort */ }
   }
   try {
-    await fetch(`${BFF_BASE}/bff/logout`, {
+    await fetch(`${getBffBase()}/bff/logout`, {
       method: 'POST',
       credentials: 'include',
       headers: {

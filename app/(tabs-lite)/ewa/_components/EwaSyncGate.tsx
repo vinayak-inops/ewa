@@ -5,6 +5,7 @@ import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View
 import { useGetRequest } from '@/hooks/api/useGetRequest';
 import { usePostRequest } from '@/hooks/api/usePostRequest';
 import { getBffUserProfile } from '@/hooks/auth/bff-session';
+import { getApiBaseUrl } from '@/constants/api';
 
 type SyncDetail = {
   _id: string;
@@ -34,7 +35,7 @@ function getAppOrigin(): string {
   const envUrl = (process.env.EXPO_PUBLIC_NEXTAUTH_URL ?? '').trim();
   if (envUrl) return envUrl.replace(/\/+$/, '');
   if (Platform.OS === 'web' && typeof window !== 'undefined') return window.location.origin;
-  return process.env.EXPO_PUBLIC_API_BASE_URL?.replace(/\/+$/, '') ?? '';
+  return getApiBaseUrl();
 }
 
 export function EwaSyncGate({ children }: Props) {

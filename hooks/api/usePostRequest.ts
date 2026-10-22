@@ -1,9 +1,8 @@
 import { useState } from 'react';
 
 import { getBffUserProfile, ensureCsrf, ensureSessionLoaded, getSessionCookieHeaders } from '@/hooks/auth/bff-session';
+import { getApiBaseUrl } from '@/constants/api';
 import { handleUnauthorized } from './authed-fetch';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 
 
 type SupportedFile = File | Blob;
@@ -31,7 +30,7 @@ export type UsePostRequestResult<T> = {
 function toAbsoluteUrl(url: string) {
   return url.startsWith('http://') || url.startsWith('https://')
     ? url
-    : `${API_BASE_URL}/api/command/attendance/${url}`;
+    : `${getApiBaseUrl()}/api/command/attendance/${url}`;
 }
 
 function appendFormValue(formData: FormData, key: string, value: unknown) {
@@ -64,7 +63,7 @@ export function usePostRequest<T>({
   const post = async (postData?: Record<string, unknown> | unknown) => {
     const requestUrl = toAbsoluteUrl(url);
 
-    if (!requestUrl || (!url.startsWith('http') && !API_BASE_URL)) {
+    if (!requestUrl || (!url.startsWith('http') && !getApiBaseUrl())) {
       const missingBaseUrlError = new Error(
         'Missing API base URL. Set EXPO_PUBLIC_API_BASE_URL or pass absolute URL.'
       );
@@ -145,7 +144,7 @@ export function usePostRequest<T>({
 
         xhr.onload = () => {
 
-          if (xhr.status === 401 || xhr.status === 403) {
+          if (xhr.status === 401) {
             handleUnauthorized().finally(() => resolve(null as T));
             return;
           }

@@ -28,14 +28,14 @@ import {
   View
 } from 'react-native';
 
-import { ensureSessionLoaded, getSessionCookieHeaders } from '@/hooks/auth/bff-session';
-import { handleUnauthorized } from '@/hooks/api/authed-fetch';
+import { authedFetch } from '@/hooks/api/authed-fetch';
+import { getBffUserProfile } from '@/hooks/auth/bff-session';
 
+import { getApiBaseUrl } from '@/constants/api';
 import { FaceCamera } from './FaceCamera';
 
 const { height: SCREEN_H } = Dimensions.get('window');
-const API_BASE  = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
-const PUNCH_URL = `${API_BASE}/api/command/attendance/punch/validate`;
+const getPunchUrl = () => `${getApiBaseUrl()}/api/command/attendance/punch/validate`;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -108,13 +108,39 @@ async function requestLocation(): Promise<GeoCoords> {
 
 // ─── API call ─────────────────────────────────────────────────────────────────
 
+function dataUriToBlob(dataUri: string): Blob {
+  try {
+    const parts = dataUri.split(',');
+    const base64 = parts[1] || parts[0];
+    const mimeMatch = parts[0]?.match(/:(.*?);/);
+    const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+    const binary = atob(base64);
+    const array = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      array[i] = binary.charCodeAt(i);
+    }
+    return new Blob([array], { type: mime });
+  } catch (err) {
+    console.warn('[FaceAttendance] Failed to convert base64 to Blob:', err);
+    return new Blob([], { type: 'image/jpeg' });
+  }
+}
+
 async function submitPunch(opts: {
   base64Image: string;
-  employeeID:  string;
-  tenantCode:  string;
+  employeeID?: string;
+  tenantCode?: string;
   geo:         GeoCoords;
 }): Promise<PunchResponse> {
-  const { base64Image, employeeID, tenantCode, geo } = opts;
+  let { base64Image, employeeID, tenantCode, geo } = opts;
+
+  if (!employeeID || !tenantCode) {
+    const profile = await getBffUserProfile();
+    if (profile) {
+      if (!employeeID) employeeID = profile.username;
+      if (!tenantCode) tenantCode = profile.tenantCode;
+    }
+  }
 
   const now      = new Date();
   const ist      = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
@@ -126,31 +152,32 @@ async function submitPunch(opts: {
     collectionName: 'mobile_attendance_punches',
     event:          '',
     id:             '',
-    data: { employeeID, dateTime, latitude: geo.latitude, longitude: geo.longitude, accuracy: geo.accuracy },
+    data: { employeeID: employeeID || '', dateTime, latitude: geo.latitude, longitude: geo.longitude, accuracy: geo.accuracy },
   });
 
-  // React Native's fetch() does not support data: URIs on Android —
-  // use the {uri, name, type} object form instead, which the native
-  // FormData implementation handles correctly on both iOS and Android.
   const form = new FormData();
   form.append('event', eventJson);
-  form.append('punchPhoto', { uri: base64Image, name: 'punch.jpg', type: 'image/jpeg' } as any);
 
-  await ensureSessionLoaded();
-  const res = await fetch(PUNCH_URL, {
-    method:      'POST',
-    credentials: 'include',
-    headers:     { ...getSessionCookieHeaders(), 'X-user': 'default-user', 'X-Tenant': tenantCode || 'default' },
-    body:        form,
-  });
-
-  if (res.status === 401 || res.status === 403) {
-    await handleUnauthorized();
-    throw new Error(`Session expired (${res.status}). Please log in again.`);
+  if (Platform.OS === 'web') {
+    form.append('punchPhoto', dataUriToBlob(base64Image), 'punch.jpg');
+  } else {
+    form.append('punchPhoto', { uri: base64Image, name: 'punch.jpg', type: 'image/jpeg' } as any);
   }
+
+  const res = await authedFetch(getPunchUrl(), {
+    method: 'POST',
+    headers: {
+      'X-user': employeeID || 'default-user',
+      'X-Tenant': tenantCode || 'default',
+    },
+    body: form,
+  });
 
   if (!res.ok) {
     const body = await res.text().catch(() => '');
+    if (res.status === 403) {
+      throw new Error(`Forbidden (403): ${body || 'You do not have permission to punch attendance.'}`);
+    }
     throw new Error(`Server ${res.status}: ${body || res.statusText}`);
   }
 
@@ -203,10 +230,11 @@ export function FaceAttendanceModal({
       if (msg.type === 'photo' && msg.data) {
         try {
           setState('uploading');
+          const profile = await getBffUserProfile();
           const result = await submitPunch({
             base64Image: msg.data,
-            employeeID:  '',
-            tenantCode:  '',
+            employeeID:  profile?.username || '',
+            tenantCode:  profile?.tenantCode || '',
             geo,
           });
           setPunchResult(result);
@@ -550,9 +578,9 @@ export function FaceAttendanceButton() {
                 Location Required
               </Text>
               <Text className="text-xs text-orange-600 leading-[17px]">
-                {isPermanent
-                  ? 'Location is permanently blocked. Open your device Settings to allow it.'
-                  : locErrMsg}
+                {locErrMsg || (Platform.OS === 'web'
+                  ? 'Location is blocked by your browser. Click the lock/settings icon in the address bar to allow location.'
+                  : 'Location is permanently blocked. Open your device Settings to allow it.')}
               </Text>
             </View>
           </View>

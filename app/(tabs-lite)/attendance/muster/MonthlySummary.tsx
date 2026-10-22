@@ -40,12 +40,12 @@ function firstStr(rec: AttendanceRow, keys: string[]): string {
   return '';
 }
 
-/** minutes → "H:MM" */
+/** minutes → "Xh XXm" */
 function minsToHHMM(totalMins: number): string {
   const safe = Math.max(0, Math.round(totalMins));
   const h = Math.floor(safe / 60);
   const m = safe % 60;
-  return `${h}:${String(m).padStart(2, '0')}`;
+  return m > 0 ? `${h}h ${String(m).padStart(2, '0')}m` : `${h}h`;
 }
 
 // ─── DashedLine ───────────────────────────────────────────────────────────────
@@ -80,15 +80,55 @@ function Tile({ value, label, labelColor }: TileProps) {
         elevation:     1,
       }}
     >
-      {/* Value — same dark color for all tiles */}
       <Text className="text-[26px] font-extrabold text-slate-800 leading-[30px] tabular-nums tracking-[-0.5px] text-center">
         {value}
       </Text>
-      {/* Label — accent color (runtime prop) */}
       <Text
         className="text-[11px] font-semibold text-center leading-[15px]"
         style={{ color: labelColor }}
       >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+// ─── Hours tile — shows "56h" and "26m" on two lines ─────────────────────────
+
+type HoursTileProps = {
+  hours:   number;
+  minutes: number;
+  label:   string;
+};
+
+function HoursTile({ hours, minutes, label }: HoursTileProps) {
+  const hasValue = hours > 0 || minutes > 0;
+  return (
+    <View
+      className="flex-1 bg-white rounded-2xl border border-gray-200 py-5 px-2 items-center justify-center gap-1.5"
+      style={{
+        shadowColor:   '#CBD5E1',
+        shadowOffset:  { width: 0, height: 1 },
+        shadowOpacity: 0.12,
+        shadowRadius:  4,
+        elevation:     1,
+      }}
+    >
+      {hasValue ? (
+        <View className="flex-row items-baseline gap-0.5">
+          <Text className="text-[26px] font-extrabold text-slate-800 leading-[30px] tabular-nums tracking-[-0.5px]">
+            {`${hours}h`}
+          </Text>
+          <Text className="text-[18px] font-bold text-slate-500 leading-[26px] tabular-nums tracking-[-0.3px]">
+            {` ${String(minutes).padStart(2, '0')}m`}
+          </Text>
+        </View>
+      ) : (
+        <Text className="text-[26px] font-extrabold text-slate-800 leading-[30px] text-center">
+          {'—'}
+        </Text>
+      )}
+      <Text className="text-[11px] font-semibold text-center leading-[15px] text-[#111827]">
         {label}
       </Text>
     </View>
@@ -136,22 +176,47 @@ export function MonthlySummary({ attendanceRows, selectedMonth }: Props) {
     let otMins          = 0;
     let leaveDays       = 0;
 
-    for (const row of attendanceRows) {
-      const leaveCode = firstStr(row, ['leaveCode','leave_code','leave','leaveId']).toUpperCase();
+    const seenDates = new Set<string>();
 
-      hoursWorkedMins += parseNum(row.hoursWorked);
-      otMins          += parseNum(row.otHours);
+    console.log(`[MonthlySummary] ── START calculation ── total rows: ${attendanceRows.length}`);
+
+    for (const row of attendanceRows) {
+      const date = String(
+        row.date ?? row.attendanceDate ?? row.attendanceOn ?? row.shiftDate ?? ''
+      ).trim();
+
+      if (date && seenDates.has(date)) {
+        console.log(`[MonthlySummary] SKIPPED duplicate date=${date}`);
+        continue;
+      }
+      if (date) seenDates.add(date);
+
+      const leaveCode  = firstStr(row, ['leaveCode','leave_code','leave','leaveId']).toUpperCase();
+      const dayMins    = parseNum(row.hoursWorked);
+      const dayOtMins  = parseNum(row.otHours);
+
+      hoursWorkedMins += dayMins;
+      otMins          += dayOtMins;
+
+      console.log(
+        `[MonthlySummary] date=${date || '—'}` +
+        ` | raw=${row.hoursWorked}min` +
+        ` | day=${minsToHHMM(dayMins)}` +
+        ` | runningTotal=${minsToHHMM(hoursWorkedMins)}`
+      );
 
       if (leaveCode && leaveCode !== '-' && leaveCode !== '0' && leaveCode !== '00') {
         leaveDays++;
       }
     }
 
-    const totalHours   = Math.round(hoursWorkedMins / 60);
-    const hoursDisplay = totalHours > 0 ? String(totalHours) : '—';
+    const hoursH       = Math.floor(hoursWorkedMins / 60);
+    const hoursM       = hoursWorkedMins % 60;
     const otDisplay    = otMins > 0 ? minsToHHMM(otMins) : '—';
 
-    return { hoursDisplay, otDisplay, leaveDays };
+    console.log(`[MonthlySummary] ── FINAL ── totalMins=${hoursWorkedMins} → ${hoursH}h ${hoursM}m`);
+
+    return { hoursH, hoursM, otDisplay, leaveDays };
   }, [attendanceRows]);
 
   // Always render the section (even while loading) so layout doesn't jump.
@@ -174,7 +239,7 @@ export function MonthlySummary({ attendanceRows, selectedMonth }: Props) {
 
       {/* ── Tile row ── */}
       <View className="flex-row gap-2.5">
-        <Tile value={stats.hoursDisplay}       label="Hours worked" labelColor="#111827" />
+        <HoursTile hours={stats.hoursH} minutes={stats.hoursM} label="Hours worked" />
         <Tile value={stats.otDisplay}          label="OT hours"     labelColor="#111827" />
         <Tile value={String(stats.leaveDays)}  label="Leave days"   labelColor="#111827" />
       </View>

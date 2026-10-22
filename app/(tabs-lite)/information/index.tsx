@@ -73,6 +73,8 @@ export default function LiteInformationScreen() {
   const isRedirectingRef = useRef(false);
   const pendingWithdrawalAmount = useRef(0);
   const pendingRequestReference = useRef<string | null>(null);
+  const [employeeId, setEmployeeId] = useState('');
+  const [tenantCode, setTenantCode] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
@@ -87,6 +89,19 @@ export default function LiteInformationScreen() {
   } | null>(null);
   const [createdRequestId, setCreatedRequestId] = useState<string | null>(null);
   const [showAutoStatus, setShowAutoStatus] = useState(false);
+
+  const currentMonthNumber = useMemo(() => new Date().getMonth() + 1, []);
+  const currentYearNumber = useMemo(() => new Date().getFullYear(), []);
+
+  useEffect(() => {
+    const run = async () => {
+      const profile = await getBffUserProfile();
+      if (!profile) return;
+      setEmployeeId(profile.username);
+      setTenantCode(profile.tenantCode);
+    };
+    void run();
+  }, []);
 
   const resetFormState = useCallback(() => {
     setSuccessState(null);
@@ -110,8 +125,11 @@ export default function LiteInformationScreen() {
   useFocusEffect(
     useCallback(() => {
       resetFormState();
+      if (employeeId && tenantCode) {
+        void refetchAvailableBalance();
+      }
       return () => { resetFormState(); };
-    }, [resetFormState])
+    }, [resetFormState, employeeId, tenantCode])
   );
 
   const numericAmount = Number.isFinite(Number(amount)) ? Number(amount) : 0;
@@ -162,9 +180,14 @@ export default function LiteInformationScreen() {
   const { refetch: refetchAvailableBalance } = useGetRequest<any[]>({
     url: 'EWA_allowed_withdrawl/search',
     method: 'POST',
-    data: [],
-    enabled: true,
-    dependencies: [],
+    data: [
+      { field: 'employeeID', value: employeeId, operator: 'eq' },
+      { field: 'tenantCode', value: tenantCode, operator: 'eq' },
+      { field: 'month', value: currentMonthNumber, operator: 'eq' },
+      { field: 'year', value: currentYearNumber, operator: 'eq' },
+    ],
+    enabled: Boolean(employeeId && tenantCode),
+    dependencies: [employeeId, tenantCode],
     onSuccess: (data) => {
       if (Array.isArray(data) && data.length > 0) {
         setEwaSummary(data[0]);
@@ -281,14 +304,12 @@ export default function LiteInformationScreen() {
             id={successState._id}
             title="Request submitted"
             message="Your withdrawal request has been created successfully. We will process it as soon as possible."
-            referenceLabel="Request ID"
-            referenceValue={successState.reference || '-'}
             amountLabel="Amount"
             amountValue={successState.amount}
             balanceLabel="Available Balance"
             balanceValue={availableBalance}
             employeeLabel="Employee ID"
-            employeeValue="-"
+            employeeValue={employeeId || '-'}
             reasonLabel="Reason"
             reasonValue={successState.reason || 'Not provided'}
             workflowState={successState.workflowState}

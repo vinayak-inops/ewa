@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getBffUserProfile } from '@/hooks/auth/bff-session';
+import { getApiBaseUrl } from '@/constants/api';
 import { authedFetch } from './authed-fetch';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 const CACHE_DURATION_MS = 5 * 60 * 1000;
 const DEBOUNCE_MS = 300;
 
@@ -52,7 +51,7 @@ function toQueryString(params?: Record<string, string | number | boolean | null 
 function toAbsoluteUrl(url: string, params?: Record<string, string | number | boolean | null | undefined>) {
   const base = url.startsWith('http://') || url.startsWith('https://')
     ? url
-    : `${API_BASE_URL}/api/query/attendance/${url}`;
+    : `${getApiBaseUrl()}/api/query/attendance/${url}`;
 
   const query = toQueryString(params);
   return query ? `${base}${base.includes('?') ? '&' : '?'}${query}` : base;
@@ -108,7 +107,7 @@ export function useGetRequest<T>({
   const fetchData = useCallback(
     async (forceFetch = false) => {
       if (!enabled) return;
-      if (!requestUrl || (!url.startsWith('http') && !API_BASE_URL)) {
+      if (!requestUrl || (!url.startsWith('http') && !getApiBaseUrl())) {
         const missingBaseUrlError = new Error(
           'Missing API base URL. Set EXPO_PUBLIC_API_BASE_URL or pass absolute URL.'
         );
@@ -148,8 +147,8 @@ export function useGetRequest<T>({
           body: normalizedMethod === 'GET' ? undefined : JSON.stringify(normalizedRequestData ?? {}),
         });
 
-        // authedFetch handles 401/403 internally (clears session + redirects)
-        if (response.status === 401 || response.status === 403) return;
+        // authedFetch handles 401 internally (clears session + redirects)
+        if (response.status === 401) return;
 
         if (!response.ok) {
           let body = '';

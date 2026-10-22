@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_SPACER_HEIGHT, ScreenHeader } from '@/components/ui/ScreenHeader';
 import { useGetRequest } from '@/hooks/api/useGetRequest';
+import { useSelector } from 'react-redux';
+import { RootState } from '@/store';
 import { DaySummary } from './muster/DaySummary';
 import { MonthlySummary } from './muster/MonthlySummary';
 import { PunchRecords, buildAttendanceDetail, type AttendanceDetail } from './muster/PunchRecords';
@@ -418,6 +420,7 @@ export default function LiteAttendanceScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { mode, id } = useLocalSearchParams<{ mode?: string; id?: string }>();
+  const employeeId = useSelector((s: RootState) => s.role.employeeId) ?? '';
 
   const viewAllMode = mode === 'all' && Boolean(id);
   const today = useMemo(() => new Date(), []);
@@ -454,10 +457,11 @@ export default function LiteAttendanceScreen() {
     data: [
       { field: 'month',      value: selectedMonthNumber, operator: 'eq' },
       { field: 'year',       value: selectedYearNumber,  operator: 'eq' },
+      { field: 'employeeID', value: employeeId,          operator: 'eq' },
     ],
-    enabled: Boolean(isFocused),
+    enabled: Boolean(isFocused && employeeId),
     // ↓ year added so navigating across years also triggers a re-fetch
-    dependencies: [selectedMonthNumber, selectedYearNumber, isFocused],
+    dependencies: [selectedMonthNumber, selectedYearNumber, isFocused, employeeId],
     onSuccess: (data) => {
       const rows = normalizeAttendanceRows(data);
       setAttendanceRows(rows);
@@ -475,10 +479,12 @@ export default function LiteAttendanceScreen() {
     url: ATTENDANCE_SEARCH_URL,
     method: 'POST',
     data: [
-      { field: 'month', value: currentMonthNumber, operator: 'eq' },
+      { field: 'month',      value: currentMonthNumber, operator: 'eq' },
+      { field: 'year',       value: currentYearNumber,  operator: 'eq' },
+      { field: 'employeeID', value: employeeId,         operator: 'eq' },
     ],
-    enabled: Boolean(isFocused && currentMonthDataNeeded),
-    dependencies: [currentMonthNumber, currentMonthDataNeeded, isFocused],
+    enabled: Boolean(isFocused && currentMonthDataNeeded && employeeId),
+    dependencies: [currentMonthNumber, currentMonthDataNeeded, isFocused, employeeId],
     onSuccess: (data) => {
       setCurrentMonthAttendanceRows(normalizeAttendanceRows(data));
     },
@@ -642,9 +648,6 @@ export default function LiteAttendanceScreen() {
 
       {/* Dark spacer — keeps content below the absolute header */}
       <View style={{ height: HEADER_SPACER_HEIGHT(insets.top) }} />
-
-      {/* ── Monthly Hours Card ── */}
-      {/* <MonthlyHoursCard totalMinutes={totalMonthMinutes} /> */}
 
       {/* ── Sheet wrapper ── */}
       <View className="flex-1 bg-[#f8fafc] overflow-hidden">

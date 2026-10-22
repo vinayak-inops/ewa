@@ -11,10 +11,10 @@ import {
 } from 'react-native';
 
 import { authedFetch } from '@/hooks/api/authed-fetch';
+import { getApiBaseUrl } from '@/constants/api';
 import { useUserEntitlement, type UserEntitlement } from '@/hooks/api/useUserEntitlement';
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
-const GRAPHQL_URL = process.env.EXPO_PUBLIC_GRAPHQL_URL ?? `${API_BASE_URL}/graphql`;
+const getGraphQLUrl = () => process.env.EXPO_PUBLIC_GRAPHQL_URL ?? `${getApiBaseUrl()}/graphql`;
 
 // ── Inline userEntitlement arg builder (schema has no $variable for this) ────
 
@@ -129,7 +129,7 @@ export function EmployeeSearchField({
 
     try {
       setLoading(true);
-      const res = await authedFetch(GRAPHQL_URL, {
+      const res = await authedFetch(getGraphQLUrl(), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { authedFetch } from '@/hooks/api/authed-fetch';
+import { getApiBaseUrl } from '@/constants/api';
 
 export interface HierarchyData {
   _id?: string;
@@ -29,8 +30,6 @@ const initialState: HierarchyState = {
   data: null,
 };
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
-
 export const fetchHierarchy = createAsyncThunk(
   'hierarchy/fetch',
   async (
@@ -38,7 +37,7 @@ export const fetchHierarchy = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const res = await authedFetch(`${API_BASE_URL}/api/query/attendance/userEntitlements/search`, {
+      const res = await authedFetch(`${getApiBaseUrl()}/api/query/attendance/userEntitlements/search`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

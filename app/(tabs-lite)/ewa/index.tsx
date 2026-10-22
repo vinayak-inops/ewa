@@ -16,7 +16,9 @@ import {
   formatAppliedDate,
   formatCurrency,
   hasDataObject,
+  isMongoIdOrUuid,
   parseNumericValue,
+  resolveTransactionTitle,
   truncateReference,
   type WithdrawalTransaction,
 } from './_utils/ewa-formatters';
@@ -50,12 +52,17 @@ export default function EwaScreen() {
     }, [employeeId, tenantCode])
   );
 
+  const currentMonthNumber = useMemo(() => new Date().getMonth() + 1, []);
+  const currentYearNumber = useMemo(() => new Date().getFullYear(), []);
+
   const { refetch: refetchSummary } = useGetRequest<any[]>({
     url: 'EWA_allowed_withdrawl/search',
     method: 'POST',
     data: [
       { field: 'employeeID', value: employeeId, operator: 'eq' },
       { field: 'tenantCode', value: tenantCode, operator: 'eq' },
+      { field: 'month', value: currentMonthNumber, operator: 'eq' },
+      { field: 'year', value: currentYearNumber, operator: 'eq' },
     ],
     enabled: Boolean(employeeId && tenantCode),
     dependencies: [employeeId, tenantCode],
@@ -97,12 +104,13 @@ export default function EwaScreen() {
         })
         .map((item, index) => ({
           id: String(item._id ?? item.id ?? `withdrawal-${index}`),
-          reference: truncateReference(item._id ?? item.id ?? `Request ${index + 1}`),
+          reference: resolveTransactionTitle(item),
           appliedDate: formatAppliedDate(item.createdOn ?? item.date ?? item.createdAt ?? item.applyDate),
           amount: formatCurrency(item.amount),
           numericAmount: parseNumericValue(item.amount),
           createdAt: String(item.createdOn ?? item.date ?? item.createdAt ?? item.applyDate ?? ''),
           workflowState: item.workflowState,
+          reason: typeof item.reason === 'string' ? item.reason : undefined,
         }));
 
       setTransactions(mapped);
@@ -133,8 +141,6 @@ export default function EwaScreen() {
           <AnimatedSuccessState
             title="Request Status"
             message="This is the saved withdrawal request status for your selected transaction."
-            referenceLabel="Request ID"
-            referenceValue={selectedTransaction.reference}
             id={selectedTransaction.id}
             amountLabel="Amount"
             amountValue={selectedTransaction.amount}

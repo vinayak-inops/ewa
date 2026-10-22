@@ -4,8 +4,7 @@ import { RolePermission, setPermissions, setPermissionsError, setPermissionsLoad
 import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { authedFetch } from './authed-fetch';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
+import { getApiBaseUrl } from '@/constants/api';
 
 export function useRolePermissions() {
   const dispatch = useDispatch<AppDispatch>();
@@ -30,7 +29,7 @@ export function useRolePermissions() {
           ...(org ? [{ field: 'tenantCode', value: org, operator: 'eq' }] : []),
         ];
 
-        const res = await authedFetch(`${API_BASE_URL}/api/query/attendance/role_permissions/search`, {
+        const res = await authedFetch(`${getApiBaseUrl()}/api/query/attendance/role_permissions/search`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify(body),

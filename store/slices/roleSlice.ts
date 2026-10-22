@@ -2,6 +2,7 @@ import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { extractEntitlementRole } from '@/utils/jwt';
 import { BffUserProfile, getBffUserProfile } from '@/hooks/auth/bff-session';
 import { authedFetch } from '@/hooks/api/authed-fetch';
+import { getApiBaseUrl } from '@/constants/api';
 
 export type RolePermission = {
   entitlementCode?: string;
@@ -77,8 +78,6 @@ export const initializeRoleFromBffProfile = createAsyncThunk(
   }
 );
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
-
 export const fetchRolePermissions = createAsyncThunk(
   'role/fetchPermissions',
   async ({ roleType, org }: { roleType: string; org: string | null }, { rejectWithValue }) => {
@@ -91,7 +90,7 @@ export const fetchRolePermissions = createAsyncThunk(
         ...(org ? [{ field: 'tenantCode', value: org, operator: 'eq' }] : []),
       ];
 
-      const res = await authedFetch(`${API_BASE_URL}/api/query/attendance/role_permissions/search`, {
+      const res = await authedFetch(`${getApiBaseUrl()}/api/query/attendance/role_permissions/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(body),

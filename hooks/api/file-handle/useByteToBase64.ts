@@ -1,4 +1,5 @@
 import { authedFetch } from '@/hooks/api/authed-fetch'
+import { getApiBaseUrl } from '@/constants/api'
 import { useState } from 'react'
 
 interface ByteToBase64Result {
@@ -31,8 +32,7 @@ export const useByteToBase64 = (options: UseByteToBase64Options = {}) => {
     setError(null)
 
     try {
-      const baseUrl = process.env.EXPO_PUBLIC_API_BASE_URL ?? ''
-      const url = `${baseUrl}/api/query/attendance/document?path=${encodeURIComponent(serverPath)}`
+      const url = `${getApiBaseUrl()}/api/query/attendance/document?path=${encodeURIComponent(serverPath)}`
 
       const response = await authedFetch(url, {
         headers: { Accept: 'application/json' },

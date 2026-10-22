@@ -5,56 +5,23 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { AnimatedSuccessState } from '@/components/ui/animated-success-state';
 import { useGetRequest } from '@/hooks/api/useGetRequest';
+import {
+  formatAppliedDate,
+  formatCurrency,
+  isMongoIdOrUuid,
+  normalizeWorkflowState,
+  parseNumericValue,
+  resolveTransactionTitle,
+  type WithdrawalTransaction,
+} from '../ewa/_utils/ewa-formatters';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type StatusFilter = 'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED' | 'FAILED';
-
-type WithdrawalTransaction = {
-  id: string;
-  reference: string;
-  appliedDate: string;
-  amount: string;
-  createdAt: string;
-  workflowState?: unknown;
-};
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function hasDataObject(value: unknown) {
   return Boolean(value && typeof value === 'object' && Object.keys(value as Record<string, unknown>).length > 0);
-}
-
-
-function formatCurrency(value?: unknown) {
-  const numericValue =
-    typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
-  if (Number.isNaN(numericValue)) return 'Rs. 0';
-  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 })
-    .format(numericValue)
-    .replace('₹', 'Rs. ');
-}
-
-function formatAppliedDate(value?: unknown) {
-  if (typeof value !== 'string' || value.trim() === '') return 'Date not available';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-function truncateReference(value?: unknown, maxLength = 15) {
-  const text = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
-  if (!text) return 'Request';
-  if (text.length <= maxLength) return text;
-  return `${text.slice(0, maxLength)}...`;
-}
-
-function normalizeWorkflowState(value?: unknown) {
-  if (typeof value === 'string') return value.toUpperCase();
-  if (value && typeof value === 'object' && 'value' in (value as Record<string, unknown>)) {
-    const raw = (value as Record<string, unknown>).value;
-    return typeof raw === 'string' ? raw.toUpperCase() : '';
-  }
-  return '';
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
@@ -79,6 +46,47 @@ export default function AllTransactionsScreen() {
     setTransactions([]);
     setTotalCount(0);
   }, [activeTab]);
+
+  const getStatusInfo = (rawState?: unknown) => {
+    const state = normalizeWorkflowState(rawState);
+    switch (state) {
+      case 'APPROVED':
+      case 'SUCCESS':
+      case 'COMPLETED':
+        return {
+          label: 'Successful',
+          icon: 'checkmark-circle' as const,
+          color: '#16a34a',
+        };
+      case 'FAILED':
+        return {
+          label: 'Failed',
+          icon: 'close-circle' as const,
+          color: '#dc2626',
+        };
+      case 'REJECTED':
+        return {
+          label: 'Rejected',
+          icon: 'close-circle' as const,
+          color: '#dc2626',
+        };
+      case 'CANCELLED':
+      case 'CANCEL':
+        return {
+          label: 'Cancelled',
+          icon: 'close-circle' as const,
+          color: '#64748b',
+        };
+      case 'PENDING':
+      case 'INITIATED':
+      default:
+        return {
+          label: 'Pending',
+          icon: 'time' as const,
+          color: '#d97706',
+        };
+    }
+  };
 
   // ── Collection name – mirrors web component logic ───────────────────────────
   // PENDING / FAILED  → source collection  (EWA_withdrawal_application)
@@ -166,11 +174,13 @@ export default function AllTransactionsScreen() {
         .filter((item) => hasDataObject(item))
         .map((item, index) => ({
           id: String(item._id ?? item.id ?? `withdrawal-${offset + index}`),
-          reference: truncateReference(item._id ?? item.id ?? `Request ${index + 1}`),
+          reference: resolveTransactionTitle(item),
           appliedDate: formatAppliedDate(item.createdOn ?? item.date ?? item.createdAt ?? item.applyDate),
           amount: formatCurrency(item.amount),
+          numericAmount: parseNumericValue(item.amount),
           createdAt: String(item.createdOn ?? item.date ?? item.createdAt ?? item.applyDate ?? ''),
           workflowState: item.workflowState,
+          reason: typeof item.reason === 'string' ? item.reason : undefined,
         }));
 
       setTransactions((prev) => {
@@ -252,8 +262,6 @@ export default function AllTransactionsScreen() {
           <AnimatedSuccessState
             title="Request Status"
             message="This is the saved withdrawal request status for your selected transaction."
-            referenceLabel="Request ID"
-            referenceValue={selectedTransaction.reference}
             id={selectedTransaction.id}
             amountLabel="Amount"
             amountValue={selectedTransaction.amount}
@@ -335,57 +343,68 @@ export default function AllTransactionsScreen() {
             {/* Transaction list panel */}
             <View style={styles.panel}>
               <View style={styles.panelHead}>
-                <Text style={styles.panelKicker}>TRANSACTIONS</Text>
-                <Text style={styles.panelMeta}>{totalCount} total</Text>
+                <View style={styles.panelTitleRow}>
+                  <Text style={styles.panelTitle}>Transactions</Text>
+                  <View style={styles.badgeWrap}>
+                    <Text style={styles.badgeCount}>{totalCount}</Text>
+                  </View>
+                </View>
               </View>
 
               {transactions.length > 0 ? (
-                transactions.map((item) => {
-                  const state = normalizeWorkflowState(item.workflowState);
-                  const label = state || 'PENDING';
-                  const isApproved = state === 'APPROVED';
-                  const isRejected = state === 'REJECTED';
-                  const isCancelled = state === 'CANCELLED' || state === 'CANCEL';
-                  const isFailed = state === 'FAILED';
+                transactions.map((item, index) => {
+                  const status = getStatusInfo(item.workflowState);
+                  const isLast = index === transactions.length - 1;
+                  const displayTitle = (!item.reference || isMongoIdOrUuid(item.reference))
+                    ? (item.reason?.trim() ? item.reason.trim() : 'Withdrawal to Bank')
+                    : item.reference;
 
                   return (
-                    <Pressable key={item.id} style={styles.txRow} onPress={() => setSelectedTransaction(item)}>
+                    <Pressable
+                      key={item.id}
+                      style={[styles.txRow, !isLast && styles.txRowBorder]}
+                      onPress={() => setSelectedTransaction(item)}
+                      android_ripple={{ color: '#f8fafc' }}>
+                      {/* PhonePe Debit avatar */}
                       <View style={styles.avatar}>
-                        <Ionicons name="document-text-outline" size={16} color="#334155" />
+                        <Ionicons
+                          name="arrow-up"
+                          size={19}
+                          color="#5f259f"
+                          style={{ transform: [{ rotate: '45deg' }] }}
+                        />
                       </View>
+
+                      {/* Title & Timestamp */}
                       <View style={styles.txMeta}>
-                        <Text style={styles.txName}>{item.reference}</Text>
-                        <View style={styles.txSubRow}>
-                          <Text style={styles.txSub}>{item.appliedDate}</Text>
-                          <View
-                            style={[
-                              styles.txStatusBadge,
-                              isApproved && styles.txStatusApproved,
-                              isRejected && styles.txStatusRejected,
-                              isCancelled && styles.txStatusCancelled,
-                              isFailed && styles.txStatusFailed,
-                              !isApproved && !isRejected && !isCancelled && !isFailed && styles.txStatusUnknown,
-                            ]}>
-                            <Text
-                              style={[
-                                styles.txStatusText,
-                                isApproved && styles.txStatusTextApproved,
-                                isRejected && styles.txStatusTextRejected,
-                                isCancelled && styles.txStatusTextCancelled,
-                                isFailed && styles.txStatusTextFailed,
-                                !isApproved && !isRejected && !isCancelled && !isFailed && styles.txStatusTextUnknown,
-                              ]}>
-                              {label}
-                            </Text>
-                          </View>
+                        <Text style={styles.txTitle} numberOfLines={1}>
+                          {displayTitle}
+                        </Text>
+                        <Text style={styles.txDate} numberOfLines={1}>
+                          {item.appliedDate}
+                        </Text>
+                      </View>
+
+                      {/* Amount & PhonePe Status */}
+                      <View style={styles.txRight}>
+                        <Text style={styles.txAmount} numberOfLines={1}>
+                          {item.amount}
+                        </Text>
+                        <View style={styles.statusRow}>
+                          <Ionicons name={status.icon} size={12} color={status.color} />
+                          <Text style={[styles.statusText, { color: status.color }]}>
+                            {status.label}
+                          </Text>
                         </View>
                       </View>
-                      <Text style={styles.txAmount}>{item.amount}</Text>
                     </Pressable>
                   );
                 })
               ) : (
-                <Text style={styles.emptyStateText}>No records found for the selected tab.</Text>
+                <View style={styles.emptyWrap}>
+                  <Ionicons name="receipt-outline" size={32} color="#cbd5e1" />
+                  <Text style={styles.emptyStateText}>No records found for the selected tab.</Text>
+                </View>
               )}
             </View>
 
@@ -482,43 +501,117 @@ const styles = StyleSheet.create({
   summaryTitle: { fontSize: 14, fontWeight: '800', color: '#1e3a8a' },
   summaryText: { marginTop: 2, fontSize: 12, color: '#334155', lineHeight: 17 },
 
-  // Panel (matches launchpad design)
-  panel: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 8 },
-  panelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  panelKicker: { fontSize: 10, letterSpacing: 0.8, color: '#94a3b8', fontWeight: '700' },
-  panelMeta: { fontSize: 12, color: '#64748b' },
-
-  txRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
+  panel: {
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 6,
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  panelHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f8fafc',
+  },
+  panelTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  panelTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    letterSpacing: -0.2,
+  },
+  badgeWrap: {
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  badgeCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+  },
+  txRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
   avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#e2e8f0',
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#f5f3ff',
+    borderWidth: 1,
+    borderColor: '#ede9fe',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
+    marginRight: 12,
   },
-  txMeta: { flex: 1 },
-  txName: { fontSize: 13, fontWeight: '600', color: '#0f172a' },
-  txSub: { fontSize: 12, color: '#64748b' },
-  txSubRow: { marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 8 },
-
-  // Status badges
-  txStatusBadge: { borderRadius: 999, backgroundColor: '#fef3c7', paddingHorizontal: 8, paddingVertical: 1 },
-  txStatusApproved: { backgroundColor: '#dbeafe' },
-  txStatusRejected: { backgroundColor: '#fee2e2' },
-  txStatusCancelled: { backgroundColor: '#e5e7eb' },
-  txStatusFailed: { backgroundColor: '#ffedd5' },
-  txStatusUnknown: { backgroundColor: '#e5e7eb' },
-  txStatusText: { fontSize: 10, fontWeight: '700', color: '#475569' },
-  txStatusTextApproved: { color: '#15803d' },
-  txStatusTextRejected: { color: '#b91c1c' },
-  txStatusTextCancelled: { color: '#374151' },
-  txStatusTextFailed: { color: '#c2410c' },
-  txStatusTextUnknown: { color: '#475569' },
-
-  txAmount: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
-  emptyStateText: { fontSize: 12, color: '#64748b', textAlign: 'center', paddingVertical: 10 },
+  txMeta: {
+    flex: 1,
+    marginRight: 10,
+    justifyContent: 'center',
+  },
+  txTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0f172a',
+    letterSpacing: -0.2,
+    marginBottom: 3,
+  },
+  txDate: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '400',
+  },
+  txRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  txAmount: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 3,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  emptyWrap: {
+    paddingVertical: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyStateText: {
+    fontSize: 13,
+    color: '#64748b',
+    textAlign: 'center',
+  },
 
   // Loader / end text
   loaderWrap: { paddingVertical: 8, alignItems: 'center', justifyContent: 'center', gap: 6 },

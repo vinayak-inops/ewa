@@ -2,7 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { normalizeWorkflowState, type WithdrawalTransaction } from '../_utils/ewa-formatters';
+import {
+  isMongoIdOrUuid,
+  normalizeWorkflowState,
+  type WithdrawalTransaction,
+} from '../_utils/ewa-formatters';
 
 type Props = {
   transactions: WithdrawalTransaction[];
@@ -13,88 +17,244 @@ type Props = {
 export function EwaTransactionList({ transactions, visibleCount, onSelectTransaction }: Props) {
   const router = useRouter();
 
+  const getStatusInfo = (rawState?: unknown) => {
+    const state = normalizeWorkflowState(rawState);
+    switch (state) {
+      case 'APPROVED':
+      case 'SUCCESS':
+      case 'COMPLETED':
+        return {
+          label: 'Successful',
+          icon: 'checkmark-circle' as const,
+          color: '#16a34a',
+        };
+      case 'FAILED':
+        return {
+          label: 'Failed',
+          icon: 'close-circle' as const,
+          color: '#dc2626',
+        };
+      case 'REJECTED':
+        return {
+          label: 'Rejected',
+          icon: 'close-circle' as const,
+          color: '#dc2626',
+        };
+      case 'CANCELLED':
+      case 'CANCEL':
+        return {
+          label: 'Cancelled',
+          icon: 'close-circle' as const,
+          color: '#64748b',
+        };
+      case 'PENDING':
+      case 'INITIATED':
+      default:
+        return {
+          label: 'Pending',
+          icon: 'time' as const,
+          color: '#d97706',
+        };
+    }
+  };
+
   return (
     <View style={styles.panel}>
+      {/* ── PhonePe header ── */}
       <View style={styles.panelHead}>
-        <Text style={styles.panelKicker}>TRANSACTIONS</Text>
-        <Pressable onPress={() => router.push('../all-transactions')}>
-          <Text style={styles.panelLink}>{`All requests: ${transactions.length}`}</Text>
+        <View style={styles.panelTitleRow}>
+          <Text style={styles.panelTitle}>Transactions</Text>
+          <View style={styles.badgeWrap}>
+            <Text style={styles.badgeCount}>{transactions.length}</Text>
+          </View>
+        </View>
+        <Pressable onPress={() => router.push('../all-transactions')} hitSlop={8}>
+          <View style={styles.viewAllBtn}>
+            <Text style={styles.panelLink}>View All</Text>
+            <Ionicons name="chevron-forward" size={14} color="#5f259f" />
+          </View>
         </Pressable>
       </View>
+
+      {/* ── Transaction rows ── */}
       {transactions.length > 0 ? (
-        transactions.slice(0, visibleCount).map((item) => {
-          const state = normalizeWorkflowState(item.workflowState);
-          const label = state || 'PENDING';
-          const isApproved = state === 'APPROVED';
-          const isRejected = state === 'REJECTED';
-          const isCancelled = state === 'CANCELLED';
-          const isFailed = state === 'FAILED';
+        transactions.slice(0, visibleCount).map((item, index) => {
+          const status = getStatusInfo(item.workflowState);
+          const isLast = index === Math.min(visibleCount, transactions.length) - 1;
+          const displayTitle = (!item.reference || isMongoIdOrUuid(item.reference))
+            ? (item.reason?.trim() ? item.reason.trim() : 'Withdrawal to Bank')
+            : item.reference;
+
           return (
-            <Pressable key={item.id} style={styles.txRow} onPress={() => onSelectTransaction(item)}>
+            <Pressable
+              key={item.id}
+              style={[styles.txRow, !isLast && styles.txRowBorder]}
+              onPress={() => onSelectTransaction(item)}>
+              {/* PhonePe Debit avatar */}
               <View style={styles.avatar}>
-                <Ionicons name="document-text-outline" size={16} color="#334155" />
+                <Ionicons
+                  name="arrow-up"
+                  size={19}
+                  color="#5f259f"
+                  style={{ transform: [{ rotate: '45deg' }] }}
+                />
               </View>
+
+              {/* Title & Timestamp */}
               <View style={styles.txMeta}>
-                <Text style={styles.txName}>{item.reference}</Text>
-                <View style={styles.txSubRow}>
-                  <Text style={styles.txSub}>{item.appliedDate}</Text>
-                  <View
-                    style={[
-                      styles.txStatusBadge,
-                      isApproved && styles.txStatusApproved,
-                      isRejected && styles.txStatusRejected,
-                      isCancelled && styles.txStatusCancelled,
-                      isFailed && styles.txStatusFailed,
-                      !isApproved && !isRejected && !isCancelled && !isFailed && styles.txStatusUnknown,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.txStatusText,
-                        isApproved && styles.txStatusTextApproved,
-                        isRejected && styles.txStatusTextRejected,
-                        isCancelled && styles.txStatusTextCancelled,
-                        isFailed && styles.txStatusTextFailed,
-                        !isApproved && !isRejected && !isCancelled && !isFailed && styles.txStatusTextUnknown,
-                      ]}>
-                      {label}
-                    </Text>
-                  </View>
+                <Text style={styles.txTitle} numberOfLines={1}>
+                  {displayTitle}
+                </Text>
+                <Text style={styles.txDate} numberOfLines={1}>
+                  {item.appliedDate}
+                </Text>
+              </View>
+
+              {/* Amount & Status */}
+              <View style={styles.txRight}>
+                <Text style={styles.txAmount} numberOfLines={1}>
+                  {item.amount}
+                </Text>
+                <View style={styles.statusRow}>
+                  <Ionicons name={status.icon} size={12} color={status.color} />
+                  <Text style={[styles.statusText, { color: status.color }]}>
+                    {status.label}
+                  </Text>
                 </View>
               </View>
-              <Text style={styles.txAmount}>{item.amount}</Text>
             </Pressable>
           );
         })
       ) : (
-        <Text style={styles.emptyStateText}>No withdrawal requests found.</Text>
+        <View style={styles.emptyWrap}>
+          <Ionicons name="receipt-outline" size={32} color="#cbd5e1" />
+          <Text style={styles.emptyStateText}>No withdrawal requests found.</Text>
+        </View>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  panel: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 8 },
-  panelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  panelKicker: { fontSize: 10, letterSpacing: 0.8, color: '#94a3b8', fontWeight: '700' },
-  panelLink: { fontSize: 12, color: '#64748b' },
-  txRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  txMeta: { flex: 1 },
-  txName: { fontSize: 13, fontWeight: '600', color: '#0f172a' },
-  txSub: { fontSize: 12, color: '#64748b' },
-  txSubRow: { marginTop: 2, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  txStatusBadge: { borderRadius: 999, backgroundColor: '#fef3c7', paddingHorizontal: 8, paddingVertical: 1 },
-  txStatusApproved: { backgroundColor: '#dbeafe' },
-  txStatusRejected: { backgroundColor: '#fee2e2' },
-  txStatusCancelled: { backgroundColor: '#e5e7eb' },
-  txStatusFailed: { backgroundColor: '#ffedd5' },
-  txStatusUnknown: { backgroundColor: '#e5e7eb' },
-  txStatusText: { fontSize: 10, fontWeight: '700', color: '#475569' },
-  txStatusTextApproved: { color: '#15803d' },
-  txStatusTextRejected: { color: '#b91c1c' },
-  txStatusTextCancelled: { color: '#374155' },
-  txStatusTextFailed: { color: '#c2410c' },
-  txStatusTextUnknown: { color: '#475569' },
-  txAmount: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
-  emptyStateText: { fontSize: 12, color: '#64748b', textAlign: 'center', paddingVertical: 10 },
+  panel: {
+    backgroundColor: '#fff',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 6,
+    shadowColor: '#0f172a',
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#f1f5f9',
+  },
+  panelHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f8fafc',
+  },
+  panelTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  panelTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    letterSpacing: -0.2,
+  },
+  badgeWrap: {
+    backgroundColor: '#f1f5f9',
+    borderRadius: 12,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  badgeCount: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748b',
+  },
+  viewAllBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  panelLink: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#5f259f',
+  },
+  txRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+  },
+  txRowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+  },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#f5f3ff',
+    borderWidth: 1,
+    borderColor: '#ede9fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  txMeta: {
+    flex: 1,
+    marginRight: 10,
+    justifyContent: 'center',
+  },
+  txTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0f172a',
+    letterSpacing: -0.2,
+    marginBottom: 3,
+  },
+  txDate: {
+    fontSize: 12,
+    color: '#64748b',
+    fontWeight: '400',
+  },
+  txRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  txAmount: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0f172a',
+    marginBottom: 3,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  emptyWrap: {
+    paddingVertical: 24,
+    alignItems: 'center',
+    gap: 8,
+  },
+  emptyStateText: {
+    fontSize: 13,
+    color: '#64748b',
+    textAlign: 'center',
+  },
 });

@@ -8,8 +8,8 @@ const APP_FONT_FAMILY = 'Inter';
 type AnimatedSuccessStateProps = {
   title: string;
   message: string;
-  referenceLabel: string;
-  referenceValue: string;
+  referenceLabel?: string;
+  referenceValue?: string;
   amountLabel: string;
   amountValue: number | string;
   balanceLabel: string;
@@ -56,6 +56,26 @@ export function AnimatedSuccessState({
   const stateValue = resolveWorkflowState();
   const isFinalState = ['APPROVED', 'REJECTED', 'CANCELLED', 'FAILED'].includes(stateValue);
   const [showAutoStatus, setShowAutoStatus] = useState(!isFinalState);
+
+  const isMongoIdOrUuid = (val?: unknown) => {
+    if (typeof val !== 'string') return false;
+    const s = val.trim();
+    if (!s) return false;
+    if (s.includes('...')) return true;
+    if (/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}/i.test(s)) return true;
+    if (/^[0-9a-fA-F]{24}$/i.test(s)) return true;
+    if (/^[0-9a-fA-F]{32}$/i.test(s)) return true;
+    if (/^[0-9a-fA-F]{12,}$/i.test(s)) return true;
+    return false;
+  };
+
+  const shouldShowReference = Boolean(
+    referenceLabel &&
+    referenceValue &&
+    !isMongoIdOrUuid(referenceValue) &&
+    referenceValue.trim().toLowerCase() !== 'withdrawal request' &&
+    referenceValue.trim() !== '-'
+  );
   const stateVisual = (() => {
     switch (stateValue) {
       case 'APPROVED':
@@ -188,17 +208,19 @@ export function AnimatedSuccessState({
 
       {/* Summary card */}
       <View style={styles.successCard}>
-        <View style={styles.successRefRow}>
-          <View style={styles.successRefIcon}>
-            <Ionicons name="document-text-outline" size={16} color="#2563eb" />
+        {shouldShowReference && (
+          <View style={styles.successRefRow}>
+            <View style={styles.successRefIcon}>
+              <Ionicons name="document-text-outline" size={16} color="#2563eb" />
+            </View>
+            <View style={styles.successRefTextWrap}>
+              <Text style={styles.successRefLabel}>{referenceLabel}</Text>
+              <Text style={styles.successRefValue}>{referenceValue}</Text>
+            </View>
           </View>
-          <View style={styles.successRefTextWrap}>
-            <Text style={styles.successRefLabel}>{referenceLabel}</Text>
-            <Text style={styles.successRefValue}>{referenceValue}</Text>
-          </View>
-        </View>
+        )}
 
-        <View style={styles.successGrid}>
+        <View style={[styles.successGrid, !shouldShowReference && { marginTop: 0 }]}>
           <View style={styles.successGridItem}>
             <Text style={styles.successGridLabel}>{amountLabel}</Text>
             <Text style={styles.successGridValue}>{amountValue}</Text>

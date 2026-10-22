@@ -163,9 +163,9 @@ export function FacePunch() {
                 Location Required
               </Text>
               <Text className="text-xs text-[#c2410c] leading-[17px]">
-                {isPermanent
-                  ? 'Location is permanently blocked. Open your device Settings to allow it.'
-                  : locErrMsg}
+                {locErrMsg || (Platform.OS === 'web'
+                  ? 'Location is blocked by your browser. Click the lock/settings icon in the address bar to allow location.'
+                  : 'Location is permanently blocked. Open your device Settings to allow it.')}
               </Text>
             </View>
           </View>
@@ -192,7 +192,7 @@ export function FacePunch() {
             </View>
           )}
 
-          {/* Web: re-trigger browser popup */}
+          {/* Web: Grant Location */}
           {Platform.OS === 'web' && (
             <Pressable
               onPress={handlePress}
