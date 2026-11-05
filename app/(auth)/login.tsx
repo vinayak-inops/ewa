@@ -2,6 +2,7 @@ import { getPostLoginRoute } from '@/constants/app-variant';
 import { bffLogin, fetchCsrf } from '@/hooks/auth/bff-session';
 import { isBiometricSessionActive, isBiometricSessionUnlocked, setBiometricSessionUnlocked, startBiometricSession } from '@/hooks/auth/biometric-session';
 import { hasGrantedPermissions, recordPostLoginState } from '@/hooks/auth/install-guard';
+import { getWorkType } from '@/hooks/auth/work-type-store';
 import { AppDispatch } from '@/store';
 import { fetchRolePermissions, initializeRoleFromBffProfile } from '@/store/slices/roleSlice';
 import { Ionicons } from '@expo/vector-icons';
@@ -68,8 +69,18 @@ export default function LoginScreen() {
         await dispatch(fetchRolePermissions({ roleType, org }));
       }
 
-      const alreadyGranted = await hasGrantedPermissions();
-      router.replace(alreadyGranted ? getPostLoginRoute() : '/(auth)/permissions');
+      const [alreadyGranted, workType] = await Promise.all([
+        hasGrantedPermissions(),
+        getWorkType(),
+      ]);
+
+      if (!workType) {
+        router.replace('/(auth)/work-type');
+      } else if (!alreadyGranted) {
+        router.replace('/(auth)/permissions');
+      } else {
+        router.replace(getPostLoginRoute() as any);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Login failed. Please try again.';
       setErrorMessage(msg);

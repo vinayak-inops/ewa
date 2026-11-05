@@ -4,7 +4,9 @@ export default function AttendanceLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="face-punch/index" />
       <Stack.Screen name="muster/index" />
+      <Stack.Screen name="face-punch/punch-history/index" />
     </Stack>
   );
 }

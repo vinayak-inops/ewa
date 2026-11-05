@@ -1,19 +1,3 @@
-/**
- * FacePunch — Face attendance trigger button
- *
- * Handles:
- *  1. GPS location check before opening the camera modal
- *  2. Inline location-error card (retriable / settings-deep-link)
- *  3. Opens FaceAttendanceModal once location is confirmed
- *
- * All camera / API / liveness logic lives in:
- *   ../components/FaceAttendance.tsx  (FaceAttendanceModal + helpers)
- *
- * Usage:
- *   import { FacePunch } from './muster/FacePunch';
- *   <FacePunch />
- */
-
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import React, { useCallback, useState } from 'react';
@@ -26,7 +10,7 @@ import {
   View,
 } from 'react-native';
 
-import { FaceAttendanceModal } from '../components/FaceAttendance';
+import { FaceAttendanceModal } from '../../components/FaceAttendance';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -81,7 +65,15 @@ async function requestLocation(): Promise<GeoCoords> {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function FacePunch() {
+export function FacePunch({
+  areaName = '',
+  punchDirection = 'in',
+  firstPunchTime,
+}: {
+  areaName?:       string;
+  punchDirection?: 'in' | 'out';
+  firstPunchTime?: string;
+}) {
   const [btnState,    setBtnState]    = useState<ButtonState>('idle');
   const [locErrMsg,   setLocErrMsg]   = useState('');
   const [isPermanent, setIsPermanent] = useState(false);
@@ -134,26 +126,25 @@ export function FacePunch() {
 
   return (
     <>
-      {/* ── Trigger button ── */}
+      {/* Trigger button */}
       <Pressable
         onPress={handlePress}
         disabled={isLocating}
-        className="w-full bg-[#111827] rounded-full py-4 items-center justify-center flex-row gap-2"
-        style={({ pressed }) => ({ opacity: pressed || isLocating ? 0.65 : 1 })}
+        className={`w-full rounded-[10px] py-[15px] items-center justify-center flex-row gap-2.5 ${isLocating ? 'bg-gray-400' : 'bg-[#166534]'}`}
+        style={({ pressed }) => ({ opacity: pressed || isLocating ? 0.7 : 1 })}
       >
         {isLocating
           ? <ActivityIndicator size="small" color="#fff" />
-          : <Ionicons name="scan-circle-outline" size={18} color="#fff" />
+          : <Ionicons name="scan-circle-outline" size={20} color="#fff" />
         }
-        <Text className="text-white text-[14px] font-bold tracking-[0.1px]">
-          {isLocating ? 'Getting location…' : 'Verify and punch in'}
+        <Text className="text-white text-[15px] font-semibold">
+          {isLocating ? 'Getting location…' : 'Face punch'}
         </Text>
       </Pressable>
 
-      {/* ── Inline location error card ── */}
+      {/* Inline location error card */}
       {hasLocErr && (
         <View className="mx-3.5 mt-2 bg-[#fff7ed] rounded-xl border border-[#fed7aa] p-3">
-          {/* Header */}
           <View className="flex-row items-start gap-2">
             <View className="mt-px">
               <Ionicons name="location-outline" size={18} color="#c2410c" />
@@ -170,7 +161,6 @@ export function FacePunch() {
             </View>
           </View>
 
-          {/* Native: Settings + optional Retry */}
           {Platform.OS !== 'web' && (
             <View className="gap-2 mt-2.5">
               <Pressable
@@ -192,7 +182,6 @@ export function FacePunch() {
             </View>
           )}
 
-          {/* Web: Grant Location */}
           {Platform.OS === 'web' && (
             <Pressable
               onPress={handlePress}
@@ -205,11 +194,14 @@ export function FacePunch() {
         </View>
       )}
 
-      {/* ── Camera modal (opens only after location confirmed) ── */}
+      {/* Camera modal */}
       <FaceAttendanceModal
         visible={showModal}
         geo={geo}
         onClose={handleModalClose}
+        areaName={areaName}
+        punchDirection={punchDirection}
+        firstPunchTime={firstPunchTime}
       />
     </>
   );

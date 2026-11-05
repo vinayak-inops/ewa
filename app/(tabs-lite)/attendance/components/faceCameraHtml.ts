@@ -19,7 +19,7 @@ export const FACE_CAMERA_HTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-html,body{width:100%;height:100%;background:#0f172a;overflow:hidden;
+html,body{width:100%;height:100%;background:#0d1117;overflow:hidden;
   font-family:system-ui,-apple-system,sans-serif;color:#f1f5f9}
 
 /* camera fills the entire viewport */
@@ -29,27 +29,57 @@ video{position:absolute;inset:0;width:100%;height:100%;
 canvas#ov{position:absolute;inset:0;width:100%;height:100%;
   pointer-events:none;transform:scaleX(-1)}
 
-/* oval guide — centred, responsive */
-#oval-guide{
+/* oval wrapper — centred */
+#oval-wrap{
   position:absolute;top:50%;left:50%;
   transform:translate(-50%,-54%);
-  width:min(54vw,200px);
+  width:min(56vw,210px);
   aspect-ratio:3/4;
-  border:2.5px solid rgba(148,163,184,0.45);
-  border-radius:50%;pointer-events:none;transition:border-color .25s}
-#oval-guide.face {border-color:rgba(34,197,94,0.85)}
-#oval-guide.blink{border-color:#f59e0b}
+  pointer-events:none}
 
-/* hint text at the bottom */
-#tip{position:absolute;bottom:24px;left:0;right:0;text-align:center;
-  font-size:13px;font-weight:700;color:#fff;
-  text-shadow:0 1px 6px rgba(0,0,0,.9);letter-spacing:.3px}
+/* oval border ring */
+#oval-guide{
+  position:absolute;inset:0;
+  border:2.5px solid #22c55e;
+  border-radius:50%;
+  transition:border-color .25s, box-shadow .25s;
+  box-shadow: 0 0 0 1px rgba(34,197,94,0.15)}
+#oval-guide.searching{
+  border-color:rgba(148,163,184,0.5);
+  box-shadow:none}
+#oval-guide.blink{
+  border-color:#f59e0b;
+  box-shadow: 0 0 0 1px rgba(245,158,11,0.15)}
 
-/* status pill — hidden */
-#status-bar{display:none}
-.dot{display:none}
+/* silhouette SVG inside oval */
+#silhouette{
+  position:absolute;
+  left:50%;top:52%;
+  transform:translate(-50%,-50%);
+  width:62%;
+  opacity:0.22}
 
-/* hide wrap; we go full-screen directly */
+/* status pill — anchored to bottom of oval, centered */
+#status-pill{
+  position:absolute;
+  bottom:-14px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;align-items:center;gap:5px;
+  padding:4px 13px;
+  border-radius:999px;
+  font-size:11px;font-weight:700;
+  white-space:nowrap;
+  transition:background .25s,color .25s;
+  background:#f59e0b;color:#3b2300}
+#status-pill.face{background:#22c55e;color:#052e14}
+
+#status-pill .dot{
+  width:6px;height:6px;border-radius:50%;
+  background:currentColor;flex-shrink:0}
+
+/* hide old tip */
+#tip{display:none}
 #wrap{display:contents}
 #log-panel{display:none}
 </style>
@@ -59,7 +89,26 @@ canvas#ov{position:absolute;inset:0;width:100%;height:100%;
   <div id="cam-box">
     <video id="vid" autoplay muted playsinline></video>
     <canvas id="ov"></canvas>
-    <div id="oval-guide"></div>
+
+    <div id="oval-wrap">
+      <div id="oval-guide" class="searching"></div>
+
+      <!-- head + shoulders silhouette -->
+      <svg id="silhouette" viewBox="0 0 100 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- head -->
+        <ellipse cx="50" cy="38" rx="26" ry="30" fill="white"/>
+        <!-- neck -->
+        <rect x="41" y="66" width="18" height="12" rx="4" fill="white"/>
+        <!-- shoulders -->
+        <path d="M4 130 C4 100 18 90 50 88 C82 90 96 100 96 130Z" fill="white"/>
+      </svg>
+
+      <div id="status-pill" class="searching">
+        <span class="dot"></span>
+        <span id="pill-text">Searching…</span>
+      </div>
+    </div>
+
     <div id="tip">Starting…</div>
   </div>
 </div>
@@ -93,9 +142,12 @@ var fm           = null;   /* FaceMesh instance */
 /* ═══════════════════════════════════════════════════
    DOM
 ═══════════════════════════════════════════════════ */
-var vid      = document.getElementById('vid');
-var guide    = document.getElementById('oval-guide');
-var tip      = document.getElementById('tip');
+var vid        = document.getElementById('vid');
+var guide      = document.getElementById('oval-guide');
+var pill       = document.getElementById('status-pill');
+var pillText   = document.getElementById('pill-text');
+var tip        = document.getElementById('tip');
+var faceNotified = false;
 
 /* ═══════════════════════════════════════════════════
    LOGGING  (console + postMessage only — no on-screen output)
@@ -183,14 +235,24 @@ function onResults(res){
   var hasFace = lms && lms.length > 0;
 
   if(!hasFace){
-    guide.className = '';
-    tip.textContent = 'Position your face in the oval';
+    guide.className  = 'searching';
+    pill.className   = 'searching';
+    pillText.textContent = 'Searching…';
     closedCount  = 0;
     eyeWasClosed = false;
+    faceNotified = false;
     return;
   }
 
+  /* face present — update pill */
   guide.className = 'face';
+  pill.className  = 'face';
+  pillText.textContent = 'Face detected';
+  if(!faceNotified){
+    faceNotified = true;
+    postUp({type:'face_detected'});
+  }
+
   var lm  = lms[0];
   var lEAR = ear(lm, L_EYE);
   var rEAR = ear(lm, R_EYE);
@@ -201,8 +263,9 @@ function onResults(res){
     closedCount++;
     if(closedCount === CLOSED_MIN){
       eyeWasClosed = true;
-      guide.className = 'blink';
-      tip.textContent = '👁 Blinking…';
+      guide.className  = 'blink';
+      pill.className   = '';
+      pillText.textContent = 'Blinking…';
     }
   } else {
     if(eyeWasClosed){
@@ -211,8 +274,9 @@ function onResults(res){
     eyeWasClosed = false;
     closedCount  = 0;
     if(!captured){
-      tip.textContent = 'Blink once to verify';
       guide.className = 'face';
+      pill.className  = 'face';
+      pillText.textContent = 'Face detected';
     }
   }
 }

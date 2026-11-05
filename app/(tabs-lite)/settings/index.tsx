@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -12,6 +12,17 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_SPACER_HEIGHT, ScreenHeader } from '@/components/ui/ScreenHeader';
+import { getWorkType, WorkType } from '@/hooks/auth/work-type-store';
+
+const WORK_TYPE_LABELS: Record<WorkType, string> = {
+  'factory-workers':      'Factory',
+  'construction-workers': 'Construction',
+  'security-guard':       'Security',
+  'housekeeping':         'Housekeeping',
+  'office-and-admin-staff': 'Office & Admin',
+  'gig-worker':           'Gig work',
+  'default':              'Other',
+};
 
 // ─── Row types ────────────────────────────────────────────────────────────────
 
@@ -83,6 +94,11 @@ export default function SettingsScreen() {
 
   const [pushNotifs, setPushNotifs] = useState(true);
   const [darkMode,   setDarkMode]   = useState(false);
+  const [workType,   setWorkTypeState] = useState<WorkType | null>(null);
+
+  useEffect(() => {
+    getWorkType().then(setWorkTypeState);
+  }, []);
 
   const rows: SettingsRow[] = [
     {
@@ -108,6 +124,14 @@ export default function SettingsScreen() {
       label:     'Language',
       value:     'English',
       onPress:   () => {},
+    },
+    {
+      type:      'nav',
+      icon:      'briefcase-outline',
+      iconColor: '#0369a1',
+      label:     'Update role',
+      value:     workType ? WORK_TYPE_LABELS[workType] : undefined,
+      onPress:   () => router.push('/(auth)/work-type' as any),
     },
     {
       type:      'nav',

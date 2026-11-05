@@ -403,7 +403,7 @@ export default function ApplicationsHubScreen() {
             <Pressable
               className="w-8 h-8 rounded-full bg-white/15 items-center justify-center"
               hitSlop={8}
-              onPress={() => router.navigate('/(tabs-lite)/main-launchpad' as any)}
+              onPress={() => router.navigate('/(tabs-lite)' as any)}
             >
               <Ionicons name="arrow-back" size={18} color="#fff" />
             </Pressable>

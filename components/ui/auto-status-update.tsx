@@ -1,6 +1,7 @@
-import { useGetRequest } from '@/hooks/api/useGetRequest';
+import { getApiBaseUrl } from '@/constants/api';
+import { authedFetch } from '@/hooks/api/authed-fetch';
 import { Ionicons } from '@expo/vector-icons';
-import { useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 const APP_FONT_FAMILY = 'Inter';
@@ -47,15 +48,98 @@ export default function AutoStatusUpdate({
   onContinue,
   onClose,
 }: AutoStatusUpdateProps) {
-  const { data, loading, error,refetch } = useGetRequest<any[]>({
-    url: `map/workflow_management/search?fileId=${fileId}`,
-    method: 'GET',
-    enabled: Boolean(fileId),
-    dependencies: [fileId],
-  });
+  const [steps, setSteps] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const seenIds = useRef<Set<string>>(new Set());
 
+  useEffect(() => {
+    if (!fileId) return;
 
-  const steps = useMemo(() => (Array.isArray(data) ? data.slice(0, 7) : []), [data]);
+    setSteps([]);
+    setLoading(true);
+    setError(null);
+    seenIds.current.clear();
+
+    const sseUrl = `${getApiBaseUrl()}/api/query/attendance/sse?tenant=Midhani&fileId=${fileId}`;
+
+    let aborted = false;
+    const controller = new AbortController();
+
+    (async () => {
+      try {
+        const response = await authedFetch(sseUrl, {
+          method: 'GET',
+          headers: { Accept: 'text/event-stream', 'Cache-Control': 'no-cache' },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          setError(`Server error: ${response.status}`);
+          setLoading(false);
+          return;
+        }
+
+        if (!response.body) {
+          setError('No stream body');
+          setLoading(false);
+          return;
+        }
+
+        setLoading(false);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (!aborted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const chunks = buffer.split('\n\n');
+          buffer = chunks.pop() ?? '';
+
+          for (const chunk of chunks) {
+            if (!chunk.trim() || chunk.startsWith(':')) continue;
+            const lines = chunk.split('\n');
+            let eventType = 'message';
+            let dataStr = '';
+
+            for (const line of lines) {
+              if (line.startsWith('event:')) eventType = line.slice(6).trim();
+              else if (line.startsWith('data:')) dataStr += line.slice(5).trim();
+            }
+
+            if (eventType !== 'reportGeneration' || !dataStr) continue;
+
+            try {
+              const parsed = JSON.parse(dataStr);
+              const step = parsed?.data;
+              if (!step) continue;
+              const id = step._id ?? dataStr;
+              if (seenIds.current.has(id)) continue;
+              seenIds.current.add(id);
+              setSteps((prev) =>
+                [...prev, step].sort((a, b) => (a.priority ?? 0) - (b.priority ?? 0))
+              );
+            } catch {
+              // malformed JSON, skip
+            }
+          }
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          setError('Connection failed');
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      aborted = true;
+      controller.abort();
+    };
+  }, [fileId]);
 
   return (
     <View style={styles.card}>

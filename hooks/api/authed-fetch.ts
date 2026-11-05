@@ -60,9 +60,9 @@ export async function authedFetch(url: string, options: RequestInit = {}): Promi
     },
   });
 
-  if (response.status === 401) {
+  if (response.status === 401 || response.status === 403) {
     await handleUnauthorized();
-  } else {
+  } else if (response.ok) {
     await updateCookiesFromResponse(response);
   }
 

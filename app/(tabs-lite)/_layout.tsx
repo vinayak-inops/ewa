@@ -46,7 +46,7 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const visible = useScreenVisibility();
 
-  const mainLaunchpadIndex  = state.routes.findIndex((r) => r.name === 'main-launchpad');
+  const mainLaunchpadIndex  = state.routes.findIndex((r) => r.name === 'index');
   const attendanceIndex     = state.routes.findIndex((r) => r.name === 'attendance');
   const applicationsIndex   = state.routes.findIndex((r) => r.name === 'applications');
   const ewaIndex            = state.routes.findIndex((r) => r.name === 'ewa/index');
@@ -116,8 +116,7 @@ export default function LiteTabLayout() {
         tabBarButton: HapticTab,
       }}
       tabBar={(props) => <LiteCustomTabBar {...props} />}>
-      <Tabs.Screen name="main-launchpad" options={{ title: 'Launchpad', tabBarShowLabel: false }} />
-      <Tabs.Screen name="index" options={{ href: null, title: 'EWA' }} />
+      <Tabs.Screen name="index" options={{ title: 'Launchpad', tabBarShowLabel: false }} />
       <Tabs.Screen name="all-transactions/index" options={{ title: 'Transactions', tabBarShowLabel: false }} />
       <Tabs.Screen name="information/index" options={{ href: null }} />
       <Tabs.Screen name="attendance" options={{ title: 'Attendance', tabBarShowLabel: false }} />
