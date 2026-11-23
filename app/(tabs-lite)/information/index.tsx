@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, SafeAreaView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnimatedSuccessState } from '@/components/ui/animated-success-state';
 import AutoStatusUpdate from '@/components/ui/auto-status-update';
@@ -334,8 +335,8 @@ export default function LiteInformationScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: '#f8fafc' }}>
-      <View style={{ flex: 1, backgroundColor: '#f8fafc', paddingTop: 58, paddingBottom: 24 }}>
+    <SafeAreaView className="flex-1 bg-[#f8fafc]">
+      <View className="flex-1 bg-[#f8fafc] pt-[58px] pb-6">
         {successState ? (
           <AnimatedSuccessState
             id={successState._id}
@@ -372,29 +373,29 @@ export default function LiteInformationScreen() {
         ) : (
           <>
             {/* Header */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 24, gap: 10 }}>
+            <View className="flex-row items-center px-4 mb-6 gap-[10px]">
               <Pressable
                 onPress={() => router.push('/(tabs-lite)/ewa' as any)}
                 hitSlop={8}
-                style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e2e8f0' }}
+                className="w-8 h-8 rounded-full items-center justify-center bg-[#e2e8f0]"
               >
                 <Ionicons name="arrow-back" size={18} color="#0f172a" />
               </Pressable>
-              <Text style={{ fontSize: 18, fontWeight: '700', color: '#0f172a' }}>Withdraw to bank</Text>
+              <Text className="text-[18px] font-bold text-[#0f172a]">Withdraw to bank</Text>
             </View>
 
             {/* Amount stepper */}
-            <View style={{ alignItems: 'center', marginBottom: 8 }}>
-              <Text style={{ fontSize: 13, color: '#64748b', marginBottom: 16 }}>How much do you need?</Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 28 }}>
+            <View className="items-center mb-2">
+              <Text className="text-[13px] text-[#64748b] mb-4">How much do you need?</Text>
+              <View className="flex-row items-center gap-7">
                 <Pressable
                   onPress={() => stepAmount(-100)}
-                  style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: '#cbd5e1', alignItems: 'center', justifyContent: 'center' }}
+                  className="w-9 h-9 rounded-full border-[1.5px] border-[#cbd5e1] items-center justify-center"
                 >
-                  <Text style={{ fontSize: 22, color: '#0f172a', lineHeight: 24 }}>−</Text>
+                  <Text className="text-[22px] text-[#0f172a] leading-6">−</Text>
                 </Pressable>
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 160 }}>
-                  <Text style={{ fontSize: 36, fontWeight: '700', color: '#0f172a' }}>₹</Text>
+                <View className="flex-row items-center justify-center w-[160px]">
+                  <Text className="text-[36px] font-bold text-[#0f172a]">₹</Text>
                   <TextInput
                     value={amount}
                     onChangeText={(text) => {
@@ -405,126 +406,108 @@ export default function LiteInformationScreen() {
                     placeholder="0"
                     placeholderTextColor="#94a3b8"
                     keyboardType="numeric"
-                    style={{ fontSize: 36, fontWeight: '700', color: '#0f172a', width: 120, textAlign: 'center' }}
+                    className="text-[36px] font-bold text-[#0f172a] w-[120px] text-center"
                     maxLength={8}
                   />
                 </View>
                 <Pressable
                   onPress={() => stepAmount(100)}
-                  style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, borderColor: '#cbd5e1', alignItems: 'center', justifyContent: 'center' }}
+                  className="w-9 h-9 rounded-full border-[1.5px] border-[#cbd5e1] items-center justify-center"
                 >
-                  <Text style={{ fontSize: 22, color: '#0f172a', lineHeight: 24 }}>+</Text>
+                  <Text className="text-[22px] text-[#0f172a] leading-6">+</Text>
                 </Pressable>
               </View>
-              <Text style={{ fontSize: 12, color: '#64748b', marginTop: 8 }}>
+              <Text className="text-xs text-[#64748b] mt-2">
                 Up to {availableBalance} available
               </Text>
             </View>
 
             {/* Quick amount chips */}
-            <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, marginTop: 16, marginBottom: 20 }}>
+            <View className="flex-row gap-2 px-4 mt-4 mb-5">
               {QUICK_AMOUNTS.map((val) => {
                 const isSelected = numericAmount === val;
                 return (
                   <Pressable
                     key={val}
                     onPress={() => selectQuickAmount(val)}
-                    style={{
-                      flex: 1,
-                      paddingVertical: 8,
-                      borderRadius: 8,
-                      borderWidth: 1.5,
-                      borderColor: isSelected ? '#13206b' : '#e2e8f0',
-                      backgroundColor: isSelected ? '#13206b' : '#fff',
-                      alignItems: 'center',
-                    }}
+                    className={`flex-1 py-2 rounded-lg border-[1.5px] items-center ${isSelected ? 'border-[#13206b] bg-[#13206b]' : 'border-[#e2e8f0] bg-white'}`}
                   >
-                    <Text style={{ fontSize: 13, fontWeight: '600', color: isSelected ? '#fff' : '#0f172a' }}>
+                    <Text className={`text-[13px] font-semibold ${isSelected ? 'text-white' : 'text-[#0f172a]'}`}>
                       ₹{val.toLocaleString('en-IN')}
                     </Text>
                   </Pressable>
                 );
               })}
-              <Pressable
-                onPress={() => selectQuickAmount('max')}
-                style={{
-                  flex: 1,
-                  paddingVertical: 8,
-                  borderRadius: 8,
-                  borderWidth: 1.5,
-                  borderColor: numericAmount === availableAmount && availableAmount > 0 ? '#13206b' : '#e2e8f0',
-                  backgroundColor: numericAmount === availableAmount && availableAmount > 0 ? '#13206b' : '#fff',
-                  alignItems: 'center',
-                }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '600', color: numericAmount === availableAmount && availableAmount > 0 ? '#fff' : '#0f172a' }}>
-                  Max
-                </Text>
-              </Pressable>
+              {(() => {
+                const isMaxSelected = numericAmount === availableAmount && availableAmount > 0;
+                return (
+                  <Pressable
+                    onPress={() => selectQuickAmount('max')}
+                    className={`flex-1 py-2 rounded-lg border-[1.5px] items-center ${isMaxSelected ? 'border-[#13206b] bg-[#13206b]' : 'border-[#e2e8f0] bg-white'}`}
+                  >
+                    <Text className={`text-[13px] font-semibold ${isMaxSelected ? 'text-white' : 'text-[#0f172a]'}`}>
+                      Max
+                    </Text>
+                  </Pressable>
+                );
+              })()}
             </View>
 
             {/* Summary card */}
-            <View style={{ marginHorizontal: 16, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', paddingHorizontal: 16, paddingVertical: 4, marginBottom: 20 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
-                <Text style={{ fontSize: 13, color: '#64748b' }}>Amount</Text>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#0f172a' }}>
+            <View className="mx-4 rounded-2xl bg-white border border-[#e2e8f0] px-4 py-1 mb-5">
+              <View className="flex-row justify-between items-center py-3 border-b border-[#f1f5f9]">
+                <Text className="text-[13px] text-[#64748b]">Amount</Text>
+                <Text className="text-[13px] font-semibold text-[#0f172a]">
                   {numericAmount > 0 ? `₹${numericAmount.toLocaleString('en-IN')}` : '–'}
                 </Text>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
-                <Text style={{ fontSize: 13, color: '#64748b' }}>Processing fee</Text>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#0f172a' }}>₹[slab fee]</Text>
+              <View className="flex-row justify-between items-center py-3 border-b border-[#f1f5f9]">
+                <Text className="text-[13px] text-[#64748b]">Processing fee</Text>
+                <Text className="text-[13px] font-semibold text-[#0f172a]">₹[slab fee]</Text>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
-                <Text style={{ fontSize: 13, color: '#64748b' }}>Credited to</Text>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#0f172a' }}>
+              <View className="flex-row justify-between items-center py-3 border-b border-[#f1f5f9]">
+                <Text className="text-[13px] text-[#64748b]">Credited to</Text>
+                <Text className="text-[13px] font-semibold text-[#0f172a]">
                   {bankDetails
                     ? `${bankDetails.bankName} ****${bankDetails.accountNumber.slice(-4)}`
                     : '–'}
                 </Text>
               </View>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>
-                <Text style={{ fontSize: 13, color: '#64748b' }}>Deducted from salary</Text>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#0f172a' }}>
+              <View className="flex-row justify-between items-center py-3">
+                <Text className="text-[13px] text-[#64748b]">Deducted from salary</Text>
+                <Text className="text-[13px] font-semibold text-[#0f172a]">
                   {numericAmount > 0 ? `₹${numericAmount.toLocaleString('en-IN')}` : '–'}
                 </Text>
               </View>
             </View>
 
-            {!!amountError && <Text style={{ marginHorizontal: 16, marginBottom: 8, fontSize: 12, color: '#b91c1c' }}>{amountError}</Text>}
-            {!amountError && !!error && <Text style={{ marginHorizontal: 16, marginBottom: 8, fontSize: 12, color: '#b91c1c' }}>{error}</Text>}
+            {!!amountError && <Text className="mx-4 mb-2 text-xs text-[#b91c1c]">{amountError}</Text>}
+            {!amountError && !!error && <Text className="mx-4 mb-2 text-xs text-[#b91c1c]">{error}</Text>}
 
             {/* Checkbox + button */}
-            <View style={{ paddingHorizontal: 16 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 16 }}>
-                <Pressable onPress={() => setConfirmed(!confirmed)} style={{ marginTop: 1 }}>
+            <View className="px-4">
+              <View className="flex-row items-start gap-[10px] mb-4">
+                <Pressable onPress={() => setConfirmed(!confirmed)} className="mt-[1px]">
                   <Ionicons name={confirmed ? 'checkbox' : 'square-outline'} size={20} color="#0f172a" />
                 </Pressable>
-                <Text style={{ flex: 1, fontSize: 12, color: '#0f172a', lineHeight: 18 }}>
+                <Text className="flex-1 text-xs text-[#0f172a] leading-[18px]">
                   I've read the{' '}
-                  <Text style={{ color: '#2563eb', textDecorationLine: 'underline' }}>Key Fact Statement</Text>
+                  <Text className="text-[#2563eb] underline">Key Fact Statement</Text>
                   {'. This advance is provided by EWA and will be recovered from my next salary.'}
                 </Text>
               </View>
 
               <Pressable
-                style={{
-                  height: 48,
-                  borderRadius: 10,
-                  backgroundColor: confirmed && numericAmount > 0 ? '#13206b' : '#cbd5e1',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: isSubmitting ? 0.7 : 1,
-                }}
+                className={`h-12 rounded-[10px] items-center justify-center ${confirmed && numericAmount > 0 ? 'bg-[#13206b]' : 'bg-[#cbd5e1]'} ${isSubmitting ? 'opacity-70' : 'opacity-100'}`}
                 onPress={handleSubmit}
                 disabled={!confirmed || numericAmount <= 0 || isSubmitting || Boolean(amountError)}
               >
-                <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff' }}>
+                <Text className="text-[15px] font-bold text-white">
                   {isSubmitting ? 'Submitting...' : numericAmount > 0 ? `Withdraw ₹${numericAmount.toLocaleString('en-IN')}` : 'Withdraw'}
                 </Text>
               </Pressable>
 
-              <Text style={{ marginTop: 12, fontSize: 11, color: '#64748b', textAlign: 'center' }}>
+              <Text className="mt-3 text-[11px] text-[#64748b] text-center">
                 Usually credited within minutes via IMPS
               </Text>
             </View>

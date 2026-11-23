@@ -51,7 +51,7 @@ export default function FacePunchScreen() {
         </View>
         <View className="flex-row items-center gap-3.5">
           <Text className="text-[#c7cbd6] text-xs">Step 1 of 2</Text>
-          <Pressable onPress={() => router.push('/(tabs-lite)/settings/notifications' as any)} hitSlop={8}>
+          <Pressable onPress={() => router.push('/(tabs-lite)/notifications' as any)} hitSlop={8}>
             <Ionicons name="notifications-outline" size={20} color="#fff" />
           </Pressable>
           <Pressable onPress={() => router.push('/(tabs-lite)/settings' as any)} hitSlop={8}>

@@ -125,7 +125,18 @@ export default function LiteTabLayout() {
       <Tabs.Screen name="bank-details/index" options={{ href: null }} />
       <Tabs.Screen name="ewa/index" options={{ title: 'EWA', tabBarShowLabel: false }} />
       <Tabs.Screen name="profile/index" options={{ title: 'Profile', tabBarShowLabel: false }} />
-      <Tabs.Screen name="profile/logout" options={{ href: null }} />
+      <Tabs.Screen name="profile/logout/index" options={{ href: null }} />
+      <Tabs.Screen name="profile/gate-id/index" options={{ href: null }} />
+      <Tabs.Screen name="profile/personal-details/index" options={{ href: null }} />
+      <Tabs.Screen name="profile/contact-emergency/index" options={{ href: null }} />
+      <Tabs.Screen name="profile/deployment/index" options={{ href: null }} />
+      <Tabs.Screen name="profile/bank-id/index" options={{ href: null }} />
+      <Tabs.Screen name="settings/security/index" options={{ href: null }} />
+      <Tabs.Screen name="settings/notifications/index" options={{ href: null }} />
+      <Tabs.Screen name="settings/language/index" options={{ href: null }} />
+      <Tabs.Screen name="settings/help/index" options={{ href: null }} />
+      <Tabs.Screen name="settings/terms/index" options={{ href: null }} />
+      <Tabs.Screen name="notifications/index" options={{ href: null }} />
       <Tabs.Screen name="settings" options={{ href: null }} />
       <Tabs.Screen name="applications" options={{ title: 'Applications', tabBarShowLabel: false }} />
     </Tabs>

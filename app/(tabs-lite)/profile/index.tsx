@@ -1,46 +1,99 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
 import { RootState } from '@/store';
-import { useEffect, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { DUMMY_PROFILE } from './_dummyProfile';
 
-function formatDate(dateString?: string) {
-  if (!dateString) return 'Not provided';
-  const date = new Date(dateString);
-  if (Number.isNaN(date.getTime())) return dateString;
-  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function fmtDate(s?: string) {
+  if (!s) return '—';
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return s;
+  return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
 }
 
-function formatValue(value?: unknown): string {
-  if (value === undefined || value === null || value === '') return 'Not provided';
-  if (typeof value === 'string' || typeof value === 'number') return String(value);
-  if (Array.isArray(value)) {
-    const list = value.map((v) => formatValue(v)).filter((v) => v !== 'Not provided');
-    return list.length ? list.join(', ') : 'Not provided';
-  }
-  return 'Not provided';
+function fmtDateFull(s?: string) {
+  if (!s) return '—';
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return s;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+function val(v: unknown): string {
+  if (v === undefined || v === null || v === '') return '—';
+  if (typeof v === 'string' || typeof v === 'number') return String(v);
+  return '—';
+}
 
-function Field({ label, value }: { label: string; value: unknown }) {
+// ─── Sub-components ───────────────────────────────────────────────────────────
+
+function SectionTitle({ children, danger }: { children: string; danger?: boolean }) {
   return (
-    <View className="w-full py-2 border-b border-[#eef2f7] flex-row items-center justify-between gap-[10px]">
-      <Text className="text-xs text-slate-500">{label}</Text>
-      <Text className="text-[13px] text-slate-900 font-semibold shrink text-right">{formatValue(value)}</Text>
+    <View className="flex-row items-center gap-[5px] px-[14px] pt-3 pb-[6px]">
+      {danger && <Ionicons name="alert-circle" size={13} color="#d64545" />}
+      <Text className={`text-[11px] font-semibold uppercase tracking-[0.6px] ${danger ? 'text-[#d64545]' : 'text-[#6b7280]'}`}>
+        {children}
+      </Text>
     </View>
   );
 }
 
+function WorkRow({ label, value, green, first }: { label: string; value: string; green?: boolean; first?: boolean }) {
+  return (
+    <View className={`flex-row justify-between gap-3 py-[10px] ${first ? '' : 'border-t border-[#e7e9ee]'}`}>
+      <Text className="text-[13px] text-[#6b7280]">{label}</Text>
+      <Text
+        className={`text-[13px] font-medium text-right flex-1 ${green ? 'text-[#1e7a4c]' : 'text-[#1b1f24]'}`}
+        numberOfLines={2}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+function MenuItem({
+  icon, label, onPress, badge, first,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  onPress: () => void;
+  badge?: boolean;
+  first?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className={`flex-row items-center gap-3 py-3 px-[14px] active:opacity-70 ${first ? '' : 'border-t border-[#e7e9ee]'}`}
+    >
+      <View className="w-[30px] h-[30px] rounded-lg bg-[#e7f4ec] items-center justify-center">
+        <Ionicons name={icon} size={16} color="#1e7a4c" />
+      </View>
+      <Text className="text-sm font-medium text-[#1b1f24] flex-1">{label}</Text>
+      {badge && <View className="w-[7px] h-[7px] rounded-full bg-[#d64545] mr-1" />}
+      <Ionicons name="chevron-forward" size={16} color="#9aa1ab" />
+    </Pressable>
+  );
+}
+
+// ─── Screen ───────────────────────────────────────────────────────────────────
+
 export default function LiteProfileScreen() {
-  const router = useRouter();
-  const [employeeProfile, setEmployeeProfile] = useState<Record<string, any> | null>(null);
+  const router  = useRouter();
+  const insets  = useSafeAreaInsets();
+
   const employeeId = useSelector((s: RootState) => s.role.employeeId);
   const tenantCode = useSelector((s: RootState) => s.role.org);
 
-  const { data: profileRows, loading: profileLoading, error: profileError } = useGetRequest<any[]>({
+  const [profile, setProfile] = useState<Record<string, any> | null>(DUMMY_PROFILE);
+
+  const { data: rows } = useGetRequest<any[]>({
     url: 'contract_employee/search',
     method: 'POST',
     data: [
@@ -49,194 +102,203 @@ export default function LiteProfileScreen() {
     ],
     enabled: !!(tenantCode && employeeId),
     onSuccess: () => {},
-    onError: () => { setEmployeeProfile(null); },
+    onError: () => {},
   });
 
   useEffect(() => {
-    if (Array.isArray(profileRows) && profileRows.length > 0) {
-      setEmployeeProfile(profileRows[0]);
-    } else {
-      setEmployeeProfile(null);
-    }
-  }, [profileRows]);
+    if (Array.isArray(rows) && rows.length > 0) setProfile(rows[0]);
+  }, [rows]);
 
   const fullName = useMemo(() => {
-    const first = employeeProfile?.firstName ?? '';
-    const middle = employeeProfile?.middleName ?? '';
-    const last = employeeProfile?.lastName ?? '';
-    const joined = `${first} ${middle} ${last}`.replace(/\s+/g, ' ').trim();
-    return joined || 'Not provided';
-  }, [employeeProfile]);
+    const parts = [profile?.firstName, profile?.middleName, profile?.lastName].filter(Boolean);
+    return parts.join(' ') || 'Employee';
+  }, [profile]);
 
-  const displayedEmployeeId = employeeProfile?.employeeID ?? '';
+  const initials    = fullName.trim().slice(0, 1).toUpperCase();
+  const empId       = val(profile?.employeeID);
+  const joined      = fmtDate(profile?.dateOfJoining);
+  const dept        = val(profile?.deployment?.department?.departmentName);
+  const designation = val(profile?.deployment?.designation?.designationName);
+  const contractor  = val(profile?.deployment?.contractor?.contractorName);
+  const location    = val(profile?.deployment?.location?.locationName);
+  const role        = val(profile?.workSkill?.workSkillTitle);
+  const contractFrom = fmtDateFull(profile?.contractFrom);
+  const contractTo   = fmtDateFull(profile?.contractTo);
+
+  const daysLeft = useMemo(() => {
+    if (!profile?.contractTo) return null;
+    const diff = new Date(profile.contractTo).getTime() - Date.now();
+    return Math.max(0, Math.ceil(diff / 86_400_000));
+  }, [profile?.contractTo]);
+
+  const copyId = () => {
+    if (empId !== '—') Alert.alert('Copied', `Employee ID: ${empId}`);
+  };
 
   return (
-    <View className="flex-1 bg-[#f8fafc]">
+    <View className="flex-1 bg-[#f4f6f8]">
+      <StatusBar barStyle="light-content" backgroundColor="#1a2233" />
 
       {/* ── Header ── */}
-      <View className="pt-[58px] px-4 pb-2 bg-[#f8fafc]">
-        <View className="flex-row justify-between items-center">
-          <View className="flex-row items-center gap-2">
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={8}
-              className="w-[30px] h-[30px] rounded-full items-center justify-center bg-slate-200"
-            >
-              <Ionicons name="arrow-back" size={18} color="#0f172a" />
-            </Pressable>
-            <Text className="text-slate-900 text-xl font-bold">Profile</Text>
-          </View>
-          <View className="flex-row gap-[14px]">
-            <Ionicons name="notifications-outline" size={18} color="#0f172a" />
-            <Ionicons name="settings-outline" size={18} color="#0f172a" />
-          </View>
+      <SafeAreaView edges={['top']} className="bg-[#1a2233]">
+      <View className="pb-4 px-5 pt-[14px] flex-row justify-between items-center">
+        <View>
+          <Text className="text-[20px] font-bold text-white tracking-[-0.2]">Profile</Text>
+          <Text className="text-[13px] text-[#c8d2e0] mt-[3px]">
+            {val(tenantCode)}{location !== '—' ? ` · ${location}` : ''}
+          </Text>
+        </View>
+        <View className="flex-row gap-[18px] items-center">
+          <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/notifications' as any)}>
+            <Ionicons name="notifications-outline" size={22} color="#fff" />
+          </Pressable>
+          <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/settings' as any)}>
+            <Ionicons name="settings-outline" size={22} color="#fff" />
+          </Pressable>
         </View>
       </View>
+      </SafeAreaView>
 
       <ScrollView
-        className="flex-1 bg-[#f8fafc]"
-        contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 14, paddingBottom: 86, gap: 12 }}
+        className="flex-1"
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: insets.bottom + 24, gap: 16 }}
         showsVerticalScrollIndicator={false}
       >
 
-        {/* ── Hero Card ── */}
-        <View className="rounded-2xl bg-white overflow-hidden border border-slate-200">
+        {/* ── Profile card ── */}
+        <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
 
-          {/* Banner with orbs */}
-          <View className="h-[120px] bg-[#0a1c63] overflow-hidden">
-            {/* Orbs use inline style: rgba bg + individual corner radii + % positioning */}
-            <View style={{
-              position: 'absolute', height: 110, width: 84,
-              backgroundColor: 'rgba(255,255,255,0.26)',
-              borderTopLeftRadius: 56, borderTopRightRadius: 56,
-              left: '58%', bottom: -10,
-            }} />
-            <View style={{
-              position: 'absolute', height: 78, width: 78,
-              backgroundColor: 'rgba(255,255,255,0.2)',
-              borderTopLeftRadius: 50, borderTopRightRadius: 50,
-              left: '49%', top: 10,
-            }} />
-            <View style={{
-              position: 'absolute', height: 62, width: 62,
-              backgroundColor: 'rgba(255,255,255,0.18)',
-              borderTopLeftRadius: 42, borderTopRightRadius: 42,
-              left: '74%', top: 24,
-            }} />
-          </View>
-
-          {/* Avatar — negative marginTop must stay inline */}
-          <View
-            className="self-center w-[88px] h-[88px] rounded-full border-4 border-white bg-[#d4d4d8] items-center justify-center"
-            style={{ marginTop: -44 }}
-          >
-            <Text className="text-[28px] font-bold text-purple-200">{fullName.slice(0, 2).toUpperCase()}</Text>
-          </View>
-
-          {/* Info */}
-          <View className="px-[14px] pt-[10px] pb-[14px] items-center">
-            <Text className="text-[18px] font-bold text-slate-900 text-center">{fullName}</Text>
-            <Text className="mt-[2px] text-xs text-[#475569]">Employee ID: {formatValue(displayedEmployeeId)}</Text>
-            <Text className="mt-[2px] text-[11px] text-slate-400">
-              Department: {formatValue(employeeProfile?.deployment?.department?.departmentName)}
-            </Text>
-
-            {/* Contact rows */}
-            <View className="mt-[10px] w-full gap-2">
-              <View className="flex-1 rounded-[10px] px-2 py-[7px] bg-slate-100 border border-slate-200">
-                <Text className="text-[9px] text-slate-500 font-bold" style={{ letterSpacing: 0.4 }}>EMAIL</Text>
-                <View className="mt-1 flex-row items-start gap-1">
-                  <Ionicons name="mail-outline" size={13} color="#64748b" />
-                  <Text className="flex-1 text-[10px] text-[#334155] leading-[13px]">
-                    {formatValue(employeeProfile?.emailID?.primaryEmailID ?? employeeProfile?.emailID)}
-                  </Text>
-                </View>
-              </View>
-              <View className="flex-1 rounded-[10px] px-2 py-[7px] bg-slate-100 border border-slate-200">
-                <Text className="text-[9px] text-slate-500 font-bold" style={{ letterSpacing: 0.4 }}>PHONE</Text>
-                <View className="mt-1 flex-row items-start gap-1">
-                  <Ionicons name="call-outline" size={13} color="#64748b" />
-                  <Text className="flex-1 text-[10px] text-[#334155] leading-[13px]">
-                    {formatValue(
-                      employeeProfile?.contactNumber?.primaryContactNo ??
-                      employeeProfile?.contactNumber ??
-                      employeeProfile?.mobileNumber
-                    )}
-                  </Text>
-                </View>
+          {/* Avatar + name */}
+          <View className="pt-7 px-4 items-center">
+            <View className="w-[92px] h-[92px] rounded-full bg-[#e8f2ec] border-[3px] border-[#2a6b45] items-center justify-center mb-[14px]">
+              <Text className="text-[34px] font-bold text-[#1f5f3a]">{initials}</Text>
+              <View className="absolute right-0 bottom-[2px] w-6 h-6 rounded-full bg-[#1f5f3a] border-[3px] border-white items-center justify-center">
+                <Ionicons name="checkmark" size={11} color="#fff" />
               </View>
             </View>
-          </View>
-        </View>
-
-        {/* ── Personal Information ── */}
-        <View className="rounded-2xl border border-slate-200 bg-white p-3">
-          <View className="flex-row justify-between items-center mb-[10px]">
-            <Text className="text-[10px] text-slate-400 font-bold" style={{ letterSpacing: 0.8 }}>
-              Personal Information
+            <Text className="text-[22px] font-bold text-[#111] tracking-[-0.2]">{fullName}</Text>
+            <Text className="text-sm text-[#555b63] mt-[6px]">
+              {designation !== '—' ? `${designation} · ` : ''}{dept !== '—' ? dept : 'Employee'}
             </Text>
-            <Text className="text-xs text-slate-500">See All</Text>
           </View>
-          {profileLoading ? <Text className="text-xs text-slate-500 mb-2">Loading profile...</Text> : null}
-          {profileError ? <Text className="text-xs text-red-700 mb-2">Failed to load profile details: {profileError.message}</Text> : null}
-          <View className="gap-[2px]">
-            <Field label="Employee ID" value={displayedEmployeeId} />
-            <Field label="First Name" value={employeeProfile?.firstName} />
-            <Field label="Middle Name" value={employeeProfile?.middleName} />
-            <Field label="Last Name" value={employeeProfile?.lastName} />
-            <Field label="Father / Husband Name" value={employeeProfile?.fatherHusbandName} />
-            <Field label="Gender" value={employeeProfile?.gender} />
-            <Field label="Birth Date" value={formatDate(employeeProfile?.birthDate)} />
-            <Field label="Blood Group" value={employeeProfile?.bloodGroup} />
-            <Field label="Nationality" value={employeeProfile?.nationality} />
-            <Field label="Marital Status" value={employeeProfile?.maritalStatus} />
-            <Field label="Caste" value={employeeProfile?.caste} />
-            <Field label="Identification Mark" value={employeeProfile?.identificationMark} />
+
+          {/* Stats grid */}
+          <View className="flex-row mt-5 border-t border-[#eceef1]">
+
+            {/* Employee ID */}
+            <View className="flex-1 py-[14px] px-1 items-center">
+              <Text className="text-xs text-[#5f6670]">Employee ID</Text>
+              <View className="flex-row items-center gap-[5px] mt-[6px]">
+                <Text className="text-base font-bold text-[#111]">{empId}</Text>
+                {empId !== '—' && (
+                  <Pressable onPress={copyId} hitSlop={6}>
+                    <Ionicons name="copy-outline" size={13} color="#5f6670" />
+                  </Pressable>
+                )}
+              </View>
+            </View>
+
+            <View className="w-px bg-[#eceef1] my-[10px]" />
+
+            {/* Joined */}
+            <View className="flex-1 py-[14px] px-1 items-center">
+              <Text className="text-xs text-[#5f6670]">Joined</Text>
+              <Text className="text-base font-bold text-[#111] mt-[6px]">{joined}</Text>
+            </View>
+
+            <View className="w-px bg-[#eceef1] my-[10px]" />
+
+            {/* Face ID */}
+            <View className="flex-1 py-[14px] px-1 items-center">
+              <Text className="text-xs text-[#5f6670]">Face ID</Text>
+              <View className="flex-row items-center gap-1 mt-[6px]">
+                <Ionicons name="shield-checkmark" size={15} color="#1f6b3d" />
+                <Text className="text-sm font-bold text-[#1f6b3d]">Verified</Text>
+              </View>
+            </View>
+
           </View>
         </View>
 
-        {/* ── Employment Details ── */}
-        <View className="rounded-2xl border border-slate-200 bg-white p-3">
-          <View className="flex-row justify-between items-center mb-[10px]">
-            <Text className="text-[10px] text-slate-400 font-bold" style={{ letterSpacing: 0.8 }}>
-              Employment Details
-            </Text>
-            <Text className="text-xs text-slate-500">See All</Text>
-          </View>
-          <View className="gap-[2px]">
-            <Field label="Date Of Joining" value={formatDate(employeeProfile?.dateOfJoining)} />
-            <Field label="Contract From" value={formatDate(employeeProfile?.contractFrom)} />
-            <Field label="Contract To" value={formatDate(employeeProfile?.contractTo)} />
-            <Field label="Contract Period" value={employeeProfile?.contractPeriod} />
-            <Field label="Work Skill Title" value={employeeProfile?.workSkill?.workSkillTitle} />
-            <Field label="Payment Mode" value={employeeProfile?.paymentMode} />
-            <Field label="Department Name" value={employeeProfile?.deployment?.department?.departmentName} />
-            <Field label="Designation" value={employeeProfile?.deployment?.designation?.designationName} />
-            <Field label="Location" value={employeeProfile?.deployment?.location?.locationName} />
-            <Field label="Contractor Name" value={employeeProfile?.deployment?.contractor?.contractorName} />
-            <Field label="Service Since" value={formatDate(employeeProfile?.serviceSince)} />
-          </View>
-        </View>
-
-        {/* ── Logout Card ── */}
-        <View
-          className="rounded-2xl bg-[#0a1c63] p-4 gap-[14px]"
-          style={{ shadowColor: '#0a1c63', shadowOpacity: 0.14, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 }}
+        {/* ── Gate ID ── */}
+        <Pressable
+          onPress={() => router.push('/(tabs-lite)/profile/gate-id' as any)}
+          className="bg-[#1d5c3c] rounded-xl p-3 flex-row items-center gap-3 active:opacity-[0.88]"
         >
-          <View className="gap-[6px]">
-            <Text className="text-[17px] font-bold text-white">Ready to sign out?</Text>
-            <Text className="text-[13px] leading-5 text-slate-300">
-              Log out from Earned Wage Access and return to the secure sign-in screen.
-            </Text>
+          <View className="w-9 h-9 rounded-lg bg-white/20 items-center justify-center">
+            <Ionicons name="qr-code-outline" size={20} color="#fff" />
           </View>
+          <View className="flex-1">
+            <Text className="text-sm font-semibold text-white">Gate ID card</Text>
+            <Text className="text-[11px] text-white/85 mt-[1px]">Show this QR at the plant entrance</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#fff" />
+        </Pressable>
 
+        {/* ── Needs attention ── */}
+        {(daysLeft !== null && daysLeft <= 30) || true ? (
+          <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
+            <SectionTitle danger>Needs attention</SectionTitle>
+
+            {daysLeft !== null && daysLeft <= 30 && (
+              <View className="flex-row items-start gap-[10px] mx-[10px] mb-[10px] p-[10px] rounded-[10px] bg-[#fff4e5]">
+                <View className="w-2 h-2 rounded-full bg-[#e08a1e] mt-[3px] shrink-0" />
+                <View className="flex-1">
+                  <Text className="text-[13px] font-semibold text-[#1b1f24]">Work order ends in {daysLeft} days</Text>
+                  <Text className="text-[11px] text-[#6b7280] mt-[2px]">Ask your contractor about renewal</Text>
+                </View>
+                <Pressable className="px-3 py-[6px] rounded-lg border border-[#e7e9ee] bg-white shrink-0">
+                  <Text className="text-xs font-semibold text-[#1b1f24]">View</Text>
+                </Pressable>
+              </View>
+            )}
+
+            <View className="flex-row items-start gap-[10px] mx-[10px] mb-[10px] p-[10px] rounded-[10px] bg-[#fdecec]">
+              <View className="w-2 h-2 rounded-full bg-[#d64545] mt-[3px] shrink-0" />
+              <View className="flex-1">
+                <Text className="text-[13px] font-semibold text-[#1b1f24]">Medical checkup overdue</Text>
+                <Text className="text-[11px] text-[#6b7280] mt-[2px]">Due 2 weeks ago — book a slot to keep your pass active</Text>
+              </View>
+              <Pressable className="px-3 py-[6px] rounded-lg border border-[#e7e9ee] bg-white shrink-0">
+                <Text className="text-xs font-semibold text-[#1b1f24]">Book</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {/* ── Work ── */}
+        <View className="bg-white rounded-[14px] border border-[#e7e9ee]">
+          <SectionTitle>Work</SectionTitle>
+          <View className="px-[14px] pb-[6px]">
+            <WorkRow label="Department"   value={dept}        first />
+            <WorkRow label="Contractor"   value={contractor} />
+            <WorkRow label="Location"     value={location} />
+            <WorkRow label="Role"         value={role} />
+            <WorkRow label="Reporting to" value="—"           green />
+            <WorkRow label="Contract"     value={contractFrom !== '—' ? `${contractFrom} – ${contractTo}` : '—'} />
+          </View>
+        </View>
+
+        {/* ── My details ── */}
+        <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
+          <SectionTitle>My details</SectionTitle>
+          <MenuItem icon="person-outline"    label="Personal details"    onPress={() => router.push('/(tabs-lite)/profile/personal-details' as any)}  first />
+          <MenuItem icon="call-outline"      label="Contact & emergency" onPress={() => router.push('/(tabs-lite)/profile/contact-emergency' as any)} />
+          <MenuItem icon="briefcase-outline" label="Deployment"          onPress={() => router.push('/(tabs-lite)/profile/deployment' as any)} />
+          <MenuItem icon="card-outline"      label="Bank & ID"           onPress={() => router.push('/(tabs-lite)/profile/bank-id' as any)} badge />
+        </View>
+
+        {/* ── Account ── */}
+        <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
+          <SectionTitle>Account</SectionTitle>
           <Pressable
-            className="min-h-[46px] w-full rounded-xl bg-blue-600 flex-row items-center justify-center gap-2"
-            style={({ pressed }) => [{ opacity: pressed ? 0.82 : 1 }]}
-            onPress={() => router.push('/(tabs-lite)/profile/logout')}
+            onPress={() => router.push('/(tabs-lite)/profile/logout' as any)}
+            className="flex-row items-center gap-3 py-3 px-[14px] active:opacity-70"
           >
-            <Ionicons name="log-out-outline" size={18} color="#ffffff" />
-            <Text className="text-[15px] font-bold text-white">Log Out</Text>
+            <View className="w-[30px] h-[30px] rounded-lg bg-[#fdecec] items-center justify-center">
+              <Ionicons name="log-out-outline" size={16} color="#d64545" />
+            </View>
+            <Text className="text-sm font-medium text-[#d64545]">Log out</Text>
           </Pressable>
         </View>
 

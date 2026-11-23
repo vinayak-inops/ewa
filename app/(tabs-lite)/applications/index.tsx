@@ -410,7 +410,7 @@ export default function ApplicationsHubScreen() {
             <Text className="text-white text-xl font-bold">Applications</Text>
           </View>
           <View className="flex-row gap-3.5">
-            <Ionicons name="notifications-outline" size={18} color="#fff" />
+            <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/notifications' as any)}><Ionicons name="notifications-outline" size={18} color="#fff" /></Pressable>
             <Ionicons name="settings-outline" size={18} color="#fff" />
           </View>
         </View>

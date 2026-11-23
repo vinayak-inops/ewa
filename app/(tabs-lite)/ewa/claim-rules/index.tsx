@@ -20,7 +20,7 @@ export default function EwaClaimRulesPage() {
             <Text style={styles.title}>Earned Wage Access</Text>
           </View>
           <View style={styles.topIcons}>
-            <Ionicons name="notifications-outline" size={18} color="#fff" />
+            <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/notifications' as any)}><Ionicons name="notifications-outline" size={18} color="#fff" /></Pressable>
             <Ionicons name="settings-outline" size={18} color="#fff" />
           </View>
         </View>

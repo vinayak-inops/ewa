@@ -1,88 +1,130 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StatusBar,
-  Switch,
-  Text,
-  View,
-} from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { Toggle } from '@/components/ui/Toggle';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
 
-import { HEADER_SPACER_HEIGHT, ScreenHeader } from '@/components/ui/ScreenHeader';
-import { getWorkType, WorkType } from '@/hooks/auth/work-type-store';
+import { RootState } from '@/store';
+import { DUMMY_PROFILE } from '../profile/_dummyProfile';
 
-const WORK_TYPE_LABELS: Record<WorkType, string> = {
-  'factory-workers':      'Factory',
-  'construction-workers': 'Construction',
-  'security-guard':       'Security',
-  'housekeeping':         'Housekeeping',
-  'office-and-admin-staff': 'Office & Admin',
-  'gig-worker':           'Gig work',
-  'default':              'Other',
+const APP_VERSION = '2.4.1';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type IconColor = 'slate' | 'teal' | 'green' | 'orange' | 'forest' | 'red' | 'blue' | 'purple' | 'gray';
+
+const ICON_COLORS: Record<IconColor, string> = {
+  slate:  '#4a5568',
+  teal:   '#2a9d8f',
+  green:  '#2f855a',
+  orange: '#dd6b20',
+  forest: '#276749',
+  red:    '#e53e3e',
+  blue:   '#3b5bdb',
+  purple: '#9b4dca',
+  gray:   '#5a6372',
 };
 
-// ─── Row types ────────────────────────────────────────────────────────────────
-
-type ToggleRow = {
-  type:      'toggle';
-  icon:      React.ComponentProps<typeof Ionicons>['name'];
-  iconColor: string;
-  label:     string;
-  value:     boolean;
-  onChange:  (v: boolean) => void;
-};
-
-type NavRow = {
-  type:      'nav';
-  icon:      React.ComponentProps<typeof Ionicons>['name'];
-  iconColor: string;
-  label:     string;
-  value?:    string;
-  onPress:   () => void;
-};
-
-type SettingsRow = ToggleRow | NavRow;
-
-// ─── Row component ────────────────────────────────────────────────────────────
-
-function Row({ row, isLast }: { row: SettingsRow; isLast: boolean }) {
-  const inner = (
-    <View className={`flex-row items-center gap-3 py-3 px-4 bg-white ${isLast ? '' : 'border-b border-[#eceef2]'}`}>
-      <Ionicons name={row.icon} size={18} color={row.iconColor} />
-
-      <Text className="flex-1 text-[14px] font-medium text-[#1a1a1a]">
-        {row.label}
-      </Text>
-
-      {row.type === 'toggle' ? (
-        <Switch
-          value={row.value}
-          onValueChange={row.onChange}
-          trackColor={{ false: '#e4e6ea', true: '#3ba55d' }}
-          thumbColor="#fff"
-          ios_backgroundColor="#e4e6ea"
-          style={{ transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }] }}
-        />
-      ) : (
-        <View className="flex-row items-center gap-1">
-          {row.value ? (
-            <Text className="text-[13px] text-[#9aa0aa]">{row.value}</Text>
-          ) : null}
-          <Ionicons name="chevron-forward" size={16} color="#b5b9c2" />
-        </View>
-      )}
+function IcoBox({ color, name }: { color: IconColor; name: React.ComponentProps<typeof Ionicons>['name'] }) {
+  return (
+    <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: ICON_COLORS[color], alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+      <Ionicons name={name} size={16} color="#fff" />
     </View>
   );
+}
 
-  return row.type === 'nav' ? (
-    <Pressable onPress={row.onPress} className="active:opacity-70">
-      {inner}
+function NavItem({ color, icon, label, value, onPress, first }: {
+  color: IconColor;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value?: string;
+  onPress: () => void;
+  first?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row', alignItems: 'center', gap: 12,
+        paddingVertical: 12, paddingHorizontal: 16,
+        borderTopWidth: first ? 0 : 1, borderTopColor: '#eceef2',
+        backgroundColor: pressed ? '#fafbfc' : '#fff',
+      })}
+    >
+      <IcoBox color={color} name={icon} />
+      <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: '#1d2433' }}>{label}</Text>
+      {value ? <Text style={{ fontSize: 13, color: '#6b7385' }}>{value}</Text> : null}
+      <Ionicons name="chevron-forward" size={16} color="#a7adb9" />
     </Pressable>
-  ) : (
-    <>{inner}</>
+  );
+}
+
+function ToggleItem({ color, icon, label, value, onChange, first }: {
+  color: IconColor;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  first?: boolean;
+}) {
+  return (
+    <View style={{
+      flexDirection: 'row', alignItems: 'center', gap: 12,
+      paddingVertical: 12, paddingHorizontal: 16,
+      borderTopWidth: first ? 0 : 1, borderTopColor: '#eceef2',
+      backgroundColor: '#fff',
+    }}>
+      <IcoBox color={color} name={icon} />
+      <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: '#1d2433' }}>{label}</Text>
+      <Toggle value={value} onValueChange={onChange} />
+    </View>
+  );
+}
+
+// ─── Account Protection card ──────────────────────────────────────────────────
+
+type ProtLevel = 'strong' | 'medium' | 'weak';
+
+function ProtectionCard({ on, total }: { on: number; total: number }) {
+  const level: ProtLevel = on === total ? 'strong' : on >= total - 1 ? 'medium' : 'weak';
+
+  const levelLabel = { strong: 'Strong', medium: 'Medium', weak: 'Weak' }[level];
+  const sub = {
+    strong: 'All protections are on',
+    medium: 'Turn on the remaining protection',
+    weak:   'Your account is at risk',
+  }[level];
+
+  const barColor   = { strong: '#1f8a4c', medium: '#b7791f', weak:   '#c53030' }[level];
+  const badgeBg    = { strong: '#e3f1e7', medium: '#fff4dc', weak:   '#fde8e8' }[level];
+  const badgeColor = { strong: '#1f8a4c', medium: '#b7791f', weak:   '#c53030' }[level];
+
+  return (
+    <View style={{ backgroundColor: '#fff', borderRadius: 12, padding: 14, paddingHorizontal: 16, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        {/* Icon */}
+        <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: '#e3f1e7', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <Ionicons name="shield-checkmark-outline" size={20} color="#1f8a4c" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: '#1d2433' }}>Account protection</Text>
+          <Text style={{ fontSize: 12, color: '#6b7385', marginTop: 2 }}>{sub}</Text>
+        </View>
+        <View style={{ backgroundColor: badgeBg, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: badgeColor }}>{levelLabel}</Text>
+        </View>
+      </View>
+
+      {/* Progress bars */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 }}>
+        {Array.from({ length: total }).map((_, i) => (
+          <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i < on ? barColor : '#d5d9e0' }} />
+        ))}
+        <Text style={{ fontSize: 12, color: '#6b7385', marginLeft: 6, flexShrink: 0 }}>{on} of {total} on</Text>
+      </View>
+    </View>
   );
 }
 
@@ -92,152 +134,118 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [pushNotifs, setPushNotifs] = useState(true);
-  const [darkMode,   setDarkMode]   = useState(false);
-  const [workType,   setWorkTypeState] = useState<WorkType | null>(null);
+  const employeeId = useSelector((s: RootState) => s.role.employeeId);
 
-  useEffect(() => {
-    getWorkType().then(setWorkTypeState);
+  const [appLock,       setAppLock]       = useState(true);
+  const [fingerprint,   setFingerprint]   = useState(true);
+  const [hideSalary,    setHideSalary]    = useState(true);
+  const [notifications, setNotifications] = useState(true);
+
+  const securityControls = [appLock, fingerprint, hideSalary];
+  const securityOn = securityControls.filter(Boolean).length;
+
+  const fullName = useMemo(() => {
+    const parts = [DUMMY_PROFILE.firstName, DUMMY_PROFILE.middleName, DUMMY_PROFILE.lastName].filter(Boolean);
+    return parts.join(' ') || 'Employee';
   }, []);
 
-  const rows: SettingsRow[] = [
-    {
-      type:      'toggle',
-      icon:      'notifications-outline',
-      iconColor: '#e0435a',
-      label:     'Push notifications',
-      value:     pushNotifs,
-      onChange:  setPushNotifs,
-    },
-    {
-      type:      'toggle',
-      icon:      'moon-outline',
-      iconColor: '#8b6fd6',
-      label:     'Dark mode',
-      value:     darkMode,
-      onChange:  setDarkMode,
-    },
-    {
-      type:      'nav',
-      icon:      'language-outline',
-      iconColor: '#c8873a',
-      label:     'Language',
-      value:     'English',
-      onPress:   () => {},
-    },
-    {
-      type:      'nav',
-      icon:      'briefcase-outline',
-      iconColor: '#0369a1',
-      label:     'Update role',
-      value:     workType ? WORK_TYPE_LABELS[workType] : undefined,
-      onPress:   () => router.push('/(auth)/work-type' as any),
-    },
-    {
-      type:      'nav',
-      icon:      'lock-closed-outline',
-      iconColor: '#12203a',
-      label:     'Change password',
-      onPress:   () => {},
-    },
-    {
-      type:      'nav',
-      icon:      'shield-outline',
-      iconColor: '#c8873a',
-      label:     'Privacy policy',
-      onPress:   () => {},
-    },
-    {
-      type:      'nav',
-      icon:      'help-circle-outline',
-      iconColor: '#c8873a',
-      label:     'Help and support',
-      onPress:   () => {},
-    },
-  ];
-
-  const preferenceRows = rows.slice(0, 3);
-  const accountRows    = rows.slice(3);
+  const empId    = employeeId || DUMMY_PROFILE.employeeID;
+  const location = DUMMY_PROFILE.deployment.location.locationName;
+  const initial  = fullName.trim().slice(0, 1).toUpperCase();
 
   return (
-    <View className="flex-1 bg-white">
-      <StatusBar barStyle="light-content" backgroundColor="#12203a" />
+    <View style={{ flex: 1, backgroundColor: '#f1f3f6' }}>
+      <StatusBar barStyle="light-content" backgroundColor="#0f1c2d" />
 
-      <ScreenHeader
-        title="Settings"
-        onBack={() => router.canGoBack() ? router.back() : undefined}
-        rightContent={
-          <View className="flex-row items-center gap-4">
-            <Pressable
-              hitSlop={10}
-              onPress={() => router.push('/(tabs-lite)/settings/notifications' as any)}
-              className="active:opacity-55"
-            >
-              <Ionicons name="notifications-outline" size={18} color="#fff" />
-            </Pressable>
-            <Pressable hitSlop={10} className="active:opacity-55">
-              <Ionicons name="help-circle-outline" size={18} color="#fff" />
-            </Pressable>
+      {/* ── Navy top ── */}
+      <View style={{ backgroundColor: '#0f1c2d', paddingBottom: 56 }}>
+        {/* Header: matches profile header spacing exactly */}
+        <View style={{
+          paddingTop: insets.top + 14, paddingBottom: 16, paddingHorizontal: 20,
+          flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        }}>
+          <View>
+            <Text style={{ fontSize: 20, fontWeight: '700', color: '#fff', letterSpacing: -0.2 }}>Settings</Text>
+            <Text style={{ fontSize: 13, color: '#c8d2e0', marginTop: 3 }}>{empId} · {location}</Text>
           </View>
-        }
-      />
-
-      <View style={{ height: HEADER_SPACER_HEIGHT(insets.top) }} />
-
-      <ScrollView showsVerticalScrollIndicator={false} className="bg-white">
-        <View className="bg-white">
-
-          {/* ── Profile row ── */}
-          <Pressable
-            onPress={() => router.push('/(tabs-lite)/profile' as any)}
-            className="flex-row items-center gap-3 px-4 py-4 border-b border-[#eceef2] active:bg-[#e4e7ed]"
-          >
-            <View className="w-11 h-11 rounded-full bg-[#12203a] items-center justify-center">
-              <Text className="text-sm font-medium text-white">SD</Text>
+          {/* Notification bell with badge */}
+          <Pressable hitSlop={10} onPress={() => router.push('/(tabs-lite)/notifications' as any)}>
+            <Ionicons name="notifications-outline" size={22} color="#fff" />
+            <View style={{
+              position: 'absolute', top: -3, right: -3,
+              width: 16, height: 16, borderRadius: 8,
+              backgroundColor: '#e53e3e', alignItems: 'center', justifyContent: 'center',
+            }}>
+              <Text style={{ fontSize: 9, fontWeight: '700', color: '#fff' }}>2</Text>
             </View>
-
-            <View className="flex-1">
-              <Text className="text-[14px] font-medium text-[#1a1a1a]">Sathish Sinha D</Text>
-              <Text className="text-[12px] text-[#8a8f98] mt-0.5">EMP025 · DEPT07</Text>
-            </View>
-
-            <Ionicons name="chevron-forward" size={16} color="#b5b9c2" />
           </Pressable>
-
-          {/* ── Preferences ── */}
-          <Text className="text-[12px] font-medium text-[#9aa0aa] px-4 pt-3.5 pb-1.5">
-            Preferences
-          </Text>
-
-          {preferenceRows.map((row, i) => (
-            <Row key={row.label} row={row} isLast={i === preferenceRows.length - 1} />
-          ))}
-
-          {/* ── Account ── */}
-          <Text className="text-[12px] font-medium text-[#9aa0aa] px-4 pt-3.5 pb-1.5">
-            Account
-          </Text>
-
-          {accountRows.map((row, i) => (
-            <Row key={row.label} row={row} isLast={i === accountRows.length - 1} />
-          ))}
-
-          {/* ── Footer ── */}
-          <View className="p-4">
-            <Pressable
-              onPress={() => router.push('/(tabs-lite)/profile/logout' as any)}
-              className="flex-row items-center justify-center gap-1.5 py-[11px] rounded-full border border-[#f0d3d8] bg-white active:bg-[#fde8eb]"
-            >
-              <Ionicons name="log-out-outline" size={16} color="#e0435a" />
-              <Text className="text-[14px] font-medium text-[#e0435a]">Log out</Text>
-            </Pressable>
-
-            <Text className="text-[11px] text-[#b5b9c2] text-center mt-2.5">
-              Version 2.4.1
-            </Text>
-          </View>
-
         </View>
+
+        {/* Profile row */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 999, backgroundColor: '#e3f1e7', borderWidth: 2, borderColor: '#4fd1a5', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: '#1f6b3a' }}>{initial}</Text>
+          </View>
+          <Text style={{ flex: 1, fontSize: 16, fontWeight: '700', color: '#f5c451', minWidth: 0 }} numberOfLines={1}>{fullName}</Text>
+          <Pressable
+            onPress={() => router.navigate('/(tabs-lite)/profile' as any)}
+            style={({ pressed }) => ({
+              backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7,
+              flexDirection: 'row', alignItems: 'center', gap: 4,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ fontSize: 13, fontWeight: '600', color: '#0f1c2d' }}>Profile</Text>
+            <Ionicons name="chevron-forward" size={14} color="#0f1c2d" />
+          </Pressable>
+        </View>
+      </View>
+
+      <ScrollView
+        style={{ flex: 1, marginTop: -40 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 0, paddingBottom: insets.bottom + 24 }}
+        showsVerticalScrollIndicator={false}
+      >
+
+        {/* ── Account Protection ── */}
+        <ProtectionCard on={securityOn} total={3} />
+
+        {/* ── Quick controls ── */}
+        <Text style={{ fontSize: 13, fontWeight: '600', color: '#1d2433', marginTop: 20, marginBottom: 10, marginHorizontal: 2 }}>Quick controls</Text>
+        <View style={{ backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
+          <ToggleItem color="slate"  icon="lock-closed-outline"  label="App lock (MPIN)"       value={appLock}       onChange={setAppLock}       first />
+          <ToggleItem color="teal"   icon="finger-print-outline" label="Fingerprint unlock"    value={fingerprint}   onChange={setFingerprint} />
+          <ToggleItem color="green"  icon="eye-off-outline"      label="Hide salary amounts"   value={hideSalary}    onChange={setHideSalary} />
+          <ToggleItem color="orange" icon="notifications-outline" label="Notifications"        value={notifications} onChange={setNotifications} />
+        </View>
+
+        {/* ── More ── */}
+        <Text style={{ fontSize: 13, fontWeight: '600', color: '#1d2433', marginTop: 20, marginBottom: 10, marginHorizontal: 2 }}>More</Text>
+        <View style={{ backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
+          <NavItem color="forest" icon="shield-outline"         label="Security & privacy"      onPress={() => router.push('/(tabs-lite)/settings/security' as any)}            first />
+          <NavItem color="red"    icon="notifications-outline"  label="Notification settings"   onPress={() => router.push('/(tabs-lite)/settings/notifications' as any)} />
+          <NavItem color="blue"   icon="language-outline"       label="Language"                value="English"  onPress={() => router.push('/(tabs-lite)/settings/language' as any)} />
+          <NavItem color="purple" icon="help-circle-outline"    label="Help & support"          onPress={() => router.push('/(tabs-lite)/settings/help' as any)} />
+          <NavItem color="gray"   icon="document-text-outline"  label="Terms & privacy"         onPress={() => router.push('/(tabs-lite)/settings/terms' as any)} />
+        </View>
+
+        {/* ── Log out ── */}
+        <Pressable
+          onPress={() => router.push('/(tabs-lite)/profile/logout' as any)}
+          style={({ pressed }) => ({
+            marginTop: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+            backgroundColor: '#fff', borderRadius: 12, paddingVertical: 14,
+            shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2,
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <Ionicons name="log-out-outline" size={16} color="#b3261e" />
+          <Text style={{ fontSize: 14, fontWeight: '600', color: '#b3261e' }}>Log out</Text>
+        </Pressable>
+
+        <Text style={{ fontSize: 12, color: '#5b6475', textAlign: 'center', marginTop: 12 }}>
+          App version {APP_VERSION}
+        </Text>
       </ScrollView>
     </View>
   );

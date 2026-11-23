@@ -36,7 +36,7 @@ export default function PunchHistoryScreen() {
           <Text className="text-[#c4c9d6] text-xs mt-0.5">{shiftName} · {shiftStart}–{shiftEnd}</Text>
         </View>
         <View className="flex-row items-center gap-4">
-          <Pressable onPress={() => router.push('/(tabs-lite)/settings/notifications' as any)} hitSlop={8}>
+          <Pressable onPress={() => router.push('/(tabs-lite)/notifications' as any)} hitSlop={8}>
             <Ionicons name="notifications-outline" size={20} color="#fff" />
           </Pressable>
           <Pressable onPress={() => router.push('/(tabs-lite)/settings' as any)} hitSlop={8}>

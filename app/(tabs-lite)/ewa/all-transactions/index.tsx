@@ -165,7 +165,7 @@ export default function AllTransactionsScreen() {
           </View>
         </View>
         <View style={S.headerIcons}>
-          <Pressable hitSlop={8}><Ionicons name="notifications-outline" size={20} color="#fff" /></Pressable>
+          <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/notifications' as any)}><Ionicons name="notifications-outline" size={20} color="#fff" /></Pressable>
           <Pressable hitSlop={8}><Ionicons name="settings-outline" size={20} color="#fff" /></Pressable>
         </View>
       </View>

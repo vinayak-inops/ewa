@@ -28,7 +28,7 @@ export default function ReportsScreen() {
             <Text className="text-white text-xl font-bold">Reports</Text>
           </View>
           <View className="flex-row gap-[14px]">
-            <Ionicons name="notifications-outline" size={18} color="#fff" />
+            <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/notifications' as any)}><Ionicons name="notifications-outline" size={18} color="#fff" /></Pressable>
             <Ionicons name="settings-outline" size={18} color="#fff" />
           </View>
         </View>
