@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 export type WorkTask = {
   siteLabel: string;
@@ -14,12 +14,12 @@ type Props = {
 function StatusDot({ status }: { status: WorkTask['status'] }) {
   if (status === 'done') {
     return (
-      <View style={[styles.dot, styles.dotDone]}>
-        <Ionicons name="checkmark" size={13} color="#2f8f5b" strokeWidth={3} />
+      <View className="w-6 h-6 rounded-full shrink-0 items-center justify-center bg-[#e3f3ea]">
+        <Ionicons name="checkmark" size={13} color="#2f8f5b" />
       </View>
     );
   }
-  return <View style={[styles.dot, styles.dotNext]} />;
+  return <View className="w-6 h-6 rounded-full shrink-0 border-[1.5px] border-dashed border-[#b9b3c4]" />;
 }
 
 const STATUS_LABEL: Record<WorkTask['status'], string> = {
@@ -28,23 +28,26 @@ const STATUS_LABEL: Record<WorkTask['status'], string> = {
   pending: 'Later',
 };
 
-const STATUS_COLOR: Record<WorkTask['status'], string> = {
-  done: '#2f8f5b',
-  next: '#2a7d86',
-  pending: '#6f6a7d',
+const STATUS_CLASS: Record<WorkTask['status'], string> = {
+  done: 'text-[#2f8f5b]',
+  next: 'text-[#2a7d86]',
+  pending: 'text-[#6f6a7d]',
 };
 
 export function HkTodayWork({ tasks }: Props) {
   return (
-    <View style={styles.card}>
-      <Text style={styles.title}>Today's work</Text>
+    <View className="bg-white border border-[#ece7df] rounded-[14px] p-[14px]">
+      <Text className="text-[13px] font-semibold text-[#1d1b2e] mb-[10px]">Today's work</Text>
       {tasks.map((task, i) => (
-        <View key={i} style={[styles.row, i > 0 && styles.rowBorder]}>
+        <View
+          key={i}
+          className={`flex-row items-center gap-[10px] py-[6px]${i > 0 ? ' border-t border-[#ece7df] pt-[10px] mt-1' : ''}`}
+        >
           <StatusDot status={task.status} />
-          <Text style={styles.task}>
+          <Text className="flex-1 text-[13px] text-[#1d1b2e]">
             {task.siteLabel} · {task.timeRange}
           </Text>
-          <Text style={[styles.status, { color: STATUS_COLOR[task.status] }]}>
+          <Text className={`text-[11px] font-semibold ${STATUS_CLASS[task.status]}`}>
             {STATUS_LABEL[task.status]}
           </Text>
         </View>
@@ -52,57 +55,3 @@ export function HkTodayWork({ tasks }: Props) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ece7df',
-    borderRadius: 14,
-    padding: 14,
-  },
-  title: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1d1b2e',
-    marginBottom: 10,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 6,
-    fontSize: 13,
-  },
-  rowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: '#ece7df',
-    paddingTop: 10,
-    marginTop: 4,
-  },
-  dot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    flexShrink: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dotDone: {
-    backgroundColor: '#e3f3ea',
-  },
-  dotNext: {
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: '#b9b3c4',
-  },
-  task: {
-    flex: 1,
-    fontSize: 13,
-    color: '#1d1b2e',
-  },
-  status: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-});

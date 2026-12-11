@@ -13,15 +13,11 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native"
-
-const FONT = "Inter"
-const NAVY = "#13206b"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -61,15 +57,15 @@ function validate(fields: { leaveCode: string; balance: string }, maxBalance?: n
 
 function Label({ text, required = true }: { text: string; required?: boolean }) {
   return (
-    <Text style={s.label}>
-      {text}{required && <Text style={{ color: "#ef4444" }}> *</Text>}
+    <Text className="text-[10px] text-[#64748b] mb-[6px] font-semibold mt-3">
+      {text}{required && <Text className="text-[#ef4444]"> *</Text>}
     </Text>
   )
 }
 
 function ErrText({ msg }: { msg?: string }) {
   if (!msg) return null
-  return <Text style={s.errText}>{msg}</Text>
+  return <Text className="mt-1 text-[11px] text-[#b91c1c]">{msg}</Text>
 }
 
 // ── Leave Code Picker Modal ───────────────────────────────────────────────────
@@ -91,17 +87,17 @@ function LeavePickerModal({
 }) {
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={s.pickerOverlay} onPress={onClose}>
-        <Pressable style={s.pickerSheet} onPress={(e) => e.stopPropagation()}>
-          <View style={s.pickerHandle} />
-          <Text style={s.pickerTitle}>Select Leave Code</Text>
+      <Pressable className="flex-1 bg-black/[0.45] justify-end" onPress={onClose}>
+        <Pressable className="bg-white rounded-t-[20px] pb-8" onPress={(e) => e.stopPropagation()}>
+          <View className="w-10 h-1 rounded-sm bg-[#d1d5db] self-center mt-[10px] mb-1" />
+          <Text className="text-[15px] font-bold text-[#0f172a] text-center py-3 border-b border-[#f1f5f9]">Select Leave Code</Text>
           {loading ? (
-            <View style={{ padding: 24, alignItems: "center" }}>
-              <ActivityIndicator color={NAVY} />
-              <Text style={[s.pickerEmpty, { marginTop: 8 }]}>Loading leave balances...</Text>
+            <View className="p-6 items-center">
+              <ActivityIndicator color="#13206b" />
+              <Text className="mt-2 text-[13px] text-[#94a3b8] text-center py-6">Loading leave balances...</Text>
             </View>
           ) : options.length === 0 ? (
-            <Text style={s.pickerEmpty}>No leave balances available</Text>
+            <Text className="text-[13px] text-[#94a3b8] text-center py-6">No leave balances available</Text>
           ) : (
             <FlatList
               data={options}
@@ -109,24 +105,24 @@ function LeavePickerModal({
               style={{ maxHeight: 320 }}
               renderItem={({ item }) => (
                 <Pressable
-                  style={[s.pickerItem, item.leaveCode === selected && s.pickerItemSelected]}
+                  className={`flex-row items-center px-4 py-[13px] border-b border-[#f8fafc] ${item.leaveCode === selected ? "bg-[#eff6ff]" : ""}`}
                   onPress={() => { onSelect(item); onClose() }}
                 >
-                  <View style={{ flex: 1 }}>
-                    <Text style={[s.pickerItemText, item.leaveCode === selected && s.pickerItemTextSelected]}>
+                  <View className="flex-1">
+                    <Text className={`text-[14px] mb-[2px] ${item.leaveCode === selected ? "text-[#13206b] font-bold" : "text-[#0f172a]"}`}>
                       {item.leaveCode} — {item.leaveTitle}
                     </Text>
-                    <Text style={s.pickerItemSub}>Balance: {item.balance} · Encashable: {item.encashable}</Text>
+                    <Text className="text-[11px] text-[#64748b]">Balance: {item.balance} · Encashable: {item.encashable}</Text>
                   </View>
                   {item.leaveCode === selected && (
-                    <Ionicons name="checkmark-circle" size={18} color={NAVY} />
+                    <Ionicons name="checkmark-circle" size={18} color="#13206b" />
                   )}
                 </Pressable>
               )}
             />
           )}
-          <TouchableOpacity style={s.pickerCancel} onPress={onClose}>
-            <Text style={s.pickerCancelText}>Cancel</Text>
+          <TouchableOpacity className="mx-4 mt-3 h-10 rounded-lg bg-[#f1f5f9] items-center justify-center" onPress={onClose}>
+            <Text className="text-[14px] font-semibold text-[#64748b]">Cancel</Text>
           </TouchableOpacity>
         </Pressable>
       </Pressable>
@@ -302,48 +298,48 @@ export default function EncashmentFormPopup({ isOpen, onClose, onSubmit }: Props
     const rippleOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.18, 0.03] })
     return (
       <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-        <View style={s.screen}>
+        <View className="flex-1 bg-[#f8fafc]">
           <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-            <View style={[s.frame, { alignItems: "center", justifyContent: "center", paddingTop: 72 }]}>
-              <Animated.View pointerEvents="none" style={[s.bgOrb, { opacity: rippleOpacity, transform: [{ scale: rippleScale }] }]} />
-              <View style={s.iconShell}>
-                <Animated.View pointerEvents="none" style={[s.iconRipple, { opacity: rippleOpacity, transform: [{ scale: rippleScale }] }]} />
+            <View className="flex-1 px-[14px] pt-[72px] pb-6 items-center justify-center">
+              <Animated.View pointerEvents="none" style={{ position: "absolute", width: 220, height: 220, borderRadius: 110, backgroundColor: "#bbf7d0", top: "20%", alignSelf: "center", opacity: rippleOpacity, transform: [{ scale: rippleScale }] }} />
+              <View className="w-[110px] h-[110px] rounded-full bg-[#16a34a] items-center justify-center mb-5 elevation-6 overflow-visible">
+                <Animated.View pointerEvents="none" style={{ position: "absolute", width: 152, height: 152, borderRadius: 76, backgroundColor: "#86efac", opacity: rippleOpacity, transform: [{ scale: rippleScale }] }} />
                 <Ionicons name="checkmark" size={42} color="#fff" />
               </View>
-              <Text style={s.successTitle}>Request Submitted</Text>
-              <Text style={s.successSub}>
+              <Text className="text-[24px] font-extrabold text-[#0f172a] text-center mb-2">Request Submitted</Text>
+              <Text className="text-[13px] text-[#64748b] text-center leading-5 px-[22px] mb-1">
                 Your leave encashment request has been submitted successfully and is now pending approval.
               </Text>
-              <View style={s.successCard}>
-                <View style={s.successRefRow}>
-                  <View style={s.successRefIcon}>
+              <View className="w-full mt-6 rounded-[20px] border border-[#dbeafe] bg-white p-4 elevation-2">
+                <View className="flex-row items-center pb-[14px] border-b border-[#e2e8f0]">
+                  <View className="w-[34px] h-[34px] rounded-[17px] bg-[#dbeafe] items-center justify-center mr-[10px]">
                     <Ionicons name="document-text-outline" size={16} color="#2563eb" />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.successRefLabel}>Employee ID</Text>
-                    <Text style={s.successRefValue}>{successData?.employeeID || "—"}</Text>
+                  <View className="flex-1">
+                    <Text className="text-[11px] font-bold text-[#64748b] uppercase tracking-[0.4px]">Employee ID</Text>
+                    <Text className="mt-[2px] text-[14px] font-extrabold text-[#0f172a]">{successData?.employeeID || "—"}</Text>
                   </View>
                 </View>
-                <View style={s.successGrid}>
-                  <View style={s.successGridItem}>
-                    <Text style={s.successGridLabel}>Leave Code</Text>
-                    <Text style={s.successGridValue}>{successData?.leaveCode || "—"}</Text>
+                <View className="flex-row flex-wrap mt-[14px] gap-y-[14px]">
+                  <View className="w-1/2 pr-3">
+                    <Text className="text-[11px] text-[#94a3b8] mb-1">Leave Code</Text>
+                    <Text className="text-[13px] font-bold text-[#0f172a]">{successData?.leaveCode || "—"}</Text>
                   </View>
-                  <View style={s.successGridItem}>
-                    <Text style={s.successGridLabel}>Balance</Text>
-                    <Text style={s.successGridValue}>{successData?.balance || "—"}</Text>
+                  <View className="w-1/2 pr-3">
+                    <Text className="text-[11px] text-[#94a3b8] mb-1">Balance</Text>
+                    <Text className="text-[13px] font-bold text-[#0f172a]">{successData?.balance || "—"}</Text>
                   </View>
-                  <View style={s.successGridItem}>
-                    <Text style={s.successGridLabel}>Status</Text>
-                    <Text style={[s.successGridValue, { color: "#2563eb" }]}>Initiated</Text>
+                  <View className="w-1/2 pr-3">
+                    <Text className="text-[11px] text-[#94a3b8] mb-1">Status</Text>
+                    <Text className="text-[13px] font-bold text-[#2563eb]">Initiated</Text>
                   </View>
                 </View>
               </View>
               <TouchableOpacity
-                style={[s.btn, { marginTop: 20, width: "100%" }]}
+                className="mt-5 w-full h-11 rounded-[6px] bg-[#13206b] items-center justify-center flex-row"
                 onPress={() => { setShowSuccess(false); onSubmit(); handleClose() }}
               >
-                <Text style={s.btnText}>Back to Applications</Text>
+                <Text className="text-white text-[15px] font-bold">Back to Applications</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -370,58 +366,58 @@ export default function EncashmentFormPopup({ isOpen, onClose, onSubmit }: Props
         }}
         onClose={() => setShowLeavePicker(false)}
       />
-      <View style={s.screen}>
+      <View className="flex-1 bg-[#f8fafc]">
           <ScrollView
-            style={{ flex: 1 }}
+            className="flex-1"
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingBottom: 32 }}
           >
-            <View style={s.frame}>
+            <View className="flex-1 px-[14px] pt-[58px] pb-6">
 
               {/* Top row */}
-              <View style={s.topRow}>
-                <View style={s.leftGroup}>
-                  <Pressable onPress={handleClose} hitSlop={8} style={s.backBtn}>
+              <View className="flex-row justify-between items-center">
+                <View className="flex-row items-center gap-2">
+                  <Pressable onPress={handleClose} hitSlop={8} className="w-[30px] h-[30px] rounded-full items-center justify-center bg-[#e2e8f0]">
                     <X size={16} color="#0f172a" />
                   </Pressable>
-                  <Text style={s.greeting}>Leave Encashment</Text>
+                  <Text className="text-[#0f172a] text-[20px] font-bold">Leave Encashment</Text>
                 </View>
               </View>
 
               {/* Title row */}
-              <View style={s.titleRow}>
-                <Text style={s.titleLabel}>New Application</Text>
-                <View style={s.badge}>
-                  <Text style={s.badgeText}>Encashment</Text>
+              <View className="mt-6 flex-row items-center justify-between">
+                <Text className="text-[18px] font-semibold text-[#0f172a]">New Application</Text>
+                <View className="rounded-[999px] bg-[#13206b] px-[10px] py-[5px]">
+                  <Text className="text-[12px] font-bold text-white">Encashment</Text>
                 </View>
               </View>
 
               {/* Main card */}
-              <View style={s.card}>
-                <Text style={s.cardTitle}>Fill in the details below</Text>
-                <Text style={s.cardSub}>Select a leave code and enter balance days to submit your encashment request.</Text>
-                <View style={s.separator} />
+              <View className="mt-4 rounded-2xl border border-[#e2e8f0] bg-white p-[14px]">
+                <Text className="text-[18px] font-bold text-[#0f172a] text-center">Fill in the details below</Text>
+                <Text className="mt-[6px] text-[12px] text-[#64748b] text-center leading-4 px-2">Select a leave code and enter balance days to submit your encashment request.</Text>
+                <View className="h-px bg-[#e2e8f0] mt-[14px] mb-1" />
 
                 {/* Employee ID (read-only) */}
                 <Label text="Employee ID" required={false} />
-                <View style={[s.inputWrap, { backgroundColor: "#f1f5f9" }]}>
-                  <Text style={[s.inputText, { color: "#64748b" }]}>{employeeId || "Loading..."}</Text>
+                <View className="min-h-[38px] border border-[#e2e8f0] rounded-[6px] bg-[#f1f5f9] px-[10px] flex-row items-center">
+                  <Text className="flex-1 text-[13px] text-[#64748b] py-[10px]">{employeeId || "Loading..."}</Text>
                 </View>
 
                 {/* Leave Code Picker */}
                 <Label text="Leave Code" />
                 <Pressable
-                  style={[s.selectRow, errors.leaveCode ? s.inputError : null]}
+                  className={`min-h-[38px] border rounded-[6px] px-[10px] flex-row items-center justify-between ${errors.leaveCode ? "border-[#fca5a5] bg-[#fff5f5]" : "border-[#e2e8f0] bg-[#f8fafc]"}`}
                   onPress={() => setShowLeavePicker(true)}
                 >
-                  <Text style={[s.selectRowText, !leaveCode && { color: "#9ca3af" }]}>
+                  <Text className={`flex-1 text-[13px] ${leaveCode ? "text-[#0f172a]" : "text-[#9ca3af]"}`}>
                     {selectedLeaveOpt
                       ? `${selectedLeaveOpt.leaveCode} — ${selectedLeaveOpt.leaveTitle}`
                       : loadingLeaveBalances ? "Loading..." : "Select leave code"}
                   </Text>
                   {loadingLeaveBalances
-                    ? <ActivityIndicator size="small" color={NAVY} />
+                    ? <ActivityIndicator size="small" color="#13206b" />
                     : <ChevronDown size={16} color="#64748b" />
                   }
                 </Pressable>
@@ -453,14 +449,10 @@ export default function EncashmentFormPopup({ isOpen, onClose, onSubmit }: Props
                   placeholderTextColor="#9ca3af"
                   keyboardType="decimal-pad"
                   editable={Boolean(leaveCode)}
-                  style={[
-                    s.input,
-                    errors.balance ? s.inputError : null,
-                    !leaveCode && { backgroundColor: "#f1f5f9" },
-                  ]}
+                  className={`min-h-[38px] border rounded-[6px] px-[10px] text-[13px] text-[#0f172a] py-[10px] ${errors.balance ? "border-[#fca5a5] bg-[#fff5f5]" : !leaveCode ? "border-[#e2e8f0] bg-[#f1f5f9]" : "border-[#e2e8f0] bg-[#f8fafc]"}`}
                 />
                 {maxBalance !== undefined && leaveCode ? (
-                  <Text style={s.balanceHint}>Available balance: {maxBalance}</Text>
+                  <Text className="mt-1 text-[11px] text-[#64748b]">Available balance: {maxBalance}</Text>
                 ) : null}
                 <ErrText msg={errors.balance} />
 
@@ -474,41 +466,41 @@ export default function EncashmentFormPopup({ isOpen, onClose, onSubmit }: Props
                   multiline
                   numberOfLines={4}
                   textAlignVertical="top"
-                  style={s.textArea}
+                  className="min-h-[96px] border border-[#e2e8f0] rounded-[6px] bg-[#f8fafc] px-[10px] py-[10px] text-[13px] text-[#0f172a]"
                 />
               </View>
 
               {/* Error summary */}
               {hasErrors && (
-                <View style={s.errBox}>
-                  <Text style={s.errBoxTitle}>Please fix the errors above before submitting.</Text>
+                <View className="mt-3 bg-[#fff5f5] border border-[#fecaca] rounded-[10px] p-3">
+                  <Text className="text-[12px] font-bold text-[#dc2626] mb-1">Please fix the errors above before submitting.</Text>
                   {Object.entries(errors).filter(([, v]) => Boolean(v)).map(([k, v]) => (
-                    <Text key={k} style={s.errBoxItem}>• {v}</Text>
+                    <Text key={k} className="text-[11px] text-[#b91c1c] ml-[6px] mb-[2px]">• {v}</Text>
                   ))}
                 </View>
               )}
 
               {/* Note */}
-              <Text style={s.note}>
+              <Text className="mt-5 text-[10px] text-[#64748b] text-center leading-[14px] px-3">
                 Ensure all details are correct before submitting. Once submitted, the request will be sent for approval.
               </Text>
 
               {/* Submit */}
               <TouchableOpacity
-                style={[s.btn, posting && s.btnDisabled]}
+                className={`mt-3 h-11 rounded-[6px] bg-[#13206b] items-center justify-center flex-row ${posting ? "opacity-70" : ""}`}
                 onPress={handleSubmit}
                 disabled={posting}
               >
                 {posting ? (
-                  <><ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} /><Text style={s.btnText}>Submitting...</Text></>
+                  <><ActivityIndicator size="small" color="#fff" className="mr-2" /><Text className="text-white text-[15px] font-bold">Submitting...</Text></>
                 ) : (
-                  <Text style={s.btnText}>Submit Encashment Request</Text>
+                  <Text className="text-white text-[15px] font-bold">Submit Encashment Request</Text>
                 )}
               </TouchableOpacity>
 
               {/* Cancel link */}
-              <TouchableOpacity onPress={handleClose} style={{ alignItems: "center", marginTop: 14 }}>
-                <Text style={s.cancelLink}>Cancel</Text>
+              <TouchableOpacity onPress={handleClose} className="items-center mt-[14px]">
+                <Text className="text-[12px] text-[#64748b]">Cancel</Text>
               </TouchableOpacity>
 
             </View>
@@ -520,90 +512,3 @@ export default function EncashmentFormPopup({ isOpen, onClose, onSubmit }: Props
 
 // ── Styles ────────────────────────────────────────────────────────────────────
 
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#f8fafc" },
-  frame: { flex: 1, paddingHorizontal: 14, paddingTop: 58, paddingBottom: 24 },
-
-  topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  leftGroup: { flexDirection: "row", alignItems: "center", gap: 8 },
-  backBtn: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#e2e8f0" },
-  greeting: { fontFamily: FONT, color: "#0f172a", fontSize: 20, fontWeight: "700" },
-
-  titleRow: { marginTop: 24, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  titleLabel: { fontFamily: FONT, fontSize: 18, fontWeight: "600", color: "#0f172a" },
-  badge: { borderRadius: 999, backgroundColor: NAVY, paddingHorizontal: 10, paddingVertical: 5 },
-  badgeText: { fontFamily: FONT, fontSize: 12, fontWeight: "700", color: "#fff" },
-
-  card: { marginTop: 16, borderRadius: 16, borderWidth: 1, borderColor: "#e2e8f0", backgroundColor: "#fff", padding: 14 },
-  cardTitle: { fontFamily: FONT, fontSize: 18, fontWeight: "700", color: "#0f172a", textAlign: "center" },
-  cardSub: { fontFamily: FONT, marginTop: 6, fontSize: 12, color: "#64748b", textAlign: "center", lineHeight: 16, paddingHorizontal: 8 },
-  separator: { height: 1, backgroundColor: "#e2e8f0", marginTop: 14, marginBottom: 4 },
-
-  label: { fontFamily: FONT, fontSize: 10, color: "#64748b", marginBottom: 6, fontWeight: "600", marginTop: 12 },
-  inputWrap: {
-    minHeight: 38, borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 6,
-    backgroundColor: "#f8fafc", paddingHorizontal: 10,
-    flexDirection: "row", alignItems: "center",
-  },
-  input: {
-    fontFamily: FONT, minHeight: 38, borderWidth: 1, borderColor: "#e2e8f0",
-    borderRadius: 6, backgroundColor: "#f8fafc", paddingHorizontal: 10,
-    fontSize: 13, color: "#0f172a", paddingVertical: 10,
-  },
-  inputError: { borderColor: "#fca5a5", backgroundColor: "#fff5f5" },
-  inputText: { fontFamily: FONT, flex: 1, fontSize: 13, color: "#0f172a", paddingVertical: 10 },
-  textArea: {
-    fontFamily: FONT, minHeight: 96, borderWidth: 1, borderColor: "#e2e8f0",
-    borderRadius: 6, backgroundColor: "#f8fafc", paddingHorizontal: 10,
-    paddingVertical: 10, fontSize: 13, color: "#0f172a",
-  },
-  errText: { fontFamily: FONT, marginTop: 4, fontSize: 11, color: "#b91c1c" },
-  balanceHint: { fontFamily: FONT, marginTop: 4, fontSize: 11, color: "#64748b" },
-
-  selectRow: {
-    minHeight: 38, borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 6,
-    backgroundColor: "#f8fafc", paddingHorizontal: 10,
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-  },
-  selectRowText: { fontFamily: FONT, fontSize: 13, color: "#0f172a", flex: 1 },
-
-  errBox: { marginTop: 12, backgroundColor: "#fff5f5", borderWidth: 1, borderColor: "#fecaca", borderRadius: 10, padding: 12 },
-  errBoxTitle: { fontFamily: FONT, fontSize: 12, fontWeight: "700", color: "#dc2626", marginBottom: 4 },
-  errBoxItem: { fontFamily: FONT, fontSize: 11, color: "#b91c1c", marginLeft: 6, marginBottom: 2 },
-
-  note: { fontFamily: FONT, marginTop: 20, fontSize: 10, color: "#64748b", textAlign: "center", lineHeight: 14, paddingHorizontal: 12 },
-  btn: { marginTop: 12, height: 44, borderRadius: 6, backgroundColor: NAVY, alignItems: "center", justifyContent: "center", flexDirection: "row" },
-  btnDisabled: { opacity: 0.7 },
-  btnText: { fontFamily: FONT, color: "#fff", fontSize: 15, fontWeight: "700" },
-  cancelLink: { fontFamily: FONT, fontSize: 12, color: "#64748b" },
-
-  // ── Picker Modal ────────────────────────────────────────────────────────────
-  pickerOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
-  pickerSheet: { backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 32 },
-  pickerHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#d1d5db", alignSelf: "center", marginTop: 10, marginBottom: 4 },
-  pickerTitle: { fontFamily: FONT, fontSize: 15, fontWeight: "700", color: "#0f172a", textAlign: "center", paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
-  pickerItem: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#f8fafc" },
-  pickerItemSelected: { backgroundColor: "#eff6ff" },
-  pickerItemText: { fontFamily: FONT, fontSize: 14, color: "#0f172a", marginBottom: 2 },
-  pickerItemTextSelected: { color: NAVY, fontWeight: "700" },
-  pickerItemSub: { fontFamily: FONT, fontSize: 11, color: "#64748b" },
-  pickerEmpty: { fontFamily: FONT, fontSize: 13, color: "#94a3b8", textAlign: "center", paddingVertical: 24 },
-  pickerCancel: { marginHorizontal: 16, marginTop: 12, height: 40, borderRadius: 8, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  pickerCancelText: { fontFamily: FONT, fontSize: 14, fontWeight: "600", color: "#64748b" },
-
-  // ── Success ─────────────────────────────────────────────────────────────────
-  bgOrb: { position: "absolute", width: 220, height: 220, borderRadius: 110, backgroundColor: "#bbf7d0", top: "20%", alignSelf: "center" },
-  iconShell: { width: 110, height: 110, borderRadius: 55, backgroundColor: "#16a34a", alignItems: "center", justifyContent: "center", marginBottom: 20, shadowColor: "#16a34a", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6, overflow: "visible" },
-  iconRipple: { position: "absolute", width: 152, height: 152, borderRadius: 76, backgroundColor: "#86efac" },
-  successTitle: { fontFamily: FONT, fontSize: 24, fontWeight: "800", color: "#0f172a", textAlign: "center", marginBottom: 8 },
-  successSub: { fontFamily: FONT, fontSize: 13, color: "#64748b", textAlign: "center", lineHeight: 20, paddingHorizontal: 22, marginBottom: 4 },
-  successCard: { width: "100%", marginTop: 24, borderRadius: 20, borderWidth: 1, borderColor: "#dbeafe", backgroundColor: "#fff", padding: 16, shadowColor: "#0f172a", shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  successRefRow: { flexDirection: "row", alignItems: "center", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" },
-  successRefIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#dbeafe", alignItems: "center", justifyContent: "center", marginRight: 10 },
-  successRefLabel: { fontFamily: FONT, fontSize: 11, fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: 0.4 },
-  successRefValue: { fontFamily: FONT, marginTop: 2, fontSize: 14, fontWeight: "800", color: "#0f172a" },
-  successGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 14, rowGap: 14 },
-  successGridItem: { width: "50%", paddingRight: 12 },
-  successGridLabel: { fontFamily: FONT, fontSize: 11, color: "#94a3b8", marginBottom: 4 },
-  successGridValue: { fontFamily: FONT, fontSize: 13, fontWeight: "700", color: "#0f172a" },
-})

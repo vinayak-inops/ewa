@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   availableBalance: string;
@@ -22,108 +22,37 @@ export function EwaHeroCard({
   const updatedTime = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
   return (
-    <View style={styles.card}>
+    <View className="px-1 pb-1">
       {/* Available to withdraw */}
-      <Text style={styles.availLabel}>Available to withdraw</Text>
-      <Text style={styles.amount}>{availableBalance}</Text>
-      <Text style={styles.updatedText}>
+      <Text className="text-[#c8ddf0] text-[13px] font-medium mb-1">Available to withdraw</Text>
+      <Text className="text-white text-[42px] font-extrabold tracking-[-1px] mb-[6px]">{availableBalance}</Text>
+      <Text className="text-[#b8d0e8] text-[11px] mb-4">
         Updated today, {updatedTime} · based on your attendance
       </Text>
 
       {/* Progress bar */}
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${progressPercent}%` as any }]} />
+      <View className="h-1 bg-white/[0.15] rounded-sm overflow-hidden mb-2">
+        <View className={`h-full bg-[#f59e0b] rounded-sm w-[${progressPercent}%]`} />
       </View>
 
       {/* Withdrawn + Cycle limit row */}
-      <View style={styles.statsRow}>
-        <View style={styles.statsLeft}>
-          <View style={styles.dot} />
-          <Text style={styles.statsText}>{takenBalance} withdrawn</Text>
+      <View className="flex-row justify-between items-center mb-5">
+        <View className="flex-row items-center gap-[6px]">
+          <View className="w-2 h-2 rounded-full bg-[#f59e0b]" />
+          <Text className="text-[#c8ddf0] text-xs font-medium">{takenBalance} withdrawn</Text>
         </View>
-        <Text style={styles.statsText}>Cycle limit {limitBalance}</Text>
+        <Text className="text-[#c8ddf0] text-xs font-medium">Cycle limit {limitBalance}</Text>
       </View>
 
       {/* Withdraw button */}
-      <Pressable style={styles.withdrawBtn} onPress={onWithdraw} android_ripple={{ color: '#e2e8f0' }}>
+      <Pressable
+        onPress={onWithdraw}
+        android_ripple={{ color: '#e2e8f0' }}
+        className="flex-row items-center justify-center gap-2 bg-white rounded-[14px] py-[14px] mx-1 mb-2"
+      >
         <Ionicons name="arrow-down-circle-outline" size={18} color="#0f172a" />
-        <Text style={styles.withdrawBtnText}>Withdraw to bank</Text>
+        <Text className="text-[#0f172a] text-[15px] font-bold">Withdraw to bank</Text>
       </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    paddingHorizontal: 4,
-    paddingBottom: 4,
-  },
-  availLabel: {
-    color: '#c8ddf0',
-    fontSize: 13,
-    fontWeight: '500',
-    marginBottom: 4,
-  },
-  amount: {
-    color: '#fff',
-    fontSize: 42,
-    fontWeight: '800',
-    letterSpacing: -1,
-    marginBottom: 6,
-  },
-  updatedText: {
-    color: '#b8d0e8',
-    fontSize: 11,
-    marginBottom: 16,
-  },
-  progressTrack: {
-    height: 4,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 2,
-    overflow: 'hidden',
-    marginBottom: 8,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: '#f59e0b',
-    borderRadius: 2,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  statsLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#f59e0b',
-  },
-  statsText: {
-    color: '#c8ddf0',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  withdrawBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    paddingVertical: 14,
-    marginHorizontal: 4,
-    marginBottom: 8,
-  },
-  withdrawBtnText: {
-    color: '#0f172a',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-});

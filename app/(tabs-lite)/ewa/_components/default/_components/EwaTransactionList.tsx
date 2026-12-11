@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import {
   isMongoIdOrUuid,
@@ -20,16 +20,16 @@ function getStatusInfo(rawState?: unknown) {
     case 'APPROVED':
     case 'SUCCESS':
     case 'COMPLETED':
-      return { label: 'Credited',  icon: 'checkmark-circle' as const, color: '#16a34a' };
+      return { label: 'Credited',  icon: 'checkmark-circle' as const, color: '#16a34a', bgClass: 'bg-[#16a34a18]', textClass: 'text-[#16a34a]' };
     case 'FAILED':
-      return { label: 'Failed',    icon: 'close-circle'     as const, color: '#dc2626' };
+      return { label: 'Failed',    icon: 'close-circle'     as const, color: '#dc2626', bgClass: 'bg-[#dc262618]', textClass: 'text-[#dc2626]' };
     case 'REJECTED':
-      return { label: 'Rejected',  icon: 'close-circle'     as const, color: '#dc2626' };
+      return { label: 'Rejected',  icon: 'close-circle'     as const, color: '#dc2626', bgClass: 'bg-[#dc262618]', textClass: 'text-[#dc2626]' };
     case 'CANCELLED':
     case 'CANCEL':
-      return { label: 'Cancelled', icon: 'close-circle'     as const, color: '#64748b' };
+      return { label: 'Cancelled', icon: 'close-circle'     as const, color: '#64748b', bgClass: 'bg-[#64748b18]', textClass: 'text-[#64748b]' };
     default:
-      return { label: 'Pending',   icon: 'time'             as const, color: '#d97706' };
+      return { label: 'Pending',   icon: 'time'             as const, color: '#d97706', bgClass: 'bg-[#d9770618]', textClass: 'text-[#d97706]' };
   }
 }
 
@@ -38,12 +38,12 @@ export function EwaTransactionList({ transactions, visibleCount, onSelectTransac
   const visible = transactions.slice(0, visibleCount);
 
   return (
-    <View style={styles.card}>
+    <View className="bg-white rounded-2xl px-4 pt-4 pb-1">
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Recent activity</Text>
+      <View className="flex-row justify-between items-center mb-1">
+        <Text className="text-[15px] font-bold text-[#0f172a]">Recent activity</Text>
         <Pressable onPress={() => router.push('/(tabs-lite)/ewa/all-transactions' as any)} hitSlop={8}>
-          <Text style={styles.viewAll}>View all</Text>
+          <Text className="text-[13px] font-semibold text-[#1d4ed8]">View all</Text>
         </Pressable>
       </View>
 
@@ -58,94 +58,39 @@ export function EwaTransactionList({ transactions, visibleCount, onSelectTransac
           return (
             <Pressable
               key={item.id}
-              style={[styles.row, !isLast && styles.rowBorder]}
               onPress={() => onSelectTransaction(item)}
+              className={`flex-row items-center py-[13px] ${!isLast ? 'border-b border-[#f1f5f9]' : ''}`}
             >
               {/* Icon */}
-              <View style={styles.avatar}>
-                <Ionicons
-                  name="arrow-up"
-                  size={16}
-                  color="#1d4ed8"
-                  style={{ transform: [{ rotate: '45deg' }] }}
-                />
+              <View className="w-[38px] h-[38px] rounded-[10px] bg-[#eff6ff] items-center justify-center mr-3">
+                <View className="rotate-45">
+                  <Ionicons name="arrow-up" size={16} color="#1d4ed8" />
+                </View>
               </View>
 
               {/* Title + date */}
-              <View style={styles.meta}>
-                <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
-                <Text style={styles.rowDate} numberOfLines={1}>{item.appliedDate}</Text>
+              <View className="flex-1 mr-2">
+                <Text className="text-[14px] font-semibold text-[#0f172a] mb-[2px]" numberOfLines={1}>{title}</Text>
+                <Text className="text-[12px] text-[#64748b]" numberOfLines={1}>{item.appliedDate}</Text>
               </View>
 
               {/* Amount + status */}
-              <View style={styles.right}>
-                <Text style={styles.amount}>{item.amount}</Text>
-                <View style={[styles.statusBadge, { backgroundColor: status.color + '18' }]}>
+              <View className="items-end">
+                <Text className="text-[14px] font-bold text-[#0f172a] mb-[2px]">{item.amount}</Text>
+                <View className={`flex-row items-center gap-[3px] px-[7px] py-[3px] rounded-[20px] ${status.bgClass}`}>
                   <Ionicons name={status.icon} size={11} color={status.color} />
-                  <Text style={[styles.statusText, { color: status.color }]}>{status.label}</Text>
+                  <Text className={`text-[11px] font-semibold ${status.textClass}`}>{status.label}</Text>
                 </View>
               </View>
             </Pressable>
           );
         })
       ) : (
-        <View style={styles.empty}>
+        <View className="py-6 items-center gap-2">
           <Ionicons name="receipt-outline" size={30} color="#cbd5e1" />
-          <Text style={styles.emptyText}>No withdrawal requests yet.</Text>
+          <Text className="text-[13px] text-[#64748b]">No withdrawal requests yet.</Text>
         </View>
       )}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 4,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  title: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
-  viewAll: { fontSize: 13, fontWeight: '600', color: '#1d4ed8' },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 13,
-  },
-  rowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-  },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#eff6ff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  meta: { flex: 1, marginRight: 8 },
-  rowTitle: { fontSize: 14, fontWeight: '600', color: '#0f172a', marginBottom: 2 },
-  rowDate: { fontSize: 12, color: '#64748b' },
-  right: { alignItems: 'flex-end' },
-  amount: { fontSize: 14, fontWeight: '700', color: '#0f172a', marginBottom: 2 },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: 20,
-  },
-  statusText: { fontSize: 11, fontWeight: '600' },
-  empty: { paddingVertical: 24, alignItems: 'center', gap: 8 },
-  emptyText: { fontSize: 13, color: '#64748b' },
-});

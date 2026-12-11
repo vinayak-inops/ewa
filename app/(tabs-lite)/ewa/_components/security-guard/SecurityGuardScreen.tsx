@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
@@ -92,7 +92,6 @@ export function SecurityGuardScreen() {
   const dutiesCount      = useMemo(() => parseNumericValue(ewaSummary?.presentDays ?? ewaSummary?.dutiesCount ?? 0), [ewaSummary]);
   const includesOvertime = overtimeHours > 0;
 
-  // Duty / shift placeholders — wire to real API when available
   const dutyType   = String(ewaSummary?.dutyType   ?? 'On night duty');
   const shiftTime  = String(ewaSummary?.shiftTiming ?? '20:00 – 08:00');
   const clientSite = String(ewaSummary?.clientSite  ?? '[Client site]');
@@ -103,11 +102,16 @@ export function SecurityGuardScreen() {
   const weekSlots = useMemo(() => buildWeekSlots(), []);
 
   return (
-    <View style={styles.screen}>
+    <View className="flex-1 bg-[#0B0F24]">
       <ScrollView
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          gap: 12,
+          paddingTop: insets.top + 20,
+          paddingBottom: insets.bottom + 32,
+        }}
       >
         <SgHeader employeeName={employeeName} paddingTop={0} />
 
@@ -139,14 +143,3 @@ export function SecurityGuardScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#0B0F24',
-  },
-  content: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-});

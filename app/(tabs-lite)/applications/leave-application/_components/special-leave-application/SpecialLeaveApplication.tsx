@@ -3,11 +3,29 @@ import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native"
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View } from "react-native"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useSelector } from "react-redux"
-import ApplicationTable, { SpecialLeaveTabKey } from "./application-table"
-import SpecialLeaveRequestsPopup from "./special-leave-requests-popup"
 import SpecialLeaveFormPopup from "./SpecialLeaveFormPopup"
+import SpecialLeaveRequestsPopup from "./special-leave-requests-popup"
+
+type SpecialLeaveTabKey = "all" | "pending" | "approved" | "rejected" | "cancelled" | "failed"
+
+const TABS = [
+  { key: "all" as SpecialLeaveTabKey, label: "All" },
+  { key: "pending" as SpecialLeaveTabKey, label: "Pending" },
+  { key: "approved" as SpecialLeaveTabKey, label: "Approved" },
+  { key: "rejected" as SpecialLeaveTabKey, label: "Rejected" },
+]
+
+function statusStyle(state: string) {
+  const s = (state || "").toUpperCase()
+  if (s === "APPROVED") return { bgClass: "bg-[#e8f5e9]", textClass: "text-[#2e7d32]", label: "Approved" }
+  if (s === "REJECTED") return { bgClass: "bg-[#fdecea]", textClass: "text-[#c62828]", label: "Rejected" }
+  if (s === "CANCELLED" || s === "CANCEL") return { bgClass: "bg-[#f5f5f5]", textClass: "text-[#616161]", label: "Cancelled" }
+  if (s === "FAILED") return { bgClass: "bg-[#fff3e0]", textClass: "text-[#e65100]", label: "Failed" }
+  return { bgClass: "bg-[#e3f2fd]", textClass: "text-[#1565c0]", label: "Pending" }
+}
 
 interface SpecialLeaveApplicationProps {
   isSelfPermission?: boolean
@@ -15,25 +33,6 @@ interface SpecialLeaveApplicationProps {
   isApprovalPermission?: boolean
   refreshTrigger?: number
 }
-
-type SearchField = {
-  label: string
-  field: string
-  icon: React.ComponentProps<typeof Ionicons>['name']
-  iconColor: string
-  iconBg: string
-}
-
-const SEARCH_FIELDS: SearchField[] = [
-  { label: 'Employee ID',   field: 'employeeID',    icon: 'person-outline',        iconColor: '#6366f1', iconBg: '#eef2ff' },
-  { label: 'Employee Name', field: 'employeeName',  icon: 'people-outline',        iconColor: '#0891b2', iconBg: '#ecfeff' },
-  { label: 'Leave Title',   field: 'leaveTitle',    icon: 'document-text-outline', iconColor: '#0ea5e9', iconBg: '#f0f9ff' },
-  { label: 'From Date',     field: 'fromDate',      icon: 'calendar-outline',      iconColor: '#f97316', iconBg: '#fff7ed' },
-  { label: 'To Date',       field: 'toDate',        icon: 'calendar-outline',      iconColor: '#ef4444', iconBg: '#fef2f2' },
-  { label: 'Applied Date',  field: 'appliedDate',   icon: 'time-outline',          iconColor: '#10b981', iconBg: '#ecfdf5' },
-  { label: 'Remarks',       field: 'remarks',       icon: 'chatbox-outline',       iconColor: '#64748b', iconBg: '#f1f5f9' },
-  { label: 'Status',        field: 'workflowState', icon: 'flag-outline',          iconColor: '#8b5cf6', iconBg: '#f5f3ff' },
-]
 
 export default function SpecialLeaveApplication({
   isSelfPermission = false,
@@ -49,30 +48,17 @@ export default function SpecialLeaveApplication({
   const [totalCount, setTotalCount] = useState(0)
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [searchTerm, setSearchTerm] = useState("")
-  const [showFieldPicker, setShowFieldPicker] = useState(false)
   const itemsPerPage = 10
   const collectionName = "specialLeaveApplication"
+  const insets = useSafeAreaInsets()
 
   const employeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
-
-  const visibleSearchFields = useMemo(
-    () => isSelfPermission ? SEARCH_FIELDS.filter(f => f.field !== 'employeeID' && f.field !== 'employeeName') : SEARCH_FIELDS,
-    [isSelfPermission]
-  )
-
-  const [activeSearchField, setActiveSearchField] = useState<SearchField>(() => {
-    if (isSelfPermission) {
-      return SEARCH_FIELDS.find(f => f.field !== 'employeeID' && f.field !== 'employeeName') ?? SEARCH_FIELDS[2]!
-    }
-    return SEARCH_FIELDS.find(f => f.field === 'employeeName') ?? SEARCH_FIELDS.find(f => f.field === 'employeeID') ?? SEARCH_FIELDS[0]!
-  })
+  const searchField = isSelfPermission ? "leaveTitle" : "employeeName"
 
   const applierPerms = useScreenPermissions('applicationApplier', 'specialLeave')
   const canCancel = !!applierPerms?.cancel
-
   const offset = useMemo(() => (currentPage - 1) * itemsPerPage, [currentPage])
-
   useEffect(() => { setCurrentPage(1) }, [searchTerm])
 
   const buildRequestData = useMemo(() => {
@@ -80,9 +66,7 @@ export default function SpecialLeaveApplication({
       { field: "tenantCode", value: tenantCode, operator: "eq" },
       { field: "createdOn",  value: "",         operator: "desc" },
     ]
-    if (searchTerm.trim()) {
-      data.push({ field: activeSearchField.field, value: searchTerm.trim(), operator: "like" })
-    }
+    if (searchTerm.trim()) data.push({ field: searchField, value: searchTerm.trim(), operator: "like" })
     const pushUserScope = () => {
       if (!employeeId) return
       if (isSelfPermission) data.push({ field: "employeeID", value: employeeId, operator: "eq" })
@@ -95,7 +79,7 @@ export default function SpecialLeaveApplication({
     if (activeTab === "rejected")  { data.push({ field: "workflowState", value: "REJECTED", operator: "eq" }); pushUserScope() }
     if (activeTab === "cancelled") { data.push({ field: "workflowState", value: ["CANCELLED", "CANCEL"], operator: "in" }); pushUserScope() }
     return data
-  }, [activeTab, tenantCode, employeeId, isSelfPermission, isAllPermission, searchTerm, activeSearchField])
+  }, [activeTab, tenantCode, employeeId, isSelfPermission, isAllPermission, searchTerm, searchField])
 
   const { refetch: refetchCount } = useGetRequest<any>({
     url: `${collectionName}/count`, method: "POST", data: buildRequestData,
@@ -111,17 +95,11 @@ export default function SpecialLeaveApplication({
       setApplications(
         d.filter((i: any) => i && typeof i === "object" && Object.keys(i).length > 0)
          .map((i: any) => ({
-           _id: i._id || "",
-           uploadedBy: i.uploadedBy || "",
-           createdOn: i.createdOn || "",
-           employeeID: i.employeeID || "",
-           employeeName: i.employeeName || "",
-           fromDate: i.fromDate || "",
-           toDate: i.toDate || "",
-           appliedDate: i.appliedDate || "",
-           workflowState: i.workflowState || "INITIATED",
-           remarks: i.remarks || "",
-           leaveTitle: i.leaveTitle || "",
+           _id: i._id || "", uploadedBy: i.uploadedBy || "", createdOn: i.createdOn || "",
+           employeeID: i.employeeID || "", employeeName: i.employeeName || "",
+           fromDate: i.fromDate || "", toDate: i.toDate || "",
+           appliedDate: i.appliedDate || "", workflowState: i.workflowState || "INITIATED",
+           remarks: i.remarks || "", leaveTitle: i.leaveTitle || "",
            typeOfAbsence: i.typeOfAbsence || "",
            noOfDays: i.noOfDays != null ? String(i.noOfDays) : "",
          }))
@@ -131,129 +109,113 @@ export default function SpecialLeaveApplication({
   })
 
   const refreshAll = useCallback(() => {
-    const shouldFetch =
-      activeTab === "all" ||
-      activeTab === "pending" ||
-      activeTab === "failed" ||
-      activeTab === "approved" ||
-      activeTab === "rejected" ||
-      (activeTab === "cancelled" && canCancel)
+    const shouldFetch = activeTab === "all" || activeTab === "pending" || activeTab === "failed" ||
+      activeTab === "approved" || activeTab === "rejected" || (activeTab === "cancelled" && canCancel)
     if (shouldFetch) { refetch(); refetchCount() }
   }, [refetch, refetchCount, activeTab, canCancel])
 
-  const handlePullRefresh = useCallback(() => {
-    setIsRefreshing(true)
-    refreshAll()
-    setIsRefreshing(false)
-  }, [refreshAll])
-
+  const handlePullRefresh = useCallback(() => { setIsRefreshing(true); refreshAll(); setIsRefreshing(false) }, [refreshAll])
   useEffect(() => { refreshAll() }, [activeTab, employeeId, currentPage, refreshTrigger, canCancel])
 
-  const handleTabChange = useCallback((tab: SpecialLeaveTabKey) => {
-    setActiveTab(tab)
-    setCurrentPage(1)
-  }, [])
-
-  const totalPages = Math.ceil(totalCount / itemsPerPage)
-  const startIndex = (currentPage - 1) * itemsPerPage
-  const endIndex = Math.min(startIndex + itemsPerPage, totalCount)
-
-  const headerSlot = (
-    <>
-      {/* New Application card */}
-      <Pressable onPress={() => setIsFormOpen(true)}>
-        {({ pressed }) => (
-          <View style={[s.newCard, pressed && { opacity: 0.88 }]}>
-            <View style={s.newCardIcon}>
-              <Ionicons name="add" size={20} color="#ffffff" />
-            </View>
-            <View style={s.newCardText}>
-              <Text style={s.newCardTitle}>New Application</Text>
-              <Text style={s.newCardSub}>Create a new special leave request</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#93c5fd" />
+  const renderCard = ({ item }: { item: any }) => {
+    const st = statusStyle(item.workflowState)
+    const dateRange = item.fromDate && item.toDate ? `${item.fromDate} → ${item.toDate}` : item.fromDate || "—"
+    return (
+      <Pressable
+        onPress={() => { setSelectedRequestId(item._id); setIsPopupOpen(true) }}
+        className="bg-white rounded-2xl p-4 mb-2.5 border border-[#e7eaf0] active:opacity-90"
+      >
+        <View className="flex-row items-start gap-3">
+          <View className="w-11 h-11 rounded-xl bg-[#f3e8ff] items-center justify-center">
+            <Ionicons name="document-text-outline" size={22} color="#7c3aed" />
           </View>
-        )}
-      </Pressable>
-
-      {/* Search bar */}
-      <View style={s.searchBar}>
-        <View style={s.searchIconBox}>
-          <Ionicons name="search-outline" size={15} color="#1d4ed8" />
+          <View className="flex-1">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-sm font-bold text-[#1b2333] flex-1 mr-2" numberOfLines={1}>
+                {item.leaveTitle || dateRange}
+              </Text>
+              <View className={`rounded-[20px] px-[10px] py-[3px] ${st.bgClass}`}>
+                <Text className={`text-[11px] font-semibold ${st.textClass}`}>{st.label}</Text>
+              </View>
+            </View>
+            <Text className="text-xs text-[#7a8499] mt-[3px]">{dateRange}</Text>
+            {item.typeOfAbsence ? (
+              <Text className="text-xs text-[#7a8499] mt-0.5">{item.typeOfAbsence}{item.noOfDays ? ` · ${item.noOfDays} days` : ""}</Text>
+            ) : null}
+            {!isSelfPermission && item.employeeName ? <Text className="text-xs text-[#7a8499] mt-0.5">{item.employeeName}</Text> : null}
+          </View>
         </View>
-        <TextInput
-          style={s.searchInput}
-          placeholder={`Search ${activeSearchField.label}…`}
-          placeholderTextColor="#94a3b8"
-          value={searchTerm}
-          onChangeText={setSearchTerm}
-          returnKeyType="search"
-          autoCorrect={false}
-        />
-        {searchTerm.length > 0 ? (
-          <Pressable onPress={() => setSearchTerm("")} hitSlop={8}>
-            <Ionicons name="close-circle" size={16} color="#cbd5e1" />
-          </Pressable>
-        ) : (
-          <Pressable onPress={() => setShowFieldPicker(true)} hitSlop={8}>
-            <Ionicons name="options-outline" size={20} color="#64748b" />
-          </Pressable>
-        )}
-      </View>
-    </>
-  )
+        <View className="flex-row items-center justify-between mt-3 pt-[10px] border-t border-[#f0f2f5]">
+          <Text className="text-[11px] text-[#7a8499]">Applied {item.createdOn ? new Date(item.createdOn).toLocaleDateString() : "—"}</Text>
+          <Text className={`text-[11px] font-semibold ${st.textClass}`}>{st.label}</Text>
+        </View>
+      </Pressable>
+    )
+  }
 
   return (
-    <View style={{ flex: 1 }}>
-      {/* Field picker modal */}
-      <Modal
-        visible={showFieldPicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowFieldPicker(false)}
-      >
-        <Pressable style={s.modalOverlay} onPress={() => setShowFieldPicker(false)}>
-          <Pressable style={s.pickerSheet} onPress={e => e.stopPropagation()}>
-            <View style={s.pickerHandle} />
-            <Text style={s.pickerTitle}>Search by field</Text>
-            {visibleSearchFields.map(f => {
-              const isSelected = f.field === activeSearchField.field
-              return (
-                <Pressable
-                  key={f.field}
-                  style={[s.pickerRow, isSelected && s.pickerRowActive]}
-                  onPress={() => { setActiveSearchField(f); setSearchTerm(""); setShowFieldPicker(false) }}
-                >
-                  <View style={[s.pickerRowIcon, { backgroundColor: f.iconBg }]}>
-                    <Ionicons name={f.icon} size={16} color={f.iconColor} />
+    <View className="flex-1 bg-[#f3f5f9]">
+      <View className="px-4 pt-4">
+        <View className="flex-row items-center gap-2 bg-white rounded-xl px-3 h-11 border border-[#e7eaf0]">
+          <Ionicons name="search-outline" size={18} color="#7a8499" />
+          <TextInput
+            className="flex-1 text-sm text-[#1b2333]"
+            placeholder="Search special leave applications…"
+            placeholderTextColor="#7a8499"
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          {searchTerm.length > 0 && (
+            <Pressable onPress={() => setSearchTerm("")} hitSlop={8}>
+              <Ionicons name="close-circle" size={18} color="#c8cdd8" />
+            </Pressable>
+          )}
+        </View>
+        <View className="flex-row bg-white border border-[#e7eaf0] rounded-xl p-1 mt-3 gap-0.5">
+          {TABS.map(t => {
+            const active = activeTab === t.key
+            return (
+              <Pressable
+                key={t.key}
+                onPress={() => { setActiveTab(t.key); setCurrentPage(1) }}
+                className={`flex-1 py-[7px] rounded-[9px] flex-row items-center justify-center gap-[5px] ${active ? "bg-[#f3f5f9]" : "bg-transparent"}`}
+              >
+                <Text className={`text-[13px] ${active ? "font-bold text-[#1b2333]" : "font-medium text-[#7a8499]"}`}>{t.label}</Text>
+                {totalCount > 0 && active && (
+                  <View className="bg-[#e7eaf0] rounded-[10px] px-[6px] py-[1px]">
+                    <Text className="text-[11px] font-semibold text-[#7a8499]">{totalCount}</Text>
                   </View>
-                  <Text style={[s.pickerRowLabel, isSelected && s.pickerRowLabelActive]}>{f.label}</Text>
-                  {isSelected && (
-                    <View style={s.pickerDot}>
-                      <View style={s.pickerDotInner} />
-                    </View>
-                  )}
-                </Pressable>
-              )
-            })}
-          </Pressable>
-        </Pressable>
-      </Modal>
+                )}
+              </Pressable>
+            )
+          })}
+        </View>
+      </View>
 
-      <ApplicationTable
+      <FlatList
         data={applications}
-        onOpenDetails={row => { if (!row?._id) return; setSelectedRequestId(row._id); setIsPopupOpen(true) }}
-        loading={loading}
-        onNew={() => setIsFormOpen(true)}
-        title="Special Leave Applications"
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        externalPagination={{ currentPage, totalPages, totalItems: totalCount, itemsPerPage, startIndex, endIndex, onPageChange: setCurrentPage }}
-        hideSearchBar
-        headerSlot={headerSlot}
-        onRefresh={handlePullRefresh}
-        isRefreshing={isRefreshing}
+        keyExtractor={item => item._id}
+        renderItem={renderCard}
+        contentContainerStyle={{ padding: 16, paddingBottom: 100 + insets.bottom }}
+        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handlePullRefresh} />}
+        ListEmptyComponent={
+          loading
+            ? <View className="items-center pt-12"><ActivityIndicator color="#7c3aed" /></View>
+            : <View className="items-center pt-12">
+                <Ionicons name="document-outline" size={40} color="#c8cdd8" />
+                <Text className="text-sm text-[#7a8499] mt-3">No special leave applications found</Text>
+              </View>
+        }
       />
+
+      <SafeAreaView edges={["bottom"]} className="absolute bottom-0 left-0 right-0 px-4 pt-3 bg-[#f3f5f9]">
+        <Pressable onPress={() => setIsFormOpen(true)} className="rounded-[14px] py-[15px] items-center justify-center flex-row gap-2 bg-[#1f6b3f] active:bg-[#1a5c35]">
+          <Ionicons name="add" size={20} color="#fff" />
+          <Text className="text-[15px] font-bold text-white">New special leave application</Text>
+        </Pressable>
+      </SafeAreaView>
 
       <SpecialLeaveRequestsPopup
         isOpen={isPopupOpen}
@@ -275,71 +237,3 @@ export default function SpecialLeaveApplication({
     </View>
   )
 }
-
-const s = StyleSheet.create({
-  newCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: '#0a1c63',
-    borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12,
-  },
-  newCardIcon: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  newCardText: { flex: 1 },
-  newCardTitle: { fontSize: 14, fontWeight: '700', color: '#ffffff' },
-  newCardSub:   { fontSize: 11, color: '#93c5fd', marginTop: 1 },
-
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#f8fafc',
-    borderRadius: 12, paddingHorizontal: 10, height: 44,
-    borderWidth: 1, borderColor: '#e2e8f0',
-  },
-  searchIconBox: {
-    width: 28, height: 28, borderRadius: 8,
-    backgroundColor: '#eff6ff',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  searchInput: { flex: 1, fontSize: 14, color: '#0f172a' },
-
-  modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
-  pickerSheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20, borderTopRightRadius: 20,
-    paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12,
-  },
-  pickerHandle: {
-    alignSelf: 'center',
-    width: 40, height: 4, borderRadius: 2,
-    backgroundColor: '#e2e8f0', marginBottom: 16,
-  },
-  pickerTitle: {
-    fontSize: 15, fontWeight: '700', color: '#0f172a',
-    marginBottom: 12, paddingHorizontal: 4,
-  },
-  pickerRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingVertical: 13, paddingHorizontal: 8, borderRadius: 12,
-  },
-  pickerRowActive: { backgroundColor: '#f0f4ff' },
-  pickerRowIcon: {
-    width: 34, height: 34, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  pickerRowLabel: { flex: 1, fontSize: 14, color: '#334155' },
-  pickerRowLabelActive: { color: '#0a1c63', fontWeight: '600' },
-  pickerDot: {
-    width: 20, height: 20, borderRadius: 10,
-    borderWidth: 2, borderColor: '#0a1c63',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  pickerDotInner: {
-    width: 10, height: 10, borderRadius: 5,
-    backgroundColor: '#0a1c63',
-  },
-})

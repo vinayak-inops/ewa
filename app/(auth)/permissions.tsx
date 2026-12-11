@@ -7,10 +7,7 @@
  * If the OS denies Camera or Location, an inline error is shown and navigation
  * is blocked.  The required toggles are locked ON and cannot be turned off.
  *
- * Styling: 100 % NativeWind className — zero inline `style` props.
- *   SafeAreaView from react-native-safe-area-context handles the status-bar
- *   inset automatically, so no runtime paddingTop calculation is needed.
- *   Ionicons `color` is a component prop, not a CSS style.
+
  */
 import { markPermissionsGranted } from '@/hooks/auth/install-guard';
 import { Ionicons } from '@expo/vector-icons';
@@ -37,7 +34,7 @@ type PermItem = {
   key:         PermKey;
   icon:        React.ComponentProps<typeof Ionicons>['name'];
   iconBgClass: string;   // NativeWind bg class for the icon circle
-  iconColor:   string;   // hex passed as Ionicons color prop (not a style)
+  iconColor:   string;  
   title:       string;
   description: string;
   required:    boolean;

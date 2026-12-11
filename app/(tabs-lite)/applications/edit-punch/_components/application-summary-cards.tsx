@@ -73,8 +73,7 @@ export default function ApplicationSummaryCards({ refreshTrigger }: SummaryCards
       {cards.map(card => (
         <View
           key={card.label}
-          className={`flex-1 min-w-[30%] border rounded-xl p-3 ${card.bg} ${card.border}`}
-          style={{ minWidth: 90 }}
+          className={`flex-1 min-w-[90px] border rounded-xl p-3 ${card.bg} ${card.border}`}
         >
           <View className="flex-row items-center justify-between mb-1">
             <Text className="text-xs text-gray-500">{card.label}</Text>

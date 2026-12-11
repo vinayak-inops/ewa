@@ -171,9 +171,9 @@ export default function EncashmentRequestsPopup({ isOpen, onClose, selectedReque
 
     return (
       <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-        <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+        <View className="flex-1 bg-[#f8fafc]">
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} showsVerticalScrollIndicator={false}>
-            <View style={{ paddingHorizontal: 24, paddingVertical: 48, alignItems: "center" }}>
+            <View className="px-6 py-12 items-center">
 
               <Animated.View
                 pointerEvents="none"
@@ -184,14 +184,10 @@ export default function EncashmentRequestsPopup({ isOpen, onClose, selectedReque
                 }}
               />
 
-              <View style={{
-                width: 110, height: 110, borderRadius: 55,
-                backgroundColor: iconBg,
-                alignItems: "center", justifyContent: "center",
-                marginBottom: 24,
-                shadowColor: iconBg, shadowOpacity: 0.25, shadowRadius: 18,
-                shadowOffset: { width: 0, height: 10 }, elevation: 6,
-              }}>
+              <View
+                className={`w-[110px] h-[110px] rounded-[55px] bg-[${iconBg}] items-center justify-center mb-6`}
+                style={{ shadowColor: iconBg, shadowOpacity: 0.25, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 }}
+              >
                 <Animated.View
                   pointerEvents="none"
                   style={{
@@ -203,39 +199,37 @@ export default function EncashmentRequestsPopup({ isOpen, onClose, selectedReque
                 <Ionicons name={iconName as any} size={44} color="#fff" />
               </View>
 
-              <Text style={{ fontSize: 24, fontWeight: "800", color: "#0f172a", textAlign: "center", marginBottom: 10 }}>
+              <Text className="text-2xl font-extrabold text-[#0f172a] text-center mb-[10px]">
                 {title}
               </Text>
-              <Text style={{ fontSize: 13, color: "#64748b", textAlign: "center", lineHeight: 20, paddingHorizontal: 16, marginBottom: 28 }}>
+              <Text className="text-[13px] text-[#64748b] text-center leading-5 px-4 mb-7">
                 {subtitle}
               </Text>
 
               {request && (
-                <View style={{
-                  width: "100%", borderRadius: 20, borderWidth: 1, borderColor: "#dbeafe",
-                  backgroundColor: "#fff", padding: 16,
-                  shadowColor: "#0f172a", shadowOpacity: 0.05, shadowRadius: 10,
-                  shadowOffset: { width: 0, height: 6 }, elevation: 2, marginBottom: 28,
-                }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" }}>
-                    <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "#dbeafe", alignItems: "center", justifyContent: "center", marginRight: 10 }}>
+                <View
+                  className="w-full rounded-[20px] border border-[#dbeafe] bg-white p-4 mb-7"
+                  style={{ shadowColor: "#0f172a", shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 }}
+                >
+                  <View className="flex-row items-center pb-[14px] border-b border-[#e2e8f0]">
+                    <View className="w-[34px] h-[34px] rounded-[17px] bg-[#dbeafe] items-center justify-center mr-[10px]">
                       <Ionicons name="document-text-outline" size={16} color="#2563eb" />
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 11, fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: 0.4 }}>Employee ID</Text>
-                      <Text style={{ marginTop: 2, fontSize: 14, fontWeight: "800", color: "#0f172a" }}>{request.employeeID || "—"}</Text>
+                    <View className="flex-1">
+                      <Text className="text-[11px] font-bold text-[#64748b] uppercase tracking-[0.4px]">Employee ID</Text>
+                      <Text className="mt-[2px] text-[14px] font-extrabold text-[#0f172a]">{request.employeeID || "—"}</Text>
                     </View>
                   </View>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 14, rowGap: 14 }}>
+                  <View className="flex-row flex-wrap mt-[14px] gap-y-[14px]">
                     {[
                       { label: "Leave Code",  value: request.leaveCode || "—" },
                       { label: "No. of Days", value: String(request.balance ?? "—") },
                       { label: "Applied Date", value: formatDate(request.appliedDate) },
                       { label: "Status",      value: isApprove ? "Approved" : isReject ? "Rejected" : "Cancelled" },
                     ].map(({ label, value }) => (
-                      <View key={label} style={{ width: "50%", paddingRight: 12 }}>
-                        <Text style={{ fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{label}</Text>
-                        <Text style={{ fontSize: 13, fontWeight: "700", color: isApprove && label === "Status" ? "#16a34a" : isReject && label === "Status" ? "#dc2626" : label === "Status" ? "#475569" : "#0f172a" }}>
+                      <View key={label} className="w-1/2 pr-3">
+                        <Text className="text-[11px] text-[#94a3b8] mb-1">{label}</Text>
+                        <Text className={`text-[13px] font-bold text-[${isApprove && label === "Status" ? "#16a34a" : isReject && label === "Status" ? "#dc2626" : label === "Status" ? "#475569" : "#0f172a"}]`}>
                           {value}
                         </Text>
                       </View>
@@ -246,9 +240,9 @@ export default function EncashmentRequestsPopup({ isOpen, onClose, selectedReque
 
               <TouchableOpacity
                 onPress={onClose}
-                style={{ height: 44, borderRadius: 8, backgroundColor: "#0a1c63", width: "100%", alignItems: "center", justifyContent: "center" }}
+                className="h-11 rounded-lg bg-[#0a1c63] w-full items-center justify-center"
               >
-                <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700" }}>Close</Text>
+                <Text className="text-white text-[15px] font-bold">Close</Text>
               </TouchableOpacity>
 
             </View>
@@ -260,20 +254,20 @@ export default function EncashmentRequestsPopup({ isOpen, onClose, selectedReque
 
   return (
     <Modal visible={isOpen} onRequestClose={onClose} presentationStyle="pageSheet" animationType="slide">
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <View className="flex-1 bg-white">
 
           {/* Header */}
-          <View style={{ paddingHorizontal: 14, paddingTop: 58, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb', backgroundColor: '#fff' }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+          <View className="px-[14px] pt-[58px] pb-3 border-b border-[#e5e7eb] bg-white">
+            <View className="flex-row items-center gap-[10px] mb-1">
               <TouchableOpacity
                 onPress={onClose}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}
+                className="w-[30px] h-[30px] rounded-lg bg-[#e2e8f0] items-center justify-center"
               >
                 <X size={16} color="#0f172a" />
               </TouchableOpacity>
-              <Text style={{ fontFamily: 'Inter', fontSize: 20, fontWeight: '700', color: '#0f172a' }}>Encashment Application</Text>
+              <Text className="text-xl font-bold text-[#0f172a]">Encashment Application</Text>
             </View>
           </View>
 
@@ -388,7 +382,8 @@ export default function EncashmentRequestsPopup({ isOpen, onClose, selectedReque
                           multiline
                           numberOfLines={3}
                           className="border border-gray-300 rounded-lg px-3 py-2.5 text-sm text-gray-900 bg-white"
-                          style={{ minHeight: 80, textAlignVertical: "top" }}
+                          textAlignVertical="top"
+                          style={{ minHeight: 80 }}
                         />
                         {!!statusError && (
                           <View className="flex-row items-center gap-2 mt-2 p-2.5 bg-red-50 rounded-lg border border-red-200">

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   premium: string;
@@ -8,50 +8,19 @@ type Props = {
 
 export function SgInsuranceCard({ premium, onPress }: Props) {
   return (
-    <Pressable style={styles.card} onPress={onPress} android_ripple={{ color: '#1B2350' }}>
-      <View style={styles.iconBox}>
+    <Pressable
+      onPress={onPress}
+      android_ripple={{ color: '#1B2350' }}
+      className="bg-[#12183A] border border-[#232B55] rounded-[14px] p-[14px] flex-row items-center gap-3"
+    >
+      <View className="w-[38px] h-[38px] rounded-[10px] bg-[#1B2350] items-center justify-center shrink-0">
         <Ionicons name="shield-outline" size={18} color="#F7B544" />
       </View>
-      <View style={styles.text}>
-        <Text style={styles.title}>Accident cover on duty</Text>
-        <Text style={styles.sub}>From {premium}/month, cut from salary</Text>
+      <View className="flex-1">
+        <Text className="text-[15px] font-bold text-white">Accident cover on duty</Text>
+        <Text className="text-[12px] text-[#8C93B8] mt-[3px]">From {premium}/month, cut from salary</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color="#8C93B8" />
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#12183A',
-    borderWidth: 1,
-    borderColor: '#232B55',
-    borderRadius: 14,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    backgroundColor: '#1B2350',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  text: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  sub: {
-    fontSize: 12,
-    color: '#8C93B8',
-    marginTop: 3,
-  },
-});

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedSuccessState } from '@/components/ui/animated-success-state';
@@ -121,7 +121,6 @@ export default function AllTransactionsScreen() {
     onError: () => { if (currentPage === 1) setTransactions([]); setIsLoadingMore(false); },
   });
 
-  // Tab-specific counts (always from base with each filter applied)
   const creditedFilter = useMemo(() => [{ field: 'createdOn', value: '', operator: 'desc' }, { field: 'workflowState', value: 'APPROVED', operator: 'eq' }], []);
   const pendingFilter  = useMemo(() => [{ field: 'createdOn', value: '', operator: 'desc' }, { field: 'workflowState', value: ['APPROVED','REJECTED','CANCELLED','FAILED'], operator: 'nin' }], []);
   const failedFilter   = useMemo(() => [{ field: 'createdOn', value: '', operator: 'desc' }, { field: 'workflowState', value: 'FAILED', operator: 'eq' }], []);
@@ -150,64 +149,74 @@ export default function AllTransactionsScreen() {
   const paydayDate = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0)
     .toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
-  const NavBar = (onBack: () => void) => (
-    <View style={[S.header, { paddingTop: insets.top + 12 }]}>
-      <View style={S.headerRow}>
-        <View style={S.headerLeft}>
-          <Pressable onPress={onBack} hitSlop={8} style={S.backBtn}>
+  const NavBar = (onBack: () => void, subtitle?: string) => (
+    <View className={`bg-[#0b1c4e] px-4 pb-[18px] pt-[${insets.top + 12}px]`}>
+      <View className="flex-row justify-between items-center">
+        <View className="flex-row items-center gap-3">
+          <Pressable onPress={onBack} hitSlop={8} className="w-8 h-8 rounded-full bg-white/[0.12] items-center justify-center">
             <Ionicons name="arrow-back" size={18} color="#fff" />
           </Pressable>
           <View>
-            <Text style={S.headerTitle}>All Transactions</Text>
-            <Text style={S.headerSub}>
-              {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
-            </Text>
+            <Text className="text-white text-[17px] font-bold">{subtitle ?? 'All Transactions'}</Text>
+            {!subtitle && (
+              <Text className="text-[#93b4d8] text-[11px] mt-[2px]">
+                {new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}
+              </Text>
+            )}
           </View>
         </View>
-        <View style={S.headerIcons}>
-          <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/notifications' as any)}><Ionicons name="notifications-outline" size={20} color="#fff" /></Pressable>
-          <Pressable hitSlop={8}><Ionicons name="settings-outline" size={20} color="#fff" /></Pressable>
-        </View>
+        {!subtitle && (
+          <View className="flex-row gap-4">
+            <Pressable hitSlop={8} onPress={() => router.push('/(tabs-lite)/notifications' as any)}>
+              <Ionicons name="notifications-outline" size={20} color="#fff" />
+            </Pressable>
+            <Pressable hitSlop={8}>
+              <Ionicons name="settings-outline" size={20} color="#fff" />
+            </Pressable>
+          </View>
+        )}
       </View>
     </View>
   );
 
   const StatsAndTabs = (
-    <View style={S.statsTabsWrap}>
+    <View className="bg-[#f1f5f9] px-4 pt-4">
       {/* stats */}
-      <View style={S.statsCard}>
-        <View style={S.statCol}>
-          <Text style={S.statLbl}>Withdrawn {monthShort}</Text>
-          <Text style={S.statVal}>₹{totalWithdrawn.toLocaleString('en-IN')}</Text>
+      <View className="flex-row items-center bg-[#0b1c4e] rounded-[14px] py-3 px-4 mb-[14px]">
+        <View className="flex-1 items-center">
+          <Text className="text-[10px] text-white/50 font-medium mb-1 tracking-[0.2px]">Withdrawn {monthShort}</Text>
+          <Text className="text-[15px] text-white font-extrabold">₹{totalWithdrawn.toLocaleString('en-IN')}</Text>
         </View>
-        <View style={S.statDivider} />
-        <View style={S.statCol}>
-          <Text style={S.statLbl}>Requests</Text>
-          <Text style={S.statVal}>{totalCount}</Text>
+        <View className="w-px h-[30px] bg-white/[0.15] mx-1" />
+        <View className="flex-1 items-center">
+          <Text className="text-[10px] text-white/50 font-medium mb-1 tracking-[0.2px]">Requests</Text>
+          <Text className="text-[15px] text-white font-extrabold">{totalCount}</Text>
         </View>
-        <View style={S.statDivider} />
-        <View style={S.statCol}>
-          <Text style={S.statLbl}>Recovered on</Text>
-          <Text style={S.statPayday}>[{paydayDate}]</Text>
+        <View className="w-px h-[30px] bg-white/[0.15] mx-1" />
+        <View className="flex-1 items-center">
+          <Text className="text-[10px] text-white/50 font-medium mb-1 tracking-[0.2px]">Recovered on</Text>
+          <Text className="text-[13px] text-[#93c5fd] font-bold">[{paydayDate}]</Text>
         </View>
       </View>
 
       {/* tabs */}
-      <View style={S.tabsContainer}>
+      <View className="flex-row gap-1 p-1 bg-white border border-[#e4e7ee] rounded-xl mb-[14px] elevation-1 shadow-sm shadow-black/[0.04]">
         {TABS.map(({ key, label, danger }) => {
           const active = activeTab === key;
           const n = staticCounts[key];
           return (
-            <Pressable key={key} onPress={() => setActiveTab(key)} style={[S.tabPill, active && S.tabPillActive]}>
-              <Text style={[S.tabLabel, active && S.tabLabelActive]}>{label}</Text>
-              <View style={[
-                S.tabBadge,
-                active ? S.tabBadgeActive : danger ? S.tabBadgeDanger : null,
-              ]}>
-                <Text style={[
-                  S.tabBadgeText,
-                  active ? S.tabBadgeTextActive : danger ? S.tabBadgeTextDanger : null,
-                ]}>{n}</Text>
+            <Pressable
+              key={key}
+              onPress={() => setActiveTab(key)}
+              className={`flex-1 flex-row items-center justify-center gap-[5px] px-2 py-[5px] rounded-[9px] ${active ? 'bg-[#1f2a5c]' : 'bg-transparent'}`}
+            >
+              <Text className={`text-[13px] ${active ? 'text-white font-semibold' : 'text-[#3a4256] font-medium'}`}>{label}</Text>
+              <View className={`min-w-5 h-5 rounded-full items-center justify-center px-[5px] ${
+                active ? 'bg-white' : danger ? 'bg-[#fdecec]' : 'bg-[#eef1f6]'
+              }`}>
+                <Text className={`text-[12px] font-semibold ${
+                  active ? 'text-[#1f2a5c]' : danger ? 'text-[#d64545]' : 'text-[#5b6478]'
+                }`}>{n}</Text>
               </View>
             </Pressable>
           );
@@ -218,21 +227,10 @@ export default function AllTransactionsScreen() {
 
   if (selectedTransaction) {
     return (
-      <View style={S.screen}>
+      <View className="flex-1 bg-[#f1f5f9]">
         <StatusBar barStyle="light-content" backgroundColor="#0b1c4e" />
-        <View style={[S.header, { paddingTop: insets.top + 12 }]}>
-          <View style={S.headerRow}>
-            <View style={S.headerLeft}>
-              <Pressable onPress={() => setSelectedTransaction(null)} hitSlop={8} style={S.backBtn}>
-                <Ionicons name="arrow-back" size={18} color="#fff" />
-              </Pressable>
-              <View>
-                <Text style={S.headerTitle}>Transaction Detail</Text>
-              </View>
-            </View>
-          </View>
-        </View>
-        <View style={S.detailBody}>
+        {NavBar(() => setSelectedTransaction(null), 'Transaction Detail')}
+        <View className="flex-1 bg-[#f8fafc] px-[14px] pb-6">
           <AnimatedSuccessState
             title="Request Status"
             message="This is the saved withdrawal request status for your selected transaction."
@@ -255,13 +253,13 @@ export default function AllTransactionsScreen() {
   }
 
   return (
-    <View style={S.screen}>
+    <View className="flex-1 bg-[#f1f5f9]">
       <StatusBar barStyle="light-content" backgroundColor="#0b1c4e" />
       {NavBar(() => router.back())}
 
       <ScrollView
-        style={S.body}
-        contentContainerStyle={S.bodyContent}
+        className="flex-1 bg-[#f1f5f9]"
+        contentContainerStyle={{ paddingBottom: 120 }}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
@@ -269,7 +267,7 @@ export default function AllTransactionsScreen() {
         {StatsAndTabs}
 
         {/* transaction rows */}
-        <View style={S.listCard}>
+        <View className="mx-[14px] mt-1 bg-white rounded-2xl px-4 overflow-hidden elevation-2 shadow-sm shadow-black/[0.05]">
           {transactions.length > 0 ? (
             transactions.map((item, idx) => {
               const status = getStatusInfo(item.workflowState);
@@ -281,160 +279,49 @@ export default function AllTransactionsScreen() {
               return (
                 <Pressable
                   key={item.id}
-                  style={[S.row, !isLast && S.rowBorder]}
+                  className={`flex-row items-center py-[14px]${!isLast ? ' border-b border-[#f8fafc]' : ''}`}
                   onPress={() => setSelectedTransaction(item)}
                   android_ripple={{ color: '#f1f5f9' }}
                 >
                   {/* icon */}
-                  <View style={S.iconCircle}>
-                    <Ionicons name="arrow-up" size={16} color="#7c3aed" style={{ transform: [{ rotate: '45deg' }] }} />
+                  <View className="w-10 h-10 rounded-full bg-[#f5f3ff] border border-[#ede9fe] items-center justify-center mr-3">
+                    <View className="rotate-45">
+                      <Ionicons name="arrow-up" size={16} color="#7c3aed" />
+                    </View>
                   </View>
 
                   {/* meta */}
-                  <View style={S.rowMeta}>
-                    <Text style={S.rowTitle} numberOfLines={1}>{title}</Text>
-                    <View style={S.rowSub}>
-                      <Text style={S.rowDate} numberOfLines={1}>{item.appliedDate}</Text>
-                      <View style={S.dot} />
+                  <View className="flex-1 mr-[10px]">
+                    <Text className="text-[14px] font-semibold text-[#0f172a] mb-1" numberOfLines={1}>{title}</Text>
+                    <View className="flex-row items-center gap-[5px]">
+                      <Text className="text-[12px] text-[#94a3b8]" numberOfLines={1}>{item.appliedDate}</Text>
+                      <View className="w-[3px] h-[3px] rounded-full bg-[#cbd5e1]" />
                       <Ionicons name={status.icon} size={11} color={status.color} />
                     </View>
                   </View>
 
                   {/* amount */}
-                  <Text style={S.rowAmount}>₹{item.numericAmount.toLocaleString('en-IN')}</Text>
+                  <Text className="text-[14px] font-extrabold text-[#0f172a]">₹{item.numericAmount.toLocaleString('en-IN')}</Text>
                 </Pressable>
               );
             })
           ) : (
-            <View style={S.empty}>
+            <View className="py-9 items-center gap-[10px]">
               <Ionicons name="receipt-outline" size={36} color="#cbd5e1" />
-              <Text style={S.emptyText}>No transactions found.</Text>
+              <Text className="text-[13px] text-[#94a3b8]">No transactions found.</Text>
             </View>
           )}
         </View>
 
         {isLoadingMore && (
-          <View style={S.loader}>
+          <View className="py-4 items-center">
             <ActivityIndicator size="small" color="#5f259f" />
           </View>
         )}
         {!hasMore && transactions.length > 0 && (
-          <Text style={S.endText}>You've reached the end</Text>
+          <Text className="text-center text-[#cbd5e1] text-[11px] py-3">You've reached the end</Text>
         )}
       </ScrollView>
     </View>
   );
 }
-
-const S = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f1f5f9' },
-
-  // Header
-  header:      { backgroundColor: '#0b1c4e', paddingHorizontal: 16, paddingBottom: 18 },
-  headerRow:   { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headerLeft:  { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  backBtn:     { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  headerSub:   { color: '#93b4d8', fontSize: 11, marginTop: 2 },
-  headerIcons: { flexDirection: 'row', gap: 16 },
-
-  // Stats + tabs wrapper
-  statsTabsWrap: {
-    backgroundColor: '#f1f5f9',
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 0,
-  },
-
-  // Stats card
-  statsCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#0b1c4e',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    marginBottom: 14,
-  },
-  statCol:     { flex: 1, alignItems: 'center' },
-  statLbl:     { fontSize: 10, color: 'rgba(255,255,255,0.5)', fontWeight: '500', marginBottom: 4, letterSpacing: 0.2 },
-  statVal:     { fontSize: 15, color: '#fff', fontWeight: '800' },
-  statPayday:  { fontSize: 13, color: '#93c5fd', fontWeight: '700' },
-  statDivider: { width: 1, height: 30, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 4 },
-
-  // Tabs
-  tabsContainer: {
-    flexDirection: 'row',
-    gap: 4,
-    padding: 4,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e4e7ee',
-    borderRadius: 12,
-    marginBottom: 14,
-    shadowColor: '#101828',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  tabPill: {
-    flex: 1,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
-    paddingHorizontal: 8, paddingVertical: 5,
-    borderRadius: 9,
-    backgroundColor: 'transparent',
-  },
-  tabPillActive:        { backgroundColor: '#1f2a5c' },
-  tabLabel:             { fontSize: 13, fontWeight: '500', color: '#3a4256' },
-  tabLabelActive:       { color: '#fff', fontWeight: '600' },
-  tabBadge:             { minWidth: 20, height: 20, borderRadius: 999, backgroundColor: '#eef1f6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
-  tabBadgeActive:       { backgroundColor: '#fff' },
-  tabBadgeDanger:       { backgroundColor: '#fdecec' },
-  tabBadgeText:         { fontSize: 12, fontWeight: '600', color: '#5b6478' },
-  tabBadgeTextActive:   { color: '#1f2a5c' },
-  tabBadgeTextDanger:   { color: '#d64545' },
-
-  // Body
-  body:        { flex: 1, backgroundColor: '#f1f5f9' },
-  bodyContent: { paddingBottom: 120 },
-  detailBody:  { flex: 1, backgroundColor: '#f8fafc', paddingHorizontal: 14, paddingBottom: 24 },
-
-  // List card
-  listCard: {
-    marginHorizontal: 14,
-    marginTop: 4,
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    overflow: 'hidden',
-    shadowColor: '#0f172a',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
-  },
-
-  // Rows
-  row:       { flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
-  rowBorder: { borderBottomWidth: 1, borderBottomColor: '#f8fafc' },
-  iconCircle: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: '#f5f3ff',
-    borderWidth: 1, borderColor: '#ede9fe',
-    alignItems: 'center', justifyContent: 'center',
-    marginRight: 12,
-  },
-  rowMeta:   { flex: 1, marginRight: 10 },
-  rowTitle:  { fontSize: 14, fontWeight: '600', color: '#0f172a', marginBottom: 4 },
-  rowSub:    { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  rowDate:   { fontSize: 12, color: '#94a3b8' },
-  dot:       { width: 3, height: 3, borderRadius: 2, backgroundColor: '#cbd5e1' },
-  rowAmount: { fontSize: 14, fontWeight: '800', color: '#0f172a' },
-
-  // States
-  empty:     { paddingVertical: 36, alignItems: 'center', gap: 10 },
-  emptyText: { fontSize: 13, color: '#94a3b8' },
-  loader:    { paddingVertical: 16, alignItems: 'center' },
-  endText:   { textAlign: 'center', color: '#cbd5e1', fontSize: 11, paddingVertical: 12 },
-});

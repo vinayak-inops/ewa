@@ -6,8 +6,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GateStatusCard } from '../components/GateStatusCard';
 import { LaunchpadHeader } from '../components/LaunchpadHeader';
 import { OffersSection } from '../components/OffersSection';
+import { TodaySection } from '../components/TodaySection';
 import { AttendanceStatusCard } from './AttendanceStatusCard';
+import { GatePassButton } from './GatePassButton';
 import { MedicalAlert } from './MedicalAlert';
+import { ShortcutsSection } from './ShortcutsSection';
 
 const GATE_STATUS   = 'CLEARED\nTO WORK';
 const GATE_SUBTITLE = 'You can come to work tomorrow';
@@ -33,7 +36,7 @@ export function MainLaunchpadView() {
         contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 20 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* <GatePassButton /> */}
+        <GatePassButton />
 
         <MedicalAlert
           message={`Medical fitness expires in ${MED_DAYS_LEFT} days`}
@@ -47,9 +50,9 @@ export function MainLaunchpadView() {
           isOnShift
         />
 
-        {/* <TodaySection /> */}
+        <TodaySection />
 
-        {/* <ShortcutsSection /> */}
+        <ShortcutsSection />
 
         <OffersSection
           onEwaPress={() => router.push('/(tabs-lite)/ewa' as any)}

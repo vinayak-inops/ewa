@@ -4,8 +4,6 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// ─── Data ─────────────────────────────────────────────────────────────────────
-
 const META = {
   updated:    '1 Jan 2025',
   acceptedOn: '15 Nov 2023',
@@ -13,19 +11,19 @@ const META = {
   grievanceEmail:   'grievance@inops.tech',
 };
 
-type Point = { icon: React.ComponentProps<typeof Ionicons>['name']; color: string; bg: string; text: string };
+type Point = { icon: React.ComponentProps<typeof Ionicons>['name']; text: string };
 type Section = { title: string; sub: string; body: string };
 
 const TERMS_POINTS: Point[] = [
-  { icon: 'lock-closed-outline',  color: '#3b5bdb', bg: '#e8eefc', text: 'This app is only for you. Never share your MPIN or OTP.' },
-  { icon: 'scan-outline',         color: '#1f6b3a', bg: '#e3f1e7', text: 'Punch in and out yourself. Punching for others is not allowed.' },
-  { icon: 'wallet-outline',       color: '#dd6b20', bg: '#fff1e0', text: 'Wage advance (EWA) comes from salary you have already earned.' },
+  { icon: 'lock-closed-outline', text: 'This app is only for you. Never share your MPIN or OTP.' },
+  { icon: 'scan-outline',        text: 'Punch in and out yourself. Punching for others is not allowed.' },
+  { icon: 'wallet-outline',      text: 'Wage advance (EWA) comes from salary you have already earned.' },
 ];
 
 const PRIVACY_POINTS: Point[] = [
-  { icon: 'scan-outline',         color: '#1f6b3a', bg: '#e3f1e7', text: 'Your face scan is used only to mark your attendance.' },
-  { icon: 'eye-outline',          color: '#3b5bdb', bg: '#e8eefc', text: 'Only you and HR can see your salary and bank details.' },
-  { icon: 'share-social-outline', color: '#9b4dca', bg: '#f3e8fc', text: 'We never sell your data to anyone.' },
+  { icon: 'scan-outline',         text: 'Your face scan is used only to mark your attendance.' },
+  { icon: 'eye-outline',          text: 'Only you and HR can see your salary and bank details.' },
+  { icon: 'share-social-outline', text: 'We never sell your data to anyone.' },
 ];
 
 const TERMS_SECTIONS: Section[] = [
@@ -44,15 +42,13 @@ const PRIVACY_SECTIONS: Section[] = [
   { title: 'Your rights',         sub: 'View, correct or delete your data', body: 'Under the Digital Personal Data Protection Act 2023 and other applicable laws, you have the right to access, correct, and in certain cases erase your personal data. To exercise these rights, contact our Grievance Officer at the address below.' },
 ];
 
-// ─── Components ───────────────────────────────────────────────────────────────
-
 function KeyPoint({ point }: { point: Point }) {
   return (
-    <View style={{ backgroundColor: '#fff', borderRadius: 10, padding: 12, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 12, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
-      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: point.bg, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <Ionicons name={point.icon} size={15} color={point.color} />
+    <View className="bg-white rounded-[10px] p-3 px-[14px] flex-row items-center gap-3 border border-[#e7e9ee]">
+      <View className="w-[30px] h-[30px] rounded-[8px] bg-[#e7f4ec] items-center justify-center shrink-0">
+        <Ionicons name={point.icon} size={15} color="#1e7a4c" />
       </View>
-      <Text style={{ flex: 1, fontSize: 13, color: '#1d2433', lineHeight: 19 }}>{point.text}</Text>
+      <Text className="flex-1 text-[13px] text-[#1d2433] leading-[19px]">{point.text}</Text>
     </View>
   );
 }
@@ -61,54 +57,46 @@ function AccordionRow({ section, index, open, onToggle, first }: {
   section: Section; index: number; open: boolean; onToggle: () => void; first?: boolean;
 }) {
   return (
-    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: '#eceef2', backgroundColor: open ? '#fbfdfb' : '#fff' }}>
+    <View className={`${open ? 'bg-[#fbfdfb]' : 'bg-white'}${first ? '' : ' border-t border-[#eceef2]'}`}>
       <Pressable
         onPress={onToggle}
-        style={({ pressed }) => ({
-          flexDirection: 'row', alignItems: 'center', gap: 12,
-          paddingVertical: 13, paddingHorizontal: 14,
-          backgroundColor: pressed ? '#f5f7fa' : 'transparent',
-          borderLeftWidth: open ? 3 : 0,
-          borderLeftColor: '#1f6b3a',
-        })}
+        className={`flex-row items-center gap-3 py-[13px] px-[14px] active:bg-[#f8fafb]${open ? ' border-l-[3px] border-l-[#1e7a4c]' : ''}`}
       >
-        <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: open ? '#1f6b3a' : '#eef0f4', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <Text style={{ fontSize: 12, fontWeight: '700', color: open ? '#fff' : '#5b6475' }}>{index + 1}</Text>
+        <View className={`w-[26px] h-[26px] rounded-[7px] items-center justify-center shrink-0 ${open ? 'bg-[#1e7a4c]' : 'bg-[#f4f6f8]'}`}>
+          <Text className={`text-[12px] font-bold ${open ? 'text-white' : 'text-[#5b6475]'}`}>{index + 1}</Text>
         </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: '#1d2433' }}>{section.title}</Text>
-          <Text style={{ fontSize: 12, color: '#6b7385', marginTop: 2 }}>{section.sub}</Text>
+        <View className="flex-1 min-w-0">
+          <Text className="text-[14px] font-semibold text-[#1d2433]">{section.title}</Text>
+          <Text className="text-[12px] text-[#6b7385] mt-[2px]">{section.sub}</Text>
         </View>
-        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }], flexShrink: 0 }}>
-          <Ionicons name="chevron-down" size={16} color="#8a91a0" />
+        <View className={`shrink-0 ${open ? 'rotate-180' : 'rotate-0'}`}>
+          <Ionicons name="chevron-down" size={16} color="#9aa1ab" />
         </View>
       </Pressable>
 
       {open && (
-        <View style={{ marginHorizontal: 14, marginBottom: 14, marginLeft: 52, paddingTop: 10, borderTopWidth: 1, borderTopStyle: 'dashed', borderTopColor: '#eceef2' }}>
-          <Text style={{ fontSize: 13, lineHeight: 21, color: '#6b7385' }}>{section.body}</Text>
+        <View className="mx-[14px] mb-[14px] ml-[52px] pt-[10px] border-t border-dashed border-[#eceef2]">
+          <Text className="text-[13px] leading-[21px] text-[#6b7385]">{section.body}</Text>
         </View>
       )}
     </View>
   );
 }
 
-function ContactRow({ officer, email }: { officer: string; email: string }) {
+function ContactRow({ officer }: { officer: string }) {
   return (
-    <View style={{ borderTopWidth: 1, borderTopColor: '#eceef2', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 13, paddingHorizontal: 14 }}>
-      <View style={{ width: 26, height: 26, borderRadius: 7, backgroundColor: '#f3e8fc', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <Ionicons name="chatbubble-outline" size={13} color="#9b4dca" />
+    <View className="border-t border-[#eceef2] flex-row items-center gap-3 p-[13px] px-[14px]">
+      <View className="w-[26px] h-[26px] rounded-[7px] bg-[#e7f4ec] items-center justify-center shrink-0">
+        <Ionicons name="chatbubble-outline" size={13} color="#1e7a4c" />
       </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: '#1d2433' }}>Have a question?</Text>
-        <Text style={{ fontSize: 12, color: '#6b7385', marginTop: 2 }}>Contact {officer}</Text>
+      <View className="flex-1">
+        <Text className="text-[14px] font-semibold text-[#1d2433]">Have a question?</Text>
+        <Text className="text-[12px] text-[#6b7385] mt-[2px]">Contact {officer}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color="#8a91a0" />
+      <Ionicons name="chevron-forward" size={16} color="#9aa1ab" />
     </View>
   );
 }
-
-// ─── Screen ───────────────────────────────────────────────────────────────────
 
 type TabKey = 'terms' | 'privacy';
 
@@ -116,7 +104,7 @@ export default function TermsPrivacyScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const [tab, setTab]       = useState<TabKey>('terms');
+  const [tab, setTab]         = useState<TabKey>('terms');
   const [openIdx, setOpenIdx] = useState<number>(0);
 
   const isTerms  = tab === 'terms';
@@ -128,37 +116,36 @@ export default function TermsPrivacyScreen() {
   const switchTab = (t: TabKey) => { setTab(t); setOpenIdx(0); };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#f1f3f6' }}>
+    <View className="flex-1 bg-[#f4f6f8]">
       <StatusBar barStyle="light-content" backgroundColor="#0f1c2d" />
 
       {/* ── Navy header ── */}
-      <View style={{ backgroundColor: '#0f1c2d', paddingTop: insets.top + 14, paddingBottom: 16, paddingHorizontal: 16 }}>
+      <View
+        className="bg-[#0f1c2d] pb-4 px-4"
+        style={{ paddingTop: insets.top + 14 }}
+      >
         {/* Title row */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} style={{ padding: 4 }}>
+        <View className="flex-row items-center gap-3">
+          <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} className="p-1">
             <Ionicons name="arrow-back" size={20} color="#fff" />
           </Pressable>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: '#fff' }}>Terms &amp; privacy</Text>
+          <Text className="text-[16px] font-semibold text-white">Terms &amp; privacy</Text>
         </View>
 
         {/* Tab switcher */}
-        <View style={{ flexDirection: 'row', backgroundColor: '#1a2d42', borderRadius: 10, padding: 4, marginTop: 14 }}>
+        <View className="flex-row bg-[#1a2d42] rounded-[10px] p-1 mt-[14px]">
           {(['terms', 'privacy'] as TabKey[]).map(t => (
             <Pressable
               key={t}
               onPress={() => switchTab(t)}
-              style={{
-                flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-                paddingVertical: 9, borderRadius: 7,
-                backgroundColor: tab === t ? '#fff' : 'transparent',
-              }}
+              className={`flex-1 flex-row items-center justify-center gap-[6px] py-[9px] rounded-[7px] ${tab === t ? 'bg-white' : 'bg-transparent'}`}
             >
               <Ionicons
                 name={t === 'terms' ? 'document-text-outline' : 'shield-outline'}
                 size={13}
-                color={tab === t ? '#0f1c2d' : '#c9d2e8'}
+                color={tab === t ? '#0f1c2d' : '#c8d2e0'}
               />
-              <Text style={{ fontSize: 13, fontWeight: '600', color: tab === t ? '#0f1c2d' : '#c9d2e8' }}>
+              <Text className={`text-[13px] font-semibold ${tab === t ? 'text-[#0f1c2d]' : 'text-[#c8d2e0]'}`}>
                 {t === 'terms' ? 'Terms of use' : 'Privacy'}
               </Text>
             </Pressable>
@@ -166,37 +153,35 @@ export default function TermsPrivacyScreen() {
         </View>
 
         {/* Meta */}
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Ionicons name="calendar-outline" size={12} color="#c9d2e8" />
-            <Text style={{ fontSize: 12, color: '#c9d2e8' }}>Updated {META.updated}</Text>
+        <View className="flex-row justify-center gap-[14px] mt-3">
+          <View className="flex-row items-center gap-[5px]">
+            <Ionicons name="calendar-outline" size={12} color="#a3b4cc" />
+            <Text className="text-[12px] text-[#a3b4cc]">Updated {META.updated}</Text>
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Ionicons name="time-outline" size={12} color="#c9d2e8" />
-            <Text style={{ fontSize: 12, color: '#c9d2e8' }}>{readTime}</Text>
+          <View className="flex-row items-center gap-[5px]">
+            <Ionicons name="time-outline" size={12} color="#a3b4cc" />
+            <Text className="text-[12px] text-[#a3b4cc]">{readTime}</Text>
           </View>
         </View>
       </View>
 
       {/* ── Scrollable content ── */}
       <ScrollView
-        style={{ flex: 1 }}
+        className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: insets.bottom + 100 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Key points */}
-        <Text style={{ fontSize: 13, fontWeight: '600', color: '#1d2433', marginTop: 16, marginBottom: 10, marginHorizontal: 2 }}>
+        <Text className="text-[11px] font-semibold text-[#5b6475] uppercase tracking-[0.8px] mt-4 mb-[10px] mx-[2px]">
           Key points
         </Text>
-        <View style={{ gap: 8 }}>
+        <View className="gap-2">
           {points.map((p, i) => <KeyPoint key={i} point={p} />)}
         </View>
 
-        {/* Full document accordion */}
-        <Text style={{ fontSize: 13, fontWeight: '600', color: '#1d2433', marginTop: 20, marginBottom: 10, marginHorizontal: 2 }}>
+        <Text className="text-[11px] font-semibold text-[#5b6475] uppercase tracking-[0.8px] mt-5 mb-[10px] mx-[2px]">
           {fullLabel}
         </Text>
-        <View style={{ backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
+        <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
           {sections.map((s, i) => (
             <AccordionRow
               key={`${tab}-${i}`}
@@ -207,39 +192,31 @@ export default function TermsPrivacyScreen() {
               first={i === 0}
             />
           ))}
-          <ContactRow officer={META.grievanceOfficer} email={META.grievanceEmail} />
+          <ContactRow officer={META.grievanceOfficer} />
         </View>
       </ScrollView>
 
       {/* ── Sticky footer ── */}
-      <View style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0,
-        backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e3e6eb',
-        paddingHorizontal: 16, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16),
-        flexDirection: 'row', alignItems: 'center', gap: 12,
-      }}>
-        {/* Accepted */}
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#e3f1e7', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Ionicons name="checkmark" size={12} color="#1f6b3a" />
+      <View
+        className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#e7e9ee] px-4 pt-3 flex-row items-center gap-3"
+        style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+      >
+        <View className="flex-1 flex-row items-center gap-2">
+          <View className="w-[22px] h-[22px] rounded-full bg-[#e7f4ec] items-center justify-center shrink-0">
+            <Ionicons name="checkmark" size={12} color="#1e7a4c" />
           </View>
           <View>
-            <Text style={{ fontSize: 13, fontWeight: '600', color: '#1d2433' }}>Accepted</Text>
-            <Text style={{ fontSize: 12, color: '#6b7385' }}>on {META.acceptedOn}</Text>
+            <Text className="text-[13px] font-semibold text-[#1d2433]">Accepted</Text>
+            <Text className="text-[12px] text-[#6b7385]">on {META.acceptedOn}</Text>
           </View>
         </View>
 
-        {/* Download PDF */}
         <Pressable
           onPress={() => {}}
-          style={({ pressed }) => ({
-            backgroundColor: pressed ? '#17532d' : '#1f6b3a',
-            borderRadius: 9, paddingHorizontal: 14, paddingVertical: 11,
-            flexDirection: 'row', alignItems: 'center', gap: 7,
-          })}
+          className="bg-[#1e7a4c] rounded-[9px] px-[14px] py-[11px] flex-row items-center gap-[7px] active:opacity-90"
         >
           <Ionicons name="download-outline" size={14} color="#fff" />
-          <Text style={{ fontSize: 13, fontWeight: '600', color: '#fff' }}>Download PDF</Text>
+          <Text className="text-[13px] font-semibold text-white">Download PDF</Text>
         </Pressable>
       </View>
     </View>

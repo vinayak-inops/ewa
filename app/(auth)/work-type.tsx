@@ -18,74 +18,74 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type RoleCard = {
-  key:      WorkType;
-  label:    string;
-  sub:      string;
-  icon:     React.ComponentProps<typeof Ionicons>['name'];
-  iconBg:   string;
-  iconColor: string;
-  wide?:    boolean;
+  key:         WorkType;
+  label:       string;
+  sub:         string;
+  icon:        React.ComponentProps<typeof Ionicons>['name'];
+  iconBgClass: string;
+  iconColor:   string;
+  wide?:       boolean;
 };
 
 // ─── Role definitions ─────────────────────────────────────────────────────────
 
 const ROLES: RoleCard[] = [
   {
-    key:       'factory-workers',
-    label:     'Factory',
-    sub:       'Plant, production, machine shifts',
-    icon:      'business-outline',
-    iconBg:    '#e0f2fe',
-    iconColor: '#0369a1',
+    key:         'factory-workers',
+    label:       'Factory',
+    sub:         'Plant, production, machine shifts',
+    icon:        'business-outline',
+    iconBgClass: 'bg-[#e0f2fe]',
+    iconColor:   '#0369a1',
   },
   {
-    key:       'construction-workers',
-    label:     'Construction',
-    sub:       'Site work, masonry, labour',
-    icon:      'construct-outline',
-    iconBg:    '#ffedd5',
-    iconColor: '#c2410c',
+    key:         'construction-workers',
+    label:       'Construction',
+    sub:         'Site work, masonry, labour',
+    icon:        'construct-outline',
+    iconBgClass: 'bg-[#ffedd5]',
+    iconColor:   '#c2410c',
   },
   {
-    key:       'security-guard',
-    label:     'Security',
-    sub:       'Gate duty, patrol, guarding',
-    icon:      'shield-checkmark-outline',
-    iconBg:    '#e0e7ff',
-    iconColor: '#4338ca',
+    key:         'security-guard',
+    label:       'Security',
+    sub:         'Gate duty, patrol, guarding',
+    icon:        'shield-checkmark-outline',
+    iconBgClass: 'bg-[#e0e7ff]',
+    iconColor:   '#4338ca',
   },
   {
-    key:       'housekeeping',
-    label:     'Housekeeping',
-    sub:       'Cleaning, facility upkeep',
-    icon:      'sparkles-outline',
-    iconBg:    '#d1fae5',
-    iconColor: '#047857',
+    key:         'housekeeping',
+    label:       'Housekeeping',
+    sub:         'Cleaning, facility upkeep',
+    icon:        'sparkles-outline',
+    iconBgClass: 'bg-[#d1fae5]',
+    iconColor:   '#047857',
   },
   {
-    key:       'office-and-admin-staff',
-    label:     'Office & Admin',
-    sub:       'Desk work, accounts, HR',
-    icon:      'briefcase-outline',
-    iconBg:    '#ede9fe',
-    iconColor: '#6d28d9',
+    key:         'office-and-admin-staff',
+    label:       'Office & Admin',
+    sub:         'Desk work, accounts, HR',
+    icon:        'briefcase-outline',
+    iconBgClass: 'bg-[#ede9fe]',
+    iconColor:   '#6d28d9',
   },
   {
-    key:       'gig-worker',
-    label:     'Gig work',
-    sub:       'Delivery, rides, task-based',
-    icon:      'bicycle-outline',
-    iconBg:    '#fef3c7',
-    iconColor: '#b45309',
+    key:         'gig-worker',
+    label:       'Gig work',
+    sub:         'Delivery, rides, task-based',
+    icon:        'bicycle-outline',
+    iconBgClass: 'bg-[#fef3c7]',
+    iconColor:   '#b45309',
   },
   {
-    key:       'default',
-    label:     'Something else',
-    sub:       "My work isn't listed here",
-    icon:      'ellipsis-horizontal-outline',
-    iconBg:    '#f1f5f9',
-    iconColor: '#475569',
-    wide:      true,
+    key:         'default',
+    label:       'Something else',
+    sub:         "My work isn't listed here",
+    icon:        'ellipsis-horizontal-outline',
+    iconBgClass: 'bg-[#f1f5f9]',
+    iconColor:   '#475569',
+    wide:        true,
   },
 ];
 
@@ -125,7 +125,7 @@ export default function WorkTypeScreen() {
         <View className="flex-row items-center justify-between">
           <Image
             source={require('@/assets/images/logoiddion.png')}
-            style={{ width: 110, height: 34 }}
+            className="w-[110px] h-[34px]"
             resizeMode="contain"
           />
           <Text className="text-[12px] font-semibold text-slate-500">Step 1 of 2</Text>
@@ -161,16 +161,14 @@ export default function WorkTypeScreen() {
               <Pressable
                 key={role.key}
                 onPress={() => setSelected(role.key)}
-                style={{ width: '47.5%' }}
-                className={`min-h-[124px] p-4 rounded-2xl border-[1.5px] ${
+                className={`w-[47.5%] min-h-[124px] p-4 rounded-2xl border-[1.5px] ${
                   isOn ? 'bg-[#eef1fb] border-[#0a1c63]' : 'bg-white border-slate-200'
                 }`}
               >
                 {/* Top row: icon + radio dot */}
                 <View className="flex-row justify-between items-start mb-3.5">
                   <View
-                    style={{ backgroundColor: role.iconBg }}
-                    className="w-11 h-11 rounded-xl items-center justify-center"
+                    className={`w-11 h-11 rounded-xl items-center justify-center ${role.iconBgClass}`}
                   >
                     <Ionicons name={role.icon} size={22} color={role.iconColor} />
                   </View>
@@ -201,8 +199,7 @@ export default function WorkTypeScreen() {
               }`}
             >
               <View
-                style={{ backgroundColor: wideRole.iconBg }}
-                className="w-11 h-11 rounded-xl items-center justify-center shrink-0"
+                className={`w-11 h-11 rounded-xl items-center justify-center shrink-0 ${wideRole.iconBgClass}`}
               >
                 <Ionicons name={wideRole.icon} size={22} color={wideRole.iconColor} />
               </View>

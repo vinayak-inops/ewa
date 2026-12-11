@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   employeeName: string;
@@ -17,62 +17,19 @@ export function HkHeader({ employeeName, languageLabel = 'ಕನ್ನಡ · Kan
   const initials = getInitials(employeeName || 'U');
 
   return (
-    <View style={styles.header}>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{initials}</Text>
+    <View className="flex-row items-center gap-3 mb-[14px]">
+      <View className="w-11 h-11 rounded-full bg-[#ebe5fb] items-center justify-center">
+        <Text className="text-[15px] font-bold text-[#4a2a9a]">{initials}</Text>
       </View>
 
-      <View style={styles.who}>
-        <Text style={styles.name}>{employeeName || '[Name]'}</Text>
-        <Text style={styles.lang}>{languageLabel}</Text>
+      <View className="flex-1">
+        <Text className="text-[17px] font-bold text-[#1d1b2e]">{employeeName || '[Name]'}</Text>
+        <Text className="text-[12px] text-[#6f6a7d] mt-[1px]">{languageLabel}</Text>
       </View>
 
-      <Pressable style={styles.audioBtn} hitSlop={8}>
+      <Pressable hitSlop={8} className="w-11 h-11 rounded-full bg-[#4a2a9a] items-center justify-center">
         <Ionicons name="volume-high-outline" size={20} color="#fff" />
       </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 14,
-  },
-  avatar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#ebe5fb',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#4a2a9a',
-  },
-  who: {
-    flex: 1,
-  },
-  name: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#1d1b2e',
-  },
-  lang: {
-    fontSize: 12,
-    color: '#6f6a7d',
-    marginTop: 1,
-  },
-  audioBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#4a2a9a',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

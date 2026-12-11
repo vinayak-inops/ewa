@@ -52,8 +52,7 @@ function DetailRow({ label, value, valueColor, first }: {
     <View className={`flex-row justify-between items-center gap-3 py-[13px] px-4 ${first ? '' : 'border-t border-[#eceef2]'}`}>
       <Text className="text-sm text-[#6b7385] shrink-0">{label}</Text>
       <Text
-        className="text-sm font-semibold flex-1 text-right"
-        style={{ color: valueColor ?? '#1d2433' }}
+        className={`text-sm font-semibold flex-1 text-right text-[${valueColor ?? '#1d2433'}]`}
         numberOfLines={2}
       >
         {value}

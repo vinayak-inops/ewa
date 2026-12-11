@@ -1,14 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Redirect, Tabs } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Redirect, Tabs, usePathname } from 'expo-router';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HapticTab } from '@/components/haptic-tab';
 import { isBiometricSessionUnlocked } from '@/hooks/auth/biometric-session';
 import { useScreenVisibility } from '@/hooks/auth/useScreenVisibility';
-
-// ─── Tab item config ──────────────────────────────────────────────────────────
 
 type TabItemProps = {
   label: string;
@@ -26,25 +24,31 @@ function TabItem({ label, icon, iconActive, focused, disabled, onPress }: TabIte
       onPress={onPress}
       disabled={disabled}
       hitSlop={8}
-      style={styles.tab}
+      className="flex-1 items-center justify-start pt-2 pb-1 gap-[2px]"
     >
       {/* Orange top indicator */}
-      <View style={[styles.topBar, focused && styles.topBarActive]} />
+      <View className={`h-[3px] w-7 rounded-[2px] mb-1 ${focused ? 'bg-[#f59e0b]' : 'bg-transparent'}`} />
 
       <Ionicons name={focused ? iconActive : icon} size={22} color={color} />
 
-      <Text style={[styles.label, focused && styles.labelActive, disabled && styles.labelMuted]}>
+      <Text className={`text-[10px] font-semibold tracking-[0.1px] ${
+        disabled ? 'text-[#d1d5db]' : focused ? 'text-[#111827]' : 'text-[#9ca3af]'
+      }`}>
         {label}
       </Text>
     </Pressable>
   );
 }
 
-// ─── Custom Tab Bar ───────────────────────────────────────────────────────────
-
 function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const visible = useScreenVisibility();
+  const pathname = usePathname();
+
+  // Hide tab bar on all application sub-pages (edit-punch, leave, etc.)
+  if (pathname !== '/applications' && pathname.startsWith('/applications/')) {
+    return null;
+  }
 
   const mainLaunchpadIndex  = state.routes.findIndex((r) => r.name === 'index');
   const attendanceIndex     = state.routes.findIndex((r) => r.name === 'attendance');
@@ -55,8 +59,9 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
   const nav = (name: string) => navigation.navigate(name);
 
   return (
-    <View style={[styles.tabBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-
+    <View
+      className={`bg-white border-t border-[#e5e7eb] flex-row items-stretch justify-around elevation-[12] pb-[${Math.max(insets.bottom, 8)}px]`}
+    >
       <TabItem
         label="Home"
         icon="home-outline"
@@ -99,7 +104,6 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
         focused={state.index === profileIndex}
         onPress={() => nav(state.routes[profileIndex].name)}
       />
-
     </View>
   );
 }
@@ -142,51 +146,3 @@ export default function LiteTabLayout() {
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  tabBar: {
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderTopColor: '#e5e7eb',
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    justifyContent: 'space-around',
-    paddingTop: 0,
-    elevation: 12,
-    shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: -3 },
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 8,
-    paddingBottom: 4,
-    gap: 2,
-  },
-  // Orange indicator line at very top of active tab
-  topBar: {
-    height: 3,
-    width: 28,
-    borderRadius: 2,
-    backgroundColor: 'transparent',
-    marginBottom: 4,
-  },
-  topBarActive: {
-    backgroundColor: '#f59e0b',  // amber-400 — matches the orange in second image
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#9ca3af',
-    letterSpacing: 0.1,
-  },
-  labelActive: {
-    color: '#111827',
-  },
-  labelMuted: {
-    color: '#d1d5db',
-  },
-});

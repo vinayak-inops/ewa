@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   pfBalance: string;
@@ -8,56 +8,20 @@ type Props = {
 
 export function FwBenefitsRow({ pfBalance, uanLinked, esiActive }: Props) {
   return (
-    <View style={styles.row}>
+    <View className="flex-row gap-[10px] mb-3">
       {/* PF card — green tint */}
-      <Pressable style={[styles.card, styles.green]}>
-        <Text style={styles.label}>PF balance</Text>
-        <Text style={styles.value}>{pfBalance}</Text>
-        <Text style={styles.sub}>{uanLinked ? 'UAN linked' : 'UAN not linked'}</Text>
+      <Pressable className="flex-1 bg-[#e9f7ef] rounded-[14px] p-3 gap-[2px]">
+        <Text className="text-[12px] text-[#6b7280] font-medium">PF balance</Text>
+        <Text className="text-[20px] font-extrabold text-[#141a2b] mt-[2px]">{pfBalance}</Text>
+        <Text className="text-[11px] text-[#6b7280] mt-[2px]">{uanLinked ? 'UAN linked' : 'UAN not linked'}</Text>
       </Pressable>
 
       {/* ESI card — blue tint */}
-      <Pressable style={[styles.card, styles.blue]}>
-        <Text style={styles.label}>ESI card</Text>
-        <Text style={styles.value}>{esiActive ? 'Active' : 'Inactive'}</Text>
-        <Text style={styles.sub}>Family covered · show at clinic</Text>
+      <Pressable className="flex-1 bg-[#eaf0fd] rounded-[14px] p-3 gap-[2px]">
+        <Text className="text-[12px] text-[#6b7280] font-medium">ESI card</Text>
+        <Text className="text-[20px] font-extrabold text-[#141a2b] mt-[2px]">{esiActive ? 'Active' : 'Inactive'}</Text>
+        <Text className="text-[11px] text-[#6b7280] mt-[2px]">Family covered · show at clinic</Text>
       </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 12,
-  },
-  card: {
-    flex: 1,
-    borderRadius: 14,
-    padding: 12,
-    gap: 2,
-  },
-  green: {
-    backgroundColor: '#e9f7ef',
-  },
-  blue: {
-    backgroundColor: '#eaf0fd',
-  },
-  label: {
-    fontSize: 12,
-    color: '#6b7280',
-    fontWeight: '500',
-  },
-  value: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#141a2b',
-    marginTop: 2,
-  },
-  sub: {
-    fontSize: 11,
-    color: '#6b7280',
-    marginTop: 2,
-  },
-});

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AnimatedSuccessState } from '@/components/ui/animated-success-state';
@@ -143,7 +143,7 @@ export function EwaScreenContent() {
   if (selectedTransaction) {
     return (
       <EwaSyncGate>
-        <View style={[styles.statusScreen, { paddingTop: insets.top + 16 }]}>
+        <View className={`flex-1 bg-[#f8fafc] px-[14px] pb-6 pt-[${insets.top + 16}px]`}>
           <AnimatedSuccessState
             title="Request Status"
             message="This is the saved withdrawal request status for your selected transaction."
@@ -167,7 +167,7 @@ export function EwaScreenContent() {
 
   return (
     <EwaSyncGate>
-      <View style={styles.screen}>
+      <View className="flex-1 bg-[#f8fafc]">
         <ScrollView
           showsVerticalScrollIndicator={false}
           onScroll={handleScroll}
@@ -175,13 +175,13 @@ export function EwaScreenContent() {
           contentContainerStyle={{ paddingBottom: insets.bottom + 92 }}
         >
           {/* ── DARK HERO SECTION ── */}
-          <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
-            <View style={styles.headerRow}>
+          <View className={`bg-[#0a1c63] px-4 pb-4 rounded-b-[28px] z-[2] elevation-6 pt-[${insets.top + 12}px]`}>
+            <View className="flex-row justify-between items-center mb-5">
               <View>
-                <Text style={styles.brandSmall}>Salary++</Text>
-                <Text style={styles.brandTitle}>Earned Wage Access</Text>
+                <Text className="text-[#93afd4] text-[12px] font-semibold">Salary++</Text>
+                <Text className="text-white text-[20px] font-extrabold">Earned Wage Access</Text>
               </View>
-              <View style={styles.headerIcons}>
+              <View className="flex-row gap-4">
                 <TouchableOpacity activeOpacity={0.7} hitSlop={8}>
                   <Ionicons name="notifications-outline" size={22} color="#fff" />
                 </TouchableOpacity>
@@ -202,7 +202,7 @@ export function EwaScreenContent() {
           </View>
 
           {/* ── WHITE CONTENT SHEET ── */}
-          <View style={styles.sheet}>
+          <View className="bg-[#f8fafc] -mt-6 px-[14px] pt-[46px] z-[1]">
             <EwaActionsBar />
             <EwaWithdrawalChart
               transactions={transactions}
@@ -221,41 +221,3 @@ export function EwaScreenContent() {
     </EwaSyncGate>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
-  },
-  statusScreen: {
-    flex: 1,
-    backgroundColor: '#f8fafc',
-    paddingHorizontal: 14,
-    paddingBottom: 24,
-  },
-  hero: {
-    backgroundColor: '#0a1c63',
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-    zIndex: 2,
-    elevation: 6,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  brandSmall: { color: '#93afd4', fontSize: 12, fontWeight: '600' },
-  brandTitle: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  headerIcons: { flexDirection: 'row', gap: 16 },
-  sheet: {
-    backgroundColor: '#f8fafc',
-    marginTop: -24,
-    paddingHorizontal: 14,
-    paddingTop: 46,
-    zIndex: 1,
-  },
-});

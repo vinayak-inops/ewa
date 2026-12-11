@@ -21,7 +21,7 @@ export default function EwaAttendancePage() {
         onSettings={() => router.push('/(tabs-lite)/settings' as any)}
       />
 
-      <View style={{ height: HEADER_SPACER_HEIGHT(insets.top) }} />
+      <View className={`h-[${HEADER_SPACER_HEIGHT(insets.top)}px]`} />
 
       <View className="flex-1 bg-[#f8fafc] overflow-hidden">
         <AttendanceBody />

@@ -7,7 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -96,8 +96,7 @@ function ShortcutCard({ item }: { item: Shortcut }) {
     <TouchableOpacity
       onPress={() => router.push(item.route as any)}
       activeOpacity={0.8}
-      className="bg-white rounded-[14px] p-4 justify-between"
-      style={{ minHeight: 92 }}
+      className="bg-white rounded-[14px] p-4 justify-between min-h-[92px]"
     >
       <View className="flex-row items-center gap-2 mb-2">
         <Ionicons name={item.icon} size={22} color="#374151" />
@@ -123,10 +122,8 @@ export function MainLaunchpadNonShiftView() {
   return (
     <View className="flex-1 bg-[#F3F4F8]">
       {/* ── HEADER ── */}
-      <View
-        className="bg-[#1E2235] flex-row items-center px-4 gap-3"
-        style={{ paddingTop: insets.top + 12, paddingBottom: 18 }}
-      >
+      <SafeAreaView edges={['top']} className="bg-[#1E2235]">
+      <View className="flex-row items-center px-4 gap-3 pt-3 pb-[18px]">
         <View className="w-11 h-11 rounded-full bg-[#4F5BD5] border-2 border-[#8B95F0] items-center justify-center">
           <Text className="text-white font-bold text-[16px]">VS</Text>
         </View>
@@ -144,6 +141,7 @@ export function MainLaunchpadNonShiftView() {
           <Ionicons name="settings-outline" size={22} color="#fff" />
         </TouchableOpacity>
       </View>
+      </SafeAreaView>
 
       {/* ── TODAY HERO CARD ── */}
       <View className="bg-[#1E2235] px-4 pb-6">
@@ -220,7 +218,7 @@ export function MainLaunchpadNonShiftView() {
             <Text className="text-slate-500 text-[13px]"><Text className="text-[#1A1D29] font-bold">26h 40m</Text> / 45h</Text>
           </View>
           <View className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-            <View className="h-full bg-[#2F5BEA] rounded-full" style={{ width: '59%' }} />
+            <View className="h-full bg-[#2F5BEA] rounded-full w-[59%]" />
           </View>
           <View className="flex-row justify-between">
             {WEEK_DAYS.map((d, i) => <DayChip key={i} day={d} />)}
@@ -264,7 +262,7 @@ export function MainLaunchpadNonShiftView() {
         </View>
         <View className="flex-row flex-wrap gap-3">
           {SHORTCUTS.map((s, i) => (
-            <View key={i} style={{ width: '47%' }}>
+            <View key={i} className="w-[47%]">
               <ShortcutCard item={s} />
             </View>
           ))}

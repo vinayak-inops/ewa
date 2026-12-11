@@ -269,9 +269,9 @@ export default function EditPunchRequestsPopup({
 
     return (
       <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-        <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
+        <View className="flex-1 bg-[#f8fafc]">
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} showsVerticalScrollIndicator={false}>
-            <View style={{ paddingHorizontal: 24, paddingVertical: 48, alignItems: "center" }}>
+            <View className="px-6 py-12 items-center">
 
               {/* Pulsing background orb */}
               <Animated.View
@@ -284,14 +284,9 @@ export default function EditPunchRequestsPopup({
               />
 
               {/* Icon shell */}
-              <View style={{
-                width: 110, height: 110, borderRadius: 55,
-                backgroundColor: iconBg,
-                alignItems: "center", justifyContent: "center",
-                marginBottom: 24,
-                shadowColor: iconBg, shadowOpacity: 0.25, shadowRadius: 18,
-                shadowOffset: { width: 0, height: 10 }, elevation: 6,
-              }}>
+              <View
+                className={`w-[110px] h-[110px] rounded-full items-center justify-center mb-6 elevation-6 bg-[${iconBg}]`}
+              >
                 <Animated.View
                   pointerEvents="none"
                   style={{
@@ -303,54 +298,43 @@ export default function EditPunchRequestsPopup({
                 <Ionicons name={iconName as any} size={44} color="#fff" />
               </View>
 
-              <Text style={{ fontFamily: "Inter", fontSize: 24, fontWeight: "800", color: "#0f172a", textAlign: "center", marginBottom: 10 }}>
-                {title}
-              </Text>
-              <Text style={{ fontFamily: "Inter", fontSize: 13, color: "#64748b", textAlign: "center", lineHeight: 20, paddingHorizontal: 16, marginBottom: 28 }}>
-                {subtitle}
-              </Text>
+              <Text className="text-[24px] font-extrabold text-[#0f172a] text-center mb-[10px]">{title}</Text>
+              <Text className="text-[13px] text-[#64748b] text-center leading-5 px-4 mb-7">{subtitle}</Text>
 
               {/* Summary card */}
               {record && (
-                <View style={{
-                  width: "100%", borderRadius: 20, borderWidth: 1, borderColor: "#dbeafe",
-                  backgroundColor: "#fff", padding: 16,
-                  shadowColor: "#0f172a", shadowOpacity: 0.05, shadowRadius: 10,
-                  shadowOffset: { width: 0, height: 6 }, elevation: 2, marginBottom: 28,
-                }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" }}>
-                    <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "#dbeafe", alignItems: "center", justifyContent: "center", marginRight: 10 }}>
+                <View className="w-full rounded-[20px] border border-[#dbeafe] bg-white p-4 mb-7 elevation-2">
+                  <View className="flex-row items-center pb-[14px] border-b border-[#e2e8f0]">
+                    <View className="w-[34px] h-[34px] rounded-full bg-[#dbeafe] items-center justify-center mr-[10px]">
                       <Ionicons name="document-text-outline" size={16} color="#2563eb" />
                     </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: "Inter", fontSize: 11, fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: 0.4 }}>Employee ID</Text>
-                      <Text style={{ fontFamily: "Inter", marginTop: 2, fontSize: 14, fontWeight: "800", color: "#0f172a" }}>{record.employeeID || "—"}</Text>
+                    <View className="flex-1">
+                      <Text className="text-[11px] font-bold text-[#64748b] uppercase tracking-[0.4px]">Employee ID</Text>
+                      <Text className="text-[14px] font-extrabold text-[#0f172a] mt-[2px]">{record.employeeID || "—"}</Text>
                     </View>
                   </View>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 14, rowGap: 14 }}>
+                  <View className="flex-row flex-wrap mt-[14px] gap-y-[14px]">
                     {[
                       { label: "Applied Date",    value: formatDate(record.appliedDate || record.createdOn) },
                       { label: "Attendance Date", value: formatDate(record.attendanceDate) },
                       { label: "New Att. Date",   value: formatDate(record.newAttendanceDate) },
                       { label: "Status",          value: isApprove ? "Approved" : isReject ? "Rejected" : "Cancelled" },
-                    ].map(({ label, value }) => (
-                      <View key={label} style={{ width: "50%", paddingRight: 12 }}>
-                        <Text style={{ fontFamily: "Inter", fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{label}</Text>
-                        <Text style={{ fontFamily: "Inter", fontSize: 13, fontWeight: "700", color: isApprove && label === "Status" ? "#16a34a" : isReject && label === "Status" ? "#dc2626" : label === "Status" ? "#475569" : "#0f172a" }}>
-                          {value}
-                        </Text>
-                      </View>
-                    ))}
+                    ].map(({ label, value }) => {
+                      const statusColor = isApprove && label === "Status" ? "#16a34a" : isReject && label === "Status" ? "#dc2626" : label === "Status" ? "#475569" : "#0f172a"
+                      return (
+                        <View key={label} className="w-1/2 pr-3">
+                          <Text className="text-[11px] text-[#94a3b8] mb-1">{label}</Text>
+                          <Text className={`text-[13px] font-bold text-[${statusColor}]`}>{value}</Text>
+                        </View>
+                      )
+                    })}
                   </View>
                 </View>
               )}
 
               {/* Close button */}
-              <TouchableOpacity
-                onPress={onClose}
-                style={{ height: 44, borderRadius: 8, backgroundColor: "#0a1c63", width: "100%", alignItems: "center", justifyContent: "center" }}
-              >
-                <Text style={{ fontFamily: "Inter", color: "#fff", fontSize: 15, fontWeight: "700" }}>Close</Text>
+              <TouchableOpacity onPress={onClose} className="h-11 rounded-lg bg-[#0a1c63] w-full items-center justify-center">
+                <Text className="text-white text-[15px] font-bold">Close</Text>
               </TouchableOpacity>
 
             </View>
@@ -365,16 +349,12 @@ export default function EditPunchRequestsPopup({
       <View className="flex-1 bg-white">
 
         {/* Header */}
-        <View style={{ paddingHorizontal: 14, paddingTop: 58, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb', backgroundColor: '#fff' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <TouchableOpacity
-              onPress={onClose}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}
-            >
+        <View className="px-[14px] pt-[58px] pb-3 border-b border-[#e5e7eb] bg-white">
+          <View className="flex-row items-center gap-[10px] mb-1">
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} className="w-[30px] h-[30px] rounded-lg bg-[#e2e8f0] items-center justify-center">
               <X size={16} color="#0f172a" />
             </TouchableOpacity>
-            <Text style={{ fontFamily: 'Inter', fontSize: 20, fontWeight: '700', color: '#0f172a' }}>Edit Punch Application</Text>
+            <Text className="text-[20px] font-bold text-[#0f172a]">Edit Punch Application</Text>
           </View>
         </View>
 

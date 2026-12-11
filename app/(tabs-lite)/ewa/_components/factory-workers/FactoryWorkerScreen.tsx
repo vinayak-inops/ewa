@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
@@ -98,7 +98,7 @@ export function FactoryWorkerScreen() {
   const esiActive      = Boolean(ewaSummary?.esiActive ?? true);
 
   return (
-    <View style={styles.screen}>
+    <View className="flex-1 bg-[#f4f5f8]">
       <ScrollView
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -121,7 +121,7 @@ export function FactoryWorkerScreen() {
           onWithdraw={() => router.push('/(tabs-lite)/information' as any)}
         />
 
-        <View style={styles.sheet}>
+        <View className="px-3 pt-4">
           <FwActionsBar />
           <FwOvertimeCard approvedHours={approvedHours} pendingHours={pendingHours} />
           <FwBenefitsRow pfBalance={pfBalance} uanLinked={uanLinked} esiActive={esiActive} />
@@ -131,15 +131,3 @@ export function FactoryWorkerScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f4f5f8',
-  },
-  sheet: {
-    paddingHorizontal: 12,
-    paddingTop: 16,
-    gap: 0,
-  },
-});

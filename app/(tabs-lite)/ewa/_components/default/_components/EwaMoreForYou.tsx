@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 const GRID_ITEMS = [
   {
@@ -8,7 +8,8 @@ const GRID_ITEMS = [
     sublabel: 'New two-wheeler, EMI\ncut from salary',
     icon: 'bicycle-outline' as const,
     iconColor: '#ea580c',
-    bg: '#fff7ed',
+    bgClass: 'bg-[#fff7ed]',
+    iconBgClass: 'bg-[#ea580c22]',
   },
   {
     id: 'personal-loan',
@@ -16,7 +17,8 @@ const GRID_ITEMS = [
     sublabel: 'For bigger needs, repay\nin easy EMIs',
     icon: 'card-outline' as const,
     iconColor: '#2563eb',
-    bg: '#eff6ff',
+    bgClass: 'bg-[#eff6ff]',
+    iconBgClass: 'bg-[#2563eb22]',
   },
   {
     id: 'accident-cover',
@@ -24,7 +26,8 @@ const GRID_ITEMS = [
     sublabel: 'Protection on and off\nthe job',
     icon: 'shield-outline' as const,
     iconColor: '#7c3aed',
-    bg: '#f5f3ff',
+    bgClass: 'bg-[#f5f3ff]',
+    iconBgClass: 'bg-[#7c3aed22]',
   },
   {
     id: 'life-cover',
@@ -32,117 +35,54 @@ const GRID_ITEMS = [
     sublabel: "Secure your family's\nfuture.",
     icon: 'heart-outline' as const,
     iconColor: '#e11d48',
-    bg: '#fff1f2',
+    bgClass: 'bg-[#fff1f2]',
+    iconBgClass: 'bg-[#e11d4822]',
   },
 ];
 
 export function EwaMoreForYou() {
   return (
-    <View style={styles.wrap}>
+    <View className="bg-white rounded-2xl p-4 mt-3">
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>More for you</Text>
+      <View className="flex-row justify-between items-center mb-[14px]">
+        <Text className="text-[15px] font-bold text-[#0f172a]">More for you</Text>
         <Pressable hitSlop={8}>
-          <Text style={styles.seeAll}>See all</Text>
+          <Text className="text-[13px] font-semibold text-[#2563eb]">See all</Text>
         </Pressable>
       </View>
 
       {/* Featured — Medical insurance */}
-      <Pressable style={styles.featured}>
-        <View style={styles.featuredIcon}>
+      <Pressable className="flex-row items-center bg-[#f0fdf4] rounded-xl p-3 mb-3 gap-3">
+        <View className="w-11 h-11 rounded-[10px] bg-[#ccfbf1] items-center justify-center">
           <Ionicons name="shield-checkmark-outline" size={22} color="#0d9488" />
         </View>
-        <View style={styles.featuredMeta}>
-          <Text style={styles.featuredTag}>FAMILY COVER</Text>
-          <Text style={styles.featuredTitle}>Medical insurance</Text>
-          <Text style={styles.featuredSub}>Hospital bills covered for you and family. From ₹{'{premium}'}/month.</Text>
+        <View className="flex-1">
+          <Text className="text-[10px] font-bold text-[#0d9488] tracking-[0.5px] mb-[2px]">FAMILY COVER</Text>
+          <Text className="text-[14px] font-bold text-[#0f172a] mb-[2px]">Medical insurance</Text>
+          <Text className="text-[12px] text-[#64748b] leading-4">Hospital bills covered for you and family. From ₹{'{premium}'}/month.</Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="#64748b" />
       </Pressable>
 
       {/* 2×2 grid */}
-      <View style={styles.grid}>
+      <View className="flex-row flex-wrap gap-[10px] mb-[14px]">
         {GRID_ITEMS.map((item) => (
-          <Pressable key={item.id} style={[styles.gridCard, { backgroundColor: item.bg }]}>
-            <View style={[styles.gridIcon, { backgroundColor: item.iconColor + '22' }]}>
+          <Pressable key={item.id} className={`w-[47.5%] rounded-xl p-3 gap-2 ${item.bgClass}`}>
+            <View className={`w-9 h-9 rounded-lg items-center justify-center ${item.iconBgClass}`}>
               <Ionicons name={item.icon} size={20} color={item.iconColor} />
             </View>
-            <Text style={styles.gridLabel}>{item.label}</Text>
-            <Text style={styles.gridSub}>{item.sublabel}</Text>
+            <Text className="text-[13px] font-bold text-[#0f172a]">{item.label}</Text>
+            <Text className="text-[11px] text-[#64748b] leading-[15px]">{item.sublabel}</Text>
           </Pressable>
         ))}
       </View>
 
       {/* Footer */}
-      <Text style={styles.footer}>
+      <Text className="text-[11px] text-[#94a3b8] leading-4 text-center">
         Advances provided by Emerald (NBFC), our lending partner.{'\n'}
         Fees are shown before you confirm.{' '}
-        <Text style={styles.footerLink}>Terms &amp; rules</Text>
+        <Text className="text-[#2563eb] font-semibold">Terms &amp; rules</Text>
       </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  title: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
-  seeAll: { fontSize: 13, fontWeight: '600', color: '#2563eb' },
-
-  featured: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#f0fdf4',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    gap: 12,
-  },
-  featuredIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: '#ccfbf1',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featuredMeta: { flex: 1 },
-  featuredTag: { fontSize: 10, fontWeight: '700', color: '#0d9488', letterSpacing: 0.5, marginBottom: 2 },
-  featuredTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a', marginBottom: 2 },
-  featuredSub: { fontSize: 12, color: '#64748b', lineHeight: 16 },
-
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 14,
-  },
-  gridCard: {
-    width: '47.5%',
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  gridIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gridLabel: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
-  gridSub: { fontSize: 11, color: '#64748b', lineHeight: 15 },
-
-  footer: { fontSize: 11, color: '#94a3b8', lineHeight: 16, textAlign: 'center' },
-  footerLink: { color: '#2563eb', fontWeight: '600' },
-});

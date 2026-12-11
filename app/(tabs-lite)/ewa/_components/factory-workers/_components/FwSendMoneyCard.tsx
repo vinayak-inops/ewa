@@ -1,53 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 export function FwSendMoneyCard() {
   return (
-    <Pressable style={styles.card} android_ripple={{ color: '#fff4e0' }}>
-      <View style={styles.iconWrap}>
+    <Pressable
+      android_ripple={{ color: '#fff4e0' }}
+      className="bg-white border border-[#e6e8ee] rounded-[14px] p-[14px] flex-row items-center gap-3 mb-3"
+    >
+      <View className="w-9 h-9 rounded-[10px] bg-[#fff4e0] items-center justify-center shrink-0">
         <Ionicons name="home-outline" size={18} color="#b26a00" />
       </View>
-      <View style={styles.meta}>
-        <Text style={styles.title}>Send money home</Text>
-        <Text style={styles.sub}>To family's bank or UPI</Text>
+      <View className="flex-1">
+        <Text className="text-[14px] font-bold text-[#141a2b]">Send money home</Text>
+        <Text className="text-[12px] text-[#6b7280] mt-[1px]">To family's bank or UPI</Text>
       </View>
       <Ionicons name="chevron-forward" size={18} color="#6b7280" />
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e6e8ee',
-    borderRadius: 14,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
-  },
-  iconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: '#fff4e0',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  meta: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#141a2b',
-  },
-  sub: {
-    fontSize: 12,
-    color: '#6b7280',
-    marginTop: 1,
-  },
-});

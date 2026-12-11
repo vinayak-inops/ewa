@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
@@ -100,7 +100,6 @@ export function CwScreen() {
   const accidentPremium    = useMemo(() => formatCurrency(ewaSummary?.weeklyPremium ?? ewaSummary?.insurancePremium ?? 0), [ewaSummary]);
   const welfareRegistered  = Boolean(ewaSummary?.welfareRegistered ?? false);
 
-  // Placeholders — wire to real API fields when available
   const projectName      = String(ewaSummary?.projectName  ?? '[Project name]');
   const area             = String(ewaSummary?.area         ?? '[Area]');
   const role             = String(ewaSummary?.role         ?? 'Mason');
@@ -112,7 +111,7 @@ export function CwScreen() {
   const payoutLabel  = useMemo(() => buildPayoutLabel(), []);
 
   return (
-    <View style={styles.screen}>
+    <View className="flex-1 bg-[#f4f1ec]">
       <ScrollView
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
@@ -129,7 +128,7 @@ export function CwScreen() {
           onTakeWage={() => router.push('/(tabs-lite)/information' as any)}
         />
 
-        <View style={styles.content}>
+        <View className="px-3 pt-[14px] gap-[10px]">
           <CwWeekCard days={weekDays} weekRangeLabel={weekLabel} />
           <CwContractorCard
             contractorName={contractorName}
@@ -144,15 +143,3 @@ export function CwScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f4f1ec',
-  },
-  content: {
-    paddingHorizontal: 12,
-    paddingTop: 14,
-    gap: 10,
-  },
-});

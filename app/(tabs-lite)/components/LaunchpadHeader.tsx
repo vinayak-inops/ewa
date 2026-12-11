@@ -75,31 +75,21 @@ export function LaunchpadHeader() {
             className="flex-row items-center flex-1 mr-3 gap-3 active:opacity-70"
           >
 
-            {/* Avatar: photo if available, else styled placeholder */}
-            <View style={{ width: 44, height: 44, borderRadius: 22, padding: 2, backgroundColor: '#6366f1' }}>
-              <View style={{ flex: 1, borderRadius: 20, overflow: 'hidden', backgroundColor: '#1e293b' }}
-                    className="items-center justify-center">
+            
+            <View className="w-11 h-11 rounded-full p-[2px] bg-[#6366f1]">
+              <View className="flex-1 rounded-[20px] overflow-hidden bg-[#1e293b] items-center justify-center">
                 {photoUrl ? (
                   <Image
                     source={{ uri: photoUrl }}
-                    style={{ width: 40, height: 40 }}
+                    className="w-10 h-10"
                     resizeMode="cover"
                   />
                 ) : (
                   <>
                     {/* Body silhouette */}
-                    <View style={{
-                      position: 'absolute', bottom: -4,
-                      width: 28, height: 20,
-                      borderTopLeftRadius: 14, borderTopRightRadius: 14,
-                      backgroundColor: '#6366f1',
-                    }} />
+                    <View className="absolute -bottom-1 w-7 h-5 rounded-tl-[14px] rounded-tr-[14px] bg-[#6366f1]" />
                     {/* Head circle */}
-                    <View style={{
-                      width: 16, height: 16, borderRadius: 8,
-                      backgroundColor: '#6366f1',
-                      marginBottom: 2,
-                    }} />
+                    <View className="w-4 h-4 rounded-full bg-[#6366f1] mb-[2px]" />
                   </>
                 )}
               </View>

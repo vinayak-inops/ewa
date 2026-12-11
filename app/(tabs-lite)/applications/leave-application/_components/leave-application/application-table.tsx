@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router'
 import { Check, ChevronDown, ChevronLeft, ChevronRight, FileText, Search, X } from 'lucide-react-native'
 import React, { useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 export type LeaveTabKey = 'all' | 'pending' | 'approved' | 'rejected' | 'cancelled' | 'failed'
@@ -133,28 +133,28 @@ export default function ApplicationTable({
     : undefined
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#f8fafc' }}>
+    <View className="flex-1 bg-[#f8fafc]">
 
       {/* Field picker modal */}
       <Modal visible={showFieldPicker} transparent animationType="fade" onRequestClose={() => setShowFieldPicker(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={() => setShowFieldPicker(false)}>
-          <Pressable onPress={() => {}} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingBottom: 32 }}>
-            <View style={{ width: 36, height: 4, backgroundColor: '#e5e7eb', borderRadius: 2, alignSelf: 'center', marginTop: 10, marginBottom: 16 }} />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#374151', paddingHorizontal: 16, marginBottom: 8 }}>Search by field</Text>
+        <Pressable className="flex-1 bg-black/[0.4]" onPress={() => setShowFieldPicker(false)}>
+          <Pressable onPress={() => {}} className="absolute bottom-0 left-0 right-0 bg-white rounded-t-[20px] pb-8">
+            <View className="w-9 h-1 bg-[#e5e7eb] rounded-sm self-center mt-[10px] mb-4" />
+            <Text className="text-[13px] font-bold text-[#374151] px-4 mb-2">Search by field</Text>
             {SEARCH_FIELDS.map(f => {
               const selected = f.value === searchField
               return (
                 <TouchableOpacity
                   key={f.value}
                   onPress={() => { setSearchField(f.value); setSearchValue(''); setShowFieldPicker(false) }}
-                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: selected ? '#eef2ff' : '#fff', borderBottomWidth: 1, borderBottomColor: '#f3f4f6' }}
+                  className={`flex-row items-center justify-between px-4 py-3 border-b border-[#f3f4f6] ${selected ? "bg-[#eef2ff]" : "bg-white"}`}
                 >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Text style={{ fontSize: 18 }}>{f.icon}</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '500', color: selected ? '#4338ca' : '#374151' }}>{f.label}</Text>
+                  <View className="flex-row items-center gap-[10px]">
+                    <Text className="text-[18px]">{f.icon}</Text>
+                    <Text className={`text-[13px] font-medium ${selected ? "text-[#4338ca]" : "text-[#374151]"}`}>{f.label}</Text>
                   </View>
                   {selected && (
-                    <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#4338ca', alignItems: 'center', justifyContent: 'center' }}>
+                    <View className="w-5 h-5 rounded-[10px] bg-[#4338ca] items-center justify-center">
                       <Check size={11} color="#fff" />
                     </View>
                   )}
@@ -166,54 +166,51 @@ export default function ApplicationTable({
       </Modal>
 
       {/* Header - fixed */}
-      <View style={[s.header, { paddingTop: insets.top + 14 }]}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={s.backBtn}>
+      <View className={`bg-[#0a1c63] flex-row items-center px-4 pb-[14px] gap-[10px] pt-[${insets.top + 14}px]`}>
+        <Pressable onPress={() => router.back()} hitSlop={8} className="w-8 h-8 rounded-lg bg-white/[0.15] items-center justify-center">
           <ChevronLeft size={20} color="#fff" />
         </Pressable>
-        <Text style={s.headerTitle}>{title}</Text>
-        <View style={s.recordsBadge}>
-          <Text style={s.recordsBadgeText}>{totalItems} records</Text>
+        <Text className="flex-1 text-white text-[15px] font-bold">{title}</Text>
+        <View className="px-[10px] py-[3px] bg-white/[0.15] rounded-[20px] border border-white/[0.2]">
+          <Text className="text-white text-[11px] font-bold">{totalItems} records</Text>
         </View>
       </View>
 
       <ScrollView
-        style={{ flex: 1 }}
+        className="flex-1"
         contentContainerStyle={{ flexGrow: 1 }}
         refreshControl={refreshControl}
       >
 
       {/* Banner */}
-      <View style={s.banner}>
-        <View style={s.bannerText}>
-          <Text style={s.bannerTitle}>Apply Leave Hassle-Free.</Text>
-          <Text style={s.bannerSub}>Submit & track leave requests instantly</Text>
-          {/* <Pressable style={s.bannerLink}>
-            <Text style={s.bannerLinkText}>Learn More →</Text>
-          </Pressable> */}
+      <View className="bg-[#1a3080] mx-3 mt-3 rounded-[14px] px-[18px] py-4 flex-row items-center">
+        <View className="flex-1 gap-[3px]">
+          <Text className="text-[15px] font-extrabold text-white">Apply Leave Hassle-Free.</Text>
+          <Text className="text-[11px] text-white/75 mt-[2px]">Submit & track leave requests instantly</Text>
         </View>
-        <View style={s.bannerIcon}>
+        <View className="w-16 h-16 rounded-2xl bg-white/[0.08] items-center justify-center ml-3">
           <FileText size={38} color="rgba(255,255,255,0.25)" />
         </View>
       </View>
 
       {/* Content */}
-      <View style={{ backgroundColor: '#f8fafc', paddingHorizontal: 12, paddingTop: 12, paddingBottom: 100 }}>
+      <View className="bg-[#f8fafc] px-3 pt-3 pb-[100px]">
 
         {/* headerSlot: New card + search */}
         {headerSlot && (
-          <View style={{ gap: 10, marginBottom: 10 }}>
+          <View className="gap-[10px] mb-[10px]">
             {headerSlot}
           </View>
         )}
 
         {/* List title — outside the card */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 8 }}>
-          <Text style={{ fontSize: 10, letterSpacing: 0.8, color: '#94a3b8', fontWeight: '700' }}>APPLICATIONS</Text>
-          <Text style={{ fontSize: 12, color: '#64748b' }}>{totalItems} total</Text>
+        <View className="flex-row justify-between items-center px-1 pb-2">
+          <Text className="text-[10px] tracking-[0.8px] text-[#94a3b8] font-bold">APPLICATIONS</Text>
+          <Text className="text-xs text-[#64748b]">{totalItems} total</Text>
         </View>
 
         {/* Card with tabs inside */}
-        <View style={s.card}>
+        <View className="bg-white rounded-xl border border-[#e2e8f0] overflow-hidden">
 
           {/* Tab strip */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 4 }}>
@@ -223,38 +220,38 @@ export default function ApplicationTable({
                 <Pressable
                   key={key}
                   onPress={() => { onTabChange(key); setInternalPage(1) }}
-                  style={[s.tab, active && s.tabActive]}
+                  className={`px-[14px] py-3 border-b-2 ${active ? "border-[#0a1c63]" : "border-transparent"}`}
                 >
-                  <Text style={[s.tabText, active && s.tabTextActive]}>{label}</Text>
+                  <Text className={`text-xs font-bold ${active ? "text-[#0a1c63]" : "text-[#94a3b8]"}`}>{label}</Text>
                 </Pressable>
               )
             })}
           </ScrollView>
 
           {/* Divider below tabs */}
-          <View style={{ height: 1, backgroundColor: '#f1f5f9' }} />
+          <View className="h-px bg-[#f1f5f9]" />
 
           {/* Internal search (when hideSearchBar is false) */}
           {!hideSearchBar && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', height: 40, backgroundColor: '#f8fafc', borderRadius: 8, borderWidth: 1.5, borderColor: searchFocused ? '#6366f1' : '#e5e7eb', overflow: 'hidden' }}>
+            <View className="flex-row items-center gap-2 p-3">
+              <View className={`flex-1 flex-row items-center h-10 bg-[#f8fafc] rounded-lg overflow-hidden border-[1.5px] ${searchFocused ? "border-[#6366f1]" : "border-[#e5e7eb]"}`}>
                 <TouchableOpacity
                   onPress={() => setShowFieldPicker(true)}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: 100, height: '100%', paddingHorizontal: 10, borderRightWidth: 1, borderRightColor: '#e5e7eb' }}
+                  className="flex-row items-center gap-1 w-[100px] h-full px-[10px] border-r border-[#e5e7eb]"
                 >
-                  <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: '#374151' }} numberOfLines={1}>{activeField.label}</Text>
+                  <Text className="flex-1 text-xs font-semibold text-[#374151]" numberOfLines={1}>{activeField.label}</Text>
                   <ChevronDown size={12} color="#9ca3af" />
                 </TouchableOpacity>
-                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 6 }}>
+                <View className="flex-1 flex-row items-center px-2 gap-[6px]">
                   <Search size={13} color={searchFocused ? '#6366f1' : '#9ca3af'} />
                   <TextInput
-                    placeholder={`Search...`}
+                    placeholder="Search..."
                     placeholderTextColor="#d1d5db"
                     value={searchValue}
                     onChangeText={setSearchValue}
                     onFocus={() => setSearchFocused(true)}
                     onBlur={() => setSearchFocused(false)}
-                    style={{ flex: 1, fontSize: 13, color: '#111827' }}
+                    className="flex-1 text-[13px] text-[#111827]"
                   />
                   {searchValue.length > 0 && (
                     <TouchableOpacity onPress={() => setSearchValue('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -264,27 +261,27 @@ export default function ApplicationTable({
                 </View>
               </View>
               {onNew && (
-                <TouchableOpacity onPress={onNew} style={{ paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#0a1c63', borderRadius: 8 }}>
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>+ New</Text>
+                <TouchableOpacity onPress={onNew} className="px-3 py-2 bg-[#0a1c63] rounded-lg">
+                  <Text className="text-white text-xs font-bold">+ New</Text>
                 </TouchableOpacity>
               )}
             </View>
           )}
 
           {/* Records */}
-          <View style={{ paddingHorizontal: 14, paddingBottom: 14 }}>
+          <View className="px-[14px] pb-[14px]">
             {loading ? (
-              <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 8 }}>
+              <View className="items-center justify-center py-10 gap-2">
                 <ActivityIndicator size="large" color="#0a1c63" />
-                <Text style={{ fontSize: 13, color: '#64748b' }}>Loading records...</Text>
+                <Text className="text-[13px] text-[#64748b]">Loading records...</Text>
               </View>
             ) : currentData.length === 0 ? (
-              <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 40, gap: 8 }}>
-                <View style={{ width: 56, height: 56, backgroundColor: '#f1f5f9', borderRadius: 28, alignItems: 'center', justifyContent: 'center' }}>
+              <View className="items-center justify-center py-10 gap-2">
+                <View className="w-14 h-14 bg-[#f1f5f9] rounded-[28px] items-center justify-center">
                   <FileText size={28} color="#9ca3af" />
                 </View>
-                <Text style={{ fontSize: 14, fontWeight: '700', color: '#374151' }}>No Applications</Text>
-                <Text style={{ fontSize: 12, color: '#9ca3af' }}>No records found for the selected filter.</Text>
+                <Text className="text-sm font-bold text-[#374151]">No Applications</Text>
+                <Text className="text-xs text-[#9ca3af]">No records found for the selected filter.</Text>
               </View>
             ) : (
               currentData.map((row, idx) => {
@@ -295,28 +292,28 @@ export default function ApplicationTable({
                   <React.Fragment key={row._id || idx}>
                     <Pressable
                       onPress={() => onOpenDetails(row)}
-                      style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 10 }}
+                      className="flex-row items-center py-[10px] gap-[10px]"
                     >
-                      <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <View className="w-[34px] h-[34px] rounded-[17px] bg-[#e2e8f0] items-center justify-center shrink-0">
                         <FileText size={15} color="#334155" />
                       </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0f172a' }} numberOfLines={1}>
+                      <View className="flex-1 gap-[2px]">
+                        <Text className="text-[13px] font-bold text-[#0f172a]" numberOfLines={1}>
                           {row.employeeID && row.employeeName
                             ? `${row.employeeID} - ${row.employeeName}`
                             : row.employeeName || row.employeeID || 'Leave Request'}
                         </Text>
-                        <Text style={{ fontSize: 12, color: '#64748b' }} numberOfLines={1}>{dateRange}</Text>
-                        {row.remarks ? <Text style={{ fontSize: 11, color: '#94a3b8' }} numberOfLines={1}>{row.remarks}</Text> : null}
+                        <Text className="text-xs text-[#64748b]" numberOfLines={1}>{dateRange}</Text>
+                        {row.remarks ? <Text className="text-[11px] text-[#94a3b8]" numberOfLines={1}>{row.remarks}</Text> : null}
                       </View>
-                      <View style={{ alignItems: 'flex-end', flexShrink: 0, gap: 4 }}>
-                        <View style={{ borderRadius: 999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: st.bg, borderColor: st.border }}>
-                          <Text style={{ fontSize: 10, fontWeight: '700', color: st.text }}>{(row.workflowState || 'PENDING').toUpperCase()}</Text>
+                      <View className="items-end shrink-0 gap-1">
+                        <View className={`rounded-[999px] border px-2 py-[2px] bg-[${st.bg}] border-[${st.border}]`}>
+                          <Text className={`text-[10px] font-bold text-[${st.text}]`}>{(row.workflowState || 'PENDING').toUpperCase()}</Text>
                         </View>
-                        <Text style={{ fontSize: 11, color: '#94a3b8' }}>{formatDate(row.createdOn)}</Text>
+                        <Text className="text-[11px] text-[#94a3b8]">{formatDate(row.createdOn)}</Text>
                       </View>
                     </Pressable>
-                    {!isLast && <View style={{ height: 1, backgroundColor: '#f1f5f9', marginVertical: 2 }} />}
+                    {!isLast && <View className="h-px bg-[#f1f5f9] my-[2px]" />}
                   </React.Fragment>
                 )
               })
@@ -324,15 +321,15 @@ export default function ApplicationTable({
 
             {/* Pagination */}
             {!loading && pg.totalPages > 1 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12, marginTop: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
-                <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>
+              <View className="flex-row items-center justify-between pt-3 mt-2 border-t border-[#f1f5f9]">
+                <Text className="text-[11px] text-[#94a3b8] font-medium">
                   {pg.startIndex + 1}–{Math.min(pg.endIndex, pg.totalItems)} of {pg.totalItems}
                 </Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <View className="flex-row items-center gap-1">
                   <TouchableOpacity
                     onPress={() => pg.onPageChange(Math.max(1, pg.currentPage - 1))}
                     disabled={pg.currentPage === 1}
-                    style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: pg.currentPage === 1 ? '#f1f5f9' : '#e2e8f0', backgroundColor: pg.currentPage === 1 ? '#f9fafb' : '#fff', alignItems: 'center', justifyContent: 'center' }}
+                    className={`w-7 h-7 rounded-lg border items-center justify-center ${pg.currentPage === 1 ? "border-[#f1f5f9] bg-[#f9fafb]" : "border-[#e2e8f0] bg-white"}`}
                   >
                     <ChevronLeft size={13} color={pg.currentPage === 1 ? '#d1d5db' : '#374151'} />
                   </TouchableOpacity>
@@ -340,19 +337,19 @@ export default function ApplicationTable({
                     .filter(p => p === 1 || p === pg.totalPages || Math.abs(p - pg.currentPage) <= 1)
                     .map((p, i, arr) => (
                       <React.Fragment key={p}>
-                        {i > 0 && arr[i - 1]! !== p - 1 && <Text style={{ fontSize: 11, color: '#cbd5e1', paddingHorizontal: 2 }}>…</Text>}
+                        {i > 0 && arr[i - 1]! !== p - 1 && <Text className="text-[11px] text-[#cbd5e1] px-[2px]">…</Text>}
                         <TouchableOpacity
                           onPress={() => pg.onPageChange(p)}
-                          style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: p === pg.currentPage ? '#0a1c63' : '#e2e8f0', backgroundColor: p === pg.currentPage ? '#0a1c63' : '#fff', alignItems: 'center', justifyContent: 'center' }}
+                          className={`w-7 h-7 rounded-lg border items-center justify-center ${p === pg.currentPage ? "border-[#0a1c63] bg-[#0a1c63]" : "border-[#e2e8f0] bg-white"}`}
                         >
-                          <Text style={{ fontSize: 11, fontWeight: '700', color: p === pg.currentPage ? '#fff' : '#374151' }}>{p}</Text>
+                          <Text className={`text-[11px] font-bold ${p === pg.currentPage ? "text-white" : "text-[#374151]"}`}>{p}</Text>
                         </TouchableOpacity>
                       </React.Fragment>
                     ))}
                   <TouchableOpacity
                     onPress={() => pg.onPageChange(Math.min(pg.totalPages, pg.currentPage + 1))}
                     disabled={pg.currentPage === pg.totalPages}
-                    style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: pg.currentPage === pg.totalPages ? '#f1f5f9' : '#e2e8f0', backgroundColor: pg.currentPage === pg.totalPages ? '#f9fafb' : '#fff', alignItems: 'center', justifyContent: 'center' }}
+                    className={`w-7 h-7 rounded-lg border items-center justify-center ${pg.currentPage === pg.totalPages ? "border-[#f1f5f9] bg-[#f9fafb]" : "border-[#e2e8f0] bg-white"}`}
                   >
                     <ChevronRight size={13} color={pg.currentPage === pg.totalPages ? '#d1d5db' : '#374151'} />
                   </TouchableOpacity>
@@ -368,60 +365,3 @@ export default function ApplicationTable({
     </View>
   )
 }
-
-const s = StyleSheet.create({
-  header: {
-    backgroundColor: '#0a1c63',
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 14,
-    gap: 10,
-  },
-  backBtn: {
-    width: 32, height: 32, borderRadius: 8,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  headerTitle: { flex: 1, color: '#fff', fontSize: 15, fontWeight: '700' },
-  recordsBadge: {
-    paddingHorizontal: 10, paddingVertical: 3,
-    backgroundColor: 'rgba(255,255,255,0.15)',
-    borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
-  },
-  recordsBadgeText: { color: '#fff', fontSize: 11, fontWeight: '700' },
-
-  banner: {
-    backgroundColor: '#1a3080',
-    marginHorizontal: 12, marginTop: 12,
-    borderRadius: 14,
-    paddingHorizontal: 18, paddingVertical: 16,
-    flexDirection: 'row', alignItems: 'center',
-  },
-  bannerText: { flex: 1, gap: 3 },
-  bannerTitle: { fontSize: 15, fontWeight: '800', color: '#fff' },
-  bannerSub:   { fontSize: 11, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
-  bannerLink:  { marginTop: 8, alignSelf: 'flex-start' },
-  bannerLinkText: { fontSize: 12, fontWeight: '700', color: '#93c5fd' },
-  bannerIcon: {
-    width: 64, height: 64, borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center', justifyContent: 'center',
-    marginLeft: 12,
-  },
-
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    overflow: 'hidden',
-  },
-  tab: {
-    paddingHorizontal: 14, paddingVertical: 12,
-    borderBottomWidth: 2, borderBottomColor: 'transparent',
-  },
-  tabActive: { borderBottomColor: '#0a1c63' },
-  tabText: { fontSize: 12, fontWeight: '700', color: '#94a3b8' },
-  tabTextActive: { color: '#0a1c63' },
-})

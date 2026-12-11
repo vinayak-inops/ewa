@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
@@ -78,7 +78,6 @@ export function HousekeepingScreen() {
 
   const availableBalance = useMemo(() => formatCurrency(ewaSummary?.available), [ewaSummary]);
 
-  // Build today's tasks from API data if available, else use defaults
   const tasks = useMemo<WorkTask[]>(() => {
     const apiTasks = ewaSummary?.todayTasks;
     if (Array.isArray(apiTasks) && apiTasks.length > 0) {
@@ -92,14 +91,16 @@ export function HousekeepingScreen() {
   }, [ewaSummary]);
 
   return (
-    <View style={styles.screen}>
+    <View className="flex-1 bg-[#f6f3ee]">
       <ScrollView
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 96 },
-        ]}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          gap: 12,
+          paddingTop: insets.top + 16,
+          paddingBottom: insets.bottom + 96,
+        }}
       >
         <HkHeader employeeName={employeeName} />
         <HkTodayWork tasks={tasks} />
@@ -115,14 +116,3 @@ export function HousekeepingScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f6f3ee',
-  },
-  content: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-});

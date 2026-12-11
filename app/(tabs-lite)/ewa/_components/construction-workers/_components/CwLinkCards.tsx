@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   welfareRegistered: boolean;
@@ -15,22 +15,22 @@ export function CwLinkCards({
   onCoverPress,
 }: Props) {
   return (
-    <View style={styles.wrap}>
+    <View className="gap-[10px]">
       {/* Construction welfare card */}
       <Pressable
-        style={[styles.card, styles.welfare]}
         onPress={onWelfarePress}
         android_ripple={{ color: '#f6e1a8' }}
+        className="bg-[#fff6e0] border border-[#f6e1a8] rounded-[14px] p-[14px] flex-row items-center gap-3"
       >
-        <View style={[styles.iconBox, styles.welfareIcon]}>
+        <View className="w-10 h-10 rounded-[10px] bg-white border border-[#f6e1a8] items-center justify-center shrink-0">
           <Ionicons name="id-card-outline" size={20} color="#b7791f" />
         </View>
-        <View style={styles.meta}>
-          <Text style={styles.title}>Construction welfare card</Text>
-          <Text style={styles.sub}>
+        <View className="flex-1">
+          <Text className="text-[14px] font-bold text-[#1f1a16]">Construction welfare card</Text>
+          <Text className="text-[12px] text-[#8a8079] mt-[2px]">
             {welfareRegistered
               ? "Registered · view your card"
-              : "Not registered · we’ll help you apply"}
+              : "Not registered · we'll help you apply"}
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="#8a8079" />
@@ -38,17 +38,17 @@ export function CwLinkCards({
 
       {/* Accident cover */}
       <Pressable
-        style={styles.card}
         onPress={onCoverPress}
         android_ripple={{ color: '#efecfb' }}
+        className="bg-white border border-[#ebe5dd] rounded-[14px] p-[14px] flex-row items-center gap-3"
       >
-        <View style={[styles.iconBox, styles.coverIcon]}>
+        <View className="w-10 h-10 rounded-[10px] bg-[#efecfb] items-center justify-center shrink-0">
           <Ionicons name="shield-checkmark-outline" size={20} color="#6d5bd0" />
         </View>
-        <View style={styles.meta}>
-          <Text style={styles.title}>Accident cover at site</Text>
-          <Text style={styles.sub}>
-            <Text style={styles.accent}>{accidentPremium}</Text>/week, cut from payout
+        <View className="flex-1">
+          <Text className="text-[14px] font-bold text-[#1f1a16]">Accident cover at site</Text>
+          <Text className="text-[12px] text-[#8a8079] mt-[2px]">
+            <Text className="text-[#6d5bd0] font-semibold">{accidentPremium}</Text>/week, cut from payout
           </Text>
         </View>
         <Ionicons name="chevron-forward" size={18} color="#8a8079" />
@@ -56,56 +56,3 @@ export function CwLinkCards({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    gap: 10,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ebe5dd',
-    borderRadius: 14,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  welfare: {
-    backgroundColor: '#fff6e0',
-    borderColor: '#f6e1a8',
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  welfareIcon: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#f6e1a8',
-  },
-  coverIcon: {
-    backgroundColor: '#efecfb',
-  },
-  meta: {
-    flex: 1,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#1f1a16',
-  },
-  sub: {
-    fontSize: 12,
-    color: '#8a8079',
-    marginTop: 2,
-  },
-  accent: {
-    color: '#6d5bd0',
-    fontWeight: '600',
-  },
-});

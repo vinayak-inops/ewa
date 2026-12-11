@@ -57,22 +57,12 @@ function OfferCard({
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.88}
-      style={{
-        width:         CARD_WIDTH,
-        height,
-        borderRadius:  16,
-        overflow:      'hidden',
-        shadowColor:   '#000',
-        shadowOffset:  { width: 0, height: 4 },
-        shadowOpacity: 0.15,
-        shadowRadius:  8,
-        elevation:     4,
-      }}
+      className={`rounded-2xl overflow-hidden elevation-4 w-[${CARD_WIDTH}px] h-[${height}px]`}
     >
       <Image
         source={image}
         onLoad={handleLoad}
-        style={{ width: '100%', height: '100%' }}
+        className="w-full h-full"
         resizeMode="cover"
       />
     </TouchableOpacity>

@@ -32,14 +32,13 @@ const FAQS: Faq[] = [
   },
 ];
 
-/** Renders text with **bold** segments highlighted in green */
 function RichText({ text }: { text: string }) {
   const parts = text.split(/\*\*(.+?)\*\*/g);
   return (
-    <Text style={{ fontSize: 13, lineHeight: 21, color: '#6b7385' }}>
+    <Text className="text-[13px] leading-[21px] text-[#6b7385]">
       {parts.map((part, i) =>
         i % 2 === 1
-          ? <Text key={i} style={{ color: '#2f9e5b', fontWeight: '500' }}>{part}</Text>
+          ? <Text key={i} className="text-[#1e7a4c] font-semibold">{part}</Text>
           : part
       )}
     </Text>
@@ -50,23 +49,19 @@ function FaqRow({ faq, open, onToggle, first }: {
   faq: Faq; open: boolean; onToggle: () => void; first?: boolean;
 }) {
   return (
-    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: '#eceef2' }}>
+    <View className={first ? '' : 'border-t border-[#eceef2]'}>
       <Pressable
         onPress={onToggle}
-        style={({ pressed }) => ({
-          flexDirection: 'row', alignItems: 'center', gap: 12,
-          paddingVertical: 15, paddingHorizontal: 16,
-          backgroundColor: pressed ? '#fafbfc' : '#fff',
-        })}
+        className="flex-row items-center gap-3 py-[15px] px-4 bg-white active:bg-[#f8fafb]"
       >
-        <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: '#1d2433' }}>{faq.q}</Text>
-        <View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }], flexShrink: 0 }}>
-          <Ionicons name="chevron-down" size={16} color="#8a91a0" />
+        <Text className="flex-1 text-[14px] font-semibold text-[#1d2433]">{faq.q}</Text>
+        <View className={`shrink-0 ${open ? 'rotate-180' : 'rotate-0'}`}>
+          <Ionicons name="chevron-down" size={16} color="#9aa1ab" />
         </View>
       </Pressable>
 
       {open && (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+        <View className="px-4 pb-4">
           <RichText text={faq.a} />
         </View>
       )}
@@ -83,81 +78,67 @@ export default function HelpScreen() {
   const toggle = (i: number) => setOpenIdx(prev => prev === i ? null : i);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#f1f3f6' }}>
+    <View className="flex-1 bg-[#f4f6f8]">
       <StatusBar barStyle="light-content" backgroundColor="#0f1c2d" />
 
       {/* ── Header ── */}
-      <View style={{ backgroundColor: '#0f1c2d', paddingTop: insets.top + 14, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} style={{ padding: 4 }}>
+      <View
+        className="bg-[#0f1c2d] pb-4 px-4 flex-row items-center gap-3"
+        style={{ paddingTop: insets.top + 14 }}
+      >
+        <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} className="p-1">
           <Ionicons name="arrow-back" size={20} color="#fff" />
         </Pressable>
         <View>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: '#fff' }}>Help &amp; support</Text>
-          <Text style={{ fontSize: 12, color: '#f5c451', marginTop: 2 }}>We're here to help</Text>
+          <Text className="text-[16px] font-semibold text-white">Help &amp; support</Text>
+          <Text className="text-[12px] text-[#4fd1a5] mt-[2px]">We're here to help</Text>
         </View>
       </View>
 
       <ScrollView
-        style={{ flex: 1 }}
+        className="flex-1"
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 24 }}
         showsVerticalScrollIndicator={false}
       >
-
         {/* ── Action tiles ── */}
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View className="flex-row gap-3">
 
           {/* Call HR — green primary tile */}
           <Pressable
             onPress={() => Linking.openURL(`tel:${HELPDESK_PHONE}`).catch(() => {})}
-            style={({ pressed }) => ({
-              flex: 1, borderRadius: 12, padding: 16,
-              minHeight: 120, justifyContent: 'space-between',
-              backgroundColor: '#1f6b3a',
-              shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            })}
+            className="flex-1 rounded-[14px] p-4 min-h-[120px] justify-between bg-[#1e7a4c] active:opacity-90"
           >
-            <View style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
+            <View className="w-[34px] h-[34px] rounded-[9px] bg-white/[0.16] items-center justify-center">
               <Ionicons name="call-outline" size={18} color="#fff" />
             </View>
             <View>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: '#fff' }}>Call HR helpdesk</Text>
-              <Text style={{ fontSize: 12, color: '#f5c451', marginTop: 3 }}>{HELPDESK_HOURS}</Text>
+              <Text className="text-[14px] font-bold text-white">Call HR helpdesk</Text>
+              <Text className="text-[12px] text-[#4fd1a5] mt-[3px]">{HELPDESK_HOURS}</Text>
             </View>
           </Pressable>
 
           {/* Raise a ticket — white secondary tile */}
           <Pressable
             onPress={() => {}}
-            style={({ pressed }) => ({
-              flex: 1, borderRadius: 12, padding: 16,
-              minHeight: 120, justifyContent: 'space-between',
-              backgroundColor: '#fff',
-              shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2,
-              transform: [{ scale: pressed ? 0.98 : 1 }],
-            })}
+            className="flex-1 rounded-[14px] p-4 min-h-[120px] justify-between bg-white border border-[#e7e9ee] active:opacity-90"
           >
-            <View style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: '#e3f1e7', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="chatbubble-outline" size={18} color="#1f6b3a" />
+            <View className="w-[34px] h-[34px] rounded-[9px] bg-[#e7f4ec] items-center justify-center">
+              <Ionicons name="chatbubble-outline" size={18} color="#1e7a4c" />
             </View>
             <View>
-              <Text style={{ fontSize: 14, fontWeight: '700', color: '#1d2433' }}>Raise a ticket</Text>
-              <Text style={{ fontSize: 12, color: '#6b7385', marginTop: 3 }}>Track your issue</Text>
+              <Text className="text-[14px] font-bold text-[#1d2433]">Raise a ticket</Text>
+              <Text className="text-[12px] text-[#6b7385] mt-[3px]">Track your issue</Text>
             </View>
           </Pressable>
 
         </View>
 
         {/* ── FAQ section ── */}
-        <Text style={{
-          fontSize: 11, fontWeight: '600', color: '#5b6475',
-          textTransform: 'uppercase', letterSpacing: 0.8,
-          marginTop: 22, marginBottom: 10, marginHorizontal: 2,
-        }}>
+        <Text className="text-[11px] font-semibold text-[#5b6475] uppercase tracking-[0.8px] mt-[22px] mb-[10px] mx-[2px]">
           Common questions
         </Text>
 
-        <View style={{ backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
+        <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
           {FAQS.map((faq, i) => (
             <FaqRow
               key={i}

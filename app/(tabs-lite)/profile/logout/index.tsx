@@ -102,7 +102,7 @@ export default function LogoutScreen() {
         </View>
 
         {/* Bottom actions */}
-        <View className="mt-auto pt-6" style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
+        <View className={`mt-auto pt-6 pb-[${Math.max(insets.bottom, 20)}px]`}>
           <Pressable
             onPress={performLogout}
             disabled={isLoggingOut}

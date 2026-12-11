@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   availableBalance: string;
@@ -19,122 +19,46 @@ export function OaSalaryCard({
   onWithdraw,
   onPaydayPreview,
 }: Props) {
-  const fillWidth = `${Math.min(Math.max(usedPercent, 2), 100)}%` as any;
+  const fillWidth = Math.min(Math.max(usedPercent, 2), 100);
 
   return (
-    <View style={styles.card}>
+    <View className="border border-[#e6e8ef] rounded-[14px] bg-white p-4">
       {/* Top row */}
-      <View style={styles.topRow}>
+      <View className="flex-row justify-between items-start">
         <View>
-          <Text style={styles.label}>Available from your salary</Text>
-          <Text style={styles.amount}>{availableBalance}</Text>
+          <Text className="text-[12px] text-[#6b7280]">Available from your salary</Text>
+          <Text className="text-[34px] font-bold text-[#12172b] tracking-[-0.5px] mt-[2px]">{availableBalance}</Text>
         </View>
-        <View style={styles.pill}>
-          <Text style={styles.pillText}>Paid {paydayLabel}</Text>
+        <View className="bg-[#f1f2f6] rounded-[6px] px-2 py-1">
+          <Text className="text-[11px] text-[#6b7280]">Paid {paydayLabel}</Text>
         </View>
       </View>
 
       {/* Progress track */}
-      <View style={styles.track}>
-        <View style={[styles.trackFill, { width: fillWidth }]} />
+      <View className="h-[6px] rounded-full bg-[#e3e6ec] overflow-hidden mt-[10px]">
+        <View className={`h-full rounded-full bg-[#1b2559] w-[${fillWidth}%]`} />
       </View>
-      <Text style={styles.hint}>
+      <Text className="text-[11px] text-[#6b7280] mt-2">
         {usedAmount} of {totalAmount} used this month
       </Text>
 
       {/* Action buttons */}
-      <View style={styles.actions}>
-        <Pressable style={[styles.btn, styles.btnPrimary]} onPress={onWithdraw} android_ripple={{ color: '#2d3f8a' }}>
-          <Text style={styles.btnPrimaryText}>Withdraw</Text>
+      <View className="flex-row gap-[10px] mt-[14px]">
+        <Pressable
+          onPress={onWithdraw}
+          android_ripple={{ color: '#2d3f8a' }}
+          className="flex-1 rounded-[10px] py-[13px] px-[10px] items-center bg-[#1b2559]"
+        >
+          <Text className="text-[14px] font-semibold text-white">Withdraw</Text>
         </Pressable>
-        <Pressable style={[styles.btn, styles.btnOutline]} onPress={onPaydayPreview} android_ripple={{ color: '#eef0f8' }}>
-          <Text style={styles.btnOutlineText}>Payday preview</Text>
+        <Pressable
+          onPress={onPaydayPreview}
+          android_ripple={{ color: '#eef0f8' }}
+          className="flex-1 rounded-[10px] py-[13px] px-[10px] items-center bg-white border border-[#e6e8ef]"
+        >
+          <Text className="text-[14px] font-semibold text-[#1b2559]">Payday preview</Text>
         </Pressable>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    borderWidth: 1,
-    borderColor: '#e6e8ef',
-    borderRadius: 14,
-    backgroundColor: '#fff',
-    padding: 16,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  label: {
-    fontSize: 12,
-    color: '#6b7280',
-  },
-  amount: {
-    fontSize: 34,
-    fontWeight: '700',
-    color: '#12172b',
-    letterSpacing: -0.5,
-    marginTop: 2,
-  },
-  pill: {
-    backgroundColor: '#f1f2f6',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  pillText: {
-    fontSize: 11,
-    color: '#6b7280',
-    whiteSpace: 'nowrap' as any,
-  },
-  track: {
-    height: 6,
-    borderRadius: 99,
-    backgroundColor: '#e3e6ec',
-    overflow: 'hidden',
-    marginTop: 10,
-  },
-  trackFill: {
-    height: '100%',
-    borderRadius: 99,
-    backgroundColor: '#1b2559',
-  },
-  hint: {
-    fontSize: 11,
-    color: '#6b7280',
-    marginTop: 8,
-  },
-  actions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-  },
-  btn: {
-    flex: 1,
-    borderRadius: 10,
-    paddingVertical: 13,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-  },
-  btnPrimary: {
-    backgroundColor: '#1b2559',
-  },
-  btnPrimaryText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  btnOutline: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e6e8ef',
-  },
-  btnOutlineText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1b2559',
-  },
-});

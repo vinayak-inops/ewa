@@ -53,52 +53,55 @@ export default function CompoffFilters({
   }, [searchField, searchValue])
 
   return (
-    <View style={{ gap: 8, marginBottom: 12 }}>
+    <View className="gap-2 mb-3">
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={{ flexDirection: "row", gap: 6, paddingVertical: 4 }}>
+        <View className="flex-row gap-[6px] py-1">
           {visibleTabs.map(tab => {
             const active = activeTab === tab.key
             return (
               <TouchableOpacity
                 key={tab.key}
                 onPress={() => onTabChange(tab.key)}
-                style={{ paddingHorizontal: 12, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", borderWidth: 1, backgroundColor: active ? "#0d9488" : "#fff", borderColor: active ? "#0d9488" : "#e5e7eb" }}
+                className={`px-3 h-8 rounded-2xl items-center justify-center border ${active ? 'bg-[#0d9488] border-[#0d9488]' : 'bg-white border-[#e5e7eb]'}`}
               >
-                <Text style={{ fontSize: 12, fontWeight: "500", color: active ? "#fff" : "#4b5563" }}>{tab.label}</Text>
+                <Text className={`text-xs font-medium ${active ? 'text-white' : 'text-[#4b5563]'}`}>{tab.label}</Text>
               </TouchableOpacity>
             )
           })}
         </View>
       </ScrollView>
 
-      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+      <View className="flex-row gap-2 items-center">
         <TouchableOpacity
           onPress={() => setShowFieldPicker(v => !v)}
-          style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingHorizontal: 12, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 8 }}
+          className="flex-row items-center gap-[6px] h-9 px-3 bg-white border border-[#e5e7eb] rounded-lg"
         >
           <Filter size={13} color="#6b7280" />
-          <Text style={{ fontSize: 12, color: "#374151", fontWeight: "500" }}>
+          <Text className="text-xs text-[#374151] font-medium">
             {SEARCH_FIELDS.find(f => f.value === searchField)?.label ?? "Field"}
           </Text>
         </TouchableOpacity>
 
-        <View style={{ flex: 1, flexDirection: "row", alignItems: "center", height: 36, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 8, paddingHorizontal: 12, gap: 8 }}>
+        <View className="flex-1 flex-row items-center h-9 bg-white border border-[#e5e7eb] rounded-lg px-3 gap-2">
           <Search size={13} color="#9ca3af" />
           <TextInput
             value={searchValue} onChangeText={setSearchValue}
             placeholder={`Search by ${SEARCH_FIELDS.find(f => f.value === searchField)?.label.toLowerCase()}...`}
             placeholderTextColor="#9ca3af" returnKeyType="search"
-            style={{ flex: 1, fontSize: 13, color: "#111827" }}
+            className="flex-1 text-[13px] text-[#111827]"
           />
           {searchValue.length > 0 && (
             <TouchableOpacity onPress={() => { setSearchValue(""); onApply({ field: searchField, value: "" }) }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={{ fontSize: 12, color: "#9ca3af" }}>✕</Text>
+              <Text className="text-xs text-[#9ca3af]">✕</Text>
             </TouchableOpacity>
           )}
         </View>
 
         {otRefetch && (
-          <TouchableOpacity onPress={() => { onApply({ field: searchField, value: searchValue.trim() }); otRefetch() }} style={{ width: 36, height: 36, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 8, alignItems: "center", justifyContent: "center" }}>
+          <TouchableOpacity
+            onPress={() => { onApply({ field: searchField, value: searchValue.trim() }); otRefetch() }}
+            className="w-9 h-9 bg-white border border-[#e5e7eb] rounded-lg items-center justify-center"
+          >
             <RefreshCw size={14} color="#6b7280" />
           </TouchableOpacity>
         )}
@@ -106,19 +109,24 @@ export default function CompoffFilters({
         {!hideApplyButton && (
           <TouchableOpacity
             onPress={() => { onApply({ field: searchField, value: searchValue.trim() }); setIsFormOpen(true) }}
-            style={{ height: 36, paddingHorizontal: 14, backgroundColor: "#0d9488", borderRadius: 8, alignItems: "center", justifyContent: "center" }}
+            className="h-9 px-[14px] bg-[#0d9488] rounded-lg items-center justify-center"
           >
-            <Text style={{ fontSize: 12, color: "#fff", fontWeight: "600" }}>New Request</Text>
+            <Text className="text-xs text-white font-semibold">New Request</Text>
           </TouchableOpacity>
         )}
       </View>
 
       {showFieldPicker && (
-        <View style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: "#e5e7eb", borderRadius: 10, overflow: "hidden" }}>
+        <View className="bg-white border border-[#e5e7eb] rounded-[10px] overflow-hidden">
           {SEARCH_FIELDS.map(f => (
-            <TouchableOpacity key={f.value} onPress={() => { setSearchField(f.value); setShowFieldPicker(false) }}
-              style={{ paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#f9fafb", backgroundColor: searchField === f.value ? "#f0fdfa" : "#fff" }}>
-              <Text style={{ fontSize: 13, color: searchField === f.value ? "#0d9488" : "#374151", fontWeight: searchField === f.value ? "600" : "400" }}>{f.label}</Text>
+            <TouchableOpacity
+              key={f.value}
+              onPress={() => { setSearchField(f.value); setShowFieldPicker(false) }}
+              className={`px-4 py-[10px] border-b border-[#f9fafb] ${searchField === f.value ? 'bg-[#f0fdfa]' : 'bg-white'}`}
+            >
+              <Text className={`text-[13px] ${searchField === f.value ? 'text-[#0d9488] font-semibold' : 'text-[#374151] font-normal'}`}>
+                {f.label}
+              </Text>
             </TouchableOpacity>
           ))}
         </View>

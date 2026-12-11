@@ -3,7 +3,7 @@ import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native"
+import { Modal, Pressable, Text, TextInput, View } from "react-native"
 import { useSelector } from "react-redux"
 import ApplicationTable, { EditPunchTabKey } from "./application-table"
 import EditPunchRequestsPopup from "./edit-punch-requests-popup"
@@ -154,12 +154,12 @@ export default function EditPunchApplicationApprover({ isApprovalPermission: _is
   const endIndex = Math.min(startIndex + itemsPerPage, totalCount)
 
   const headerSlot = (
-    <View style={s.searchBar}>
-      <View style={s.searchIconBox}>
+    <View className="flex-row items-center gap-2 bg-[#f8fafc] rounded-xl px-[10px] h-11 border border-[#e2e8f0]">
+      <View className="w-7 h-7 rounded-lg bg-[#eff6ff] items-center justify-center">
         <Ionicons name="search-outline" size={15} color="#1d4ed8" />
       </View>
       <TextInput
-        style={s.searchInput}
+        className="flex-1 text-[14px] text-[#0f172a]"
         placeholder={`Search ${activeSearchField.label}…`}
         placeholderTextColor="#94a3b8"
         value={searchTerm}
@@ -180,7 +180,7 @@ export default function EditPunchApplicationApprover({ isApprovalPermission: _is
   )
 
   return (
-    <View style={{ flex: 1 }}>
+    <View className="flex-1">
       {/* Field picker modal */}
       <Modal
         visible={showFieldPicker}
@@ -188,25 +188,25 @@ export default function EditPunchApplicationApprover({ isApprovalPermission: _is
         animationType="slide"
         onRequestClose={() => setShowFieldPicker(false)}
       >
-        <Pressable style={s.modalOverlay} onPress={() => setShowFieldPicker(false)}>
-          <Pressable style={s.pickerSheet} onPress={e => e.stopPropagation()}>
-            <View style={s.pickerHandle} />
-            <Text style={s.pickerTitle}>Search by field</Text>
+        <Pressable className="flex-1 bg-black/[0.35] justify-end" onPress={() => setShowFieldPicker(false)}>
+          <Pressable className="bg-white rounded-t-[20px] px-4 pb-8 pt-3" onPress={e => e.stopPropagation()}>
+            <View className="self-center w-10 h-1 rounded-sm bg-[#e2e8f0] mb-4" />
+            <Text className="text-[15px] font-bold text-[#0f172a] mb-3 px-1">Search by field</Text>
             {SEARCH_FIELDS.map(f => {
               const isSelected = f.field === activeSearchField.field
               return (
                 <Pressable
                   key={f.field}
-                  style={[s.pickerRow, isSelected && s.pickerRowActive]}
+                  className={`flex-row items-center gap-3 py-[13px] px-2 rounded-xl ${isSelected ? "bg-[#f0f4ff]" : ""}`}
                   onPress={() => { setActiveSearchField(f); setSearchTerm(""); setShowFieldPicker(false) }}
                 >
-                  <View style={[s.pickerRowIcon, { backgroundColor: f.iconBg }]}>
+                  <View className={`w-[34px] h-[34px] rounded-[10px] items-center justify-center bg-[${f.iconBg}]`}>
                     <Ionicons name={f.icon} size={16} color={f.iconColor} />
                   </View>
-                  <Text style={[s.pickerRowLabel, isSelected && s.pickerRowLabelActive]}>{f.label}</Text>
+                  <Text className={`flex-1 text-[14px] ${isSelected ? "text-[#0a1c63] font-semibold" : "text-[#334155]"}`}>{f.label}</Text>
                   {isSelected && (
-                    <View style={s.pickerDot}>
-                      <View style={s.pickerDotInner} />
+                    <View className="w-5 h-5 rounded-[10px] border-2 border-[#0a1c63] items-center justify-center">
+                      <View className="w-[10px] h-[10px] rounded-[5px] bg-[#0a1c63]" />
                     </View>
                   )}
                 </Pressable>
@@ -242,56 +242,3 @@ export default function EditPunchApplicationApprover({ isApprovalPermission: _is
   )
 }
 
-const s = StyleSheet.create({
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: '#f8fafc',
-    borderRadius: 12, paddingHorizontal: 10, height: 44,
-    borderWidth: 1, borderColor: '#e2e8f0',
-  },
-  searchIconBox: {
-    width: 28, height: 28, borderRadius: 8,
-    backgroundColor: '#eff6ff',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  searchInput: { flex: 1, fontSize: 14, color: '#0f172a' },
-
-  modalOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'flex-end',
-  },
-  pickerSheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20, borderTopRightRadius: 20,
-    paddingHorizontal: 16, paddingBottom: 32, paddingTop: 12,
-  },
-  pickerHandle: {
-    alignSelf: 'center',
-    width: 40, height: 4, borderRadius: 2,
-    backgroundColor: '#e2e8f0', marginBottom: 16,
-  },
-  pickerTitle: {
-    fontSize: 15, fontWeight: '700', color: '#0f172a',
-    marginBottom: 12, paddingHorizontal: 4,
-  },
-  pickerRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    paddingVertical: 13, paddingHorizontal: 8, borderRadius: 12,
-  },
-  pickerRowActive: { backgroundColor: '#f0f4ff' },
-  pickerRowIcon: {
-    width: 34, height: 34, borderRadius: 10,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  pickerRowLabel: { flex: 1, fontSize: 14, color: '#334155' },
-  pickerRowLabelActive: { color: '#0a1c63', fontWeight: '600' },
-  pickerDot: {
-    width: 20, height: 20, borderRadius: 10,
-    borderWidth: 2, borderColor: '#0a1c63',
-    alignItems: 'center', justifyContent: 'center',
-  },
-  pickerDotInner: {
-    width: 10, height: 10, borderRadius: 5,
-    backgroundColor: '#0a1c63',
-  },
-})

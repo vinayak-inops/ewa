@@ -54,33 +54,29 @@ export default function EncashmentFilters({ activeTab, onTabChange, onApply, otR
   return (
     <View>
       {/* Tabs */}
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginBottom: 10 }}>
+      <View className="flex-row flex-wrap gap-[6px] mb-[10px]">
         {visibleTabs.map(t => {
           const active = activeTab === t.key
           return (
             <Pressable
               key={t.key}
               onPress={() => onTabChange(t.key)}
-              style={{
-                paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20,
-                backgroundColor: active ? "#059669" : "#f1f5f9",
-                borderWidth: 1, borderColor: active ? "#059669" : "#e2e8f0",
-              }}
+              className={`px-[14px] py-[6px] rounded-[20px] border ${active ? "bg-[#059669] border-[#059669]" : "bg-[#f1f5f9] border-[#e2e8f0]"}`}
             >
-              <Text style={{ fontSize: 13, fontWeight: "600", color: active ? "#fff" : "#64748b" }}>{t.label}</Text>
+              <Text className={`text-[13px] font-semibold ${active ? "text-white" : "text-[#64748b]"}`}>{t.label}</Text>
             </Pressable>
           )
         })}
       </View>
 
       {/* Search + Apply */}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View className="flex-row items-center gap-2">
         <Pressable
           onPress={() => setShowFieldPicker(v => !v)}
-          style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#fff", borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, gap: 4 }}
+          className="flex-row items-center bg-white border border-[#e2e8f0] rounded-[10px] px-[10px] py-2 gap-1"
         >
-          <Text style={{ fontSize: 12, color: "#374151", fontWeight: "500" }}>{fieldLabel}</Text>
-          <Text style={{ fontSize: 10, color: "#9ca3af" }}>▼</Text>
+          <Text className="text-[12px] text-[#374151] font-medium">{fieldLabel}</Text>
+          <Text className="text-[10px] text-[#9ca3af]">▼</Text>
         </Pressable>
 
         <TextInput
@@ -88,33 +84,29 @@ export default function EncashmentFilters({ activeTab, onTabChange, onApply, otR
           onChangeText={setValue}
           placeholder={`Search by ${fieldLabel.toLowerCase()}...`}
           placeholderTextColor="#9ca3af"
-          style={{ flex: 1, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13, color: "#111827" }}
+          className="flex-1 bg-white border border-[#e2e8f0] rounded-[10px] px-3 py-2 text-[13px] text-[#111827]"
         />
 
         {!hideApplyButton && (
           <Pressable
             onPress={() => setIsPopupOpen(true)}
-            style={{ backgroundColor: "#059669", paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10 }}
+            className="bg-[#059669] px-4 py-2 rounded-[10px]"
           >
-            <Text style={{ fontSize: 13, fontWeight: "600", color: "#fff" }}>Apply</Text>
+            <Text className="text-[13px] font-semibold text-white">Apply</Text>
           </Pressable>
         )}
       </View>
 
       {/* Field picker dropdown */}
       {showFieldPicker && (
-        <View style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 10, marginTop: 4, overflow: "hidden", zIndex: 10 }}>
+        <View className="bg-white border border-[#e2e8f0] rounded-[10px] mt-1 overflow-hidden z-10">
           {SEARCH_FIELDS.map(f => (
             <Pressable
               key={f.value}
               onPress={() => { setField(f.value); setShowFieldPicker(false) }}
-              style={({ pressed }) => [
-                { paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
-                pressed && { backgroundColor: "#f0fdf4" },
-                field === f.value && { backgroundColor: "#f0fdf4" },
-              ]}
+              className={`px-[14px] py-[10px] border-b border-[#f1f5f9] ${field === f.value ? "bg-[#f0fdf4]" : ""} active:bg-[#f0fdf4]`}
             >
-              <Text style={{ fontSize: 13, color: field === f.value ? "#059669" : "#374151", fontWeight: field === f.value ? "600" : "400" }}>{f.label}</Text>
+              <Text className={`text-[13px] ${field === f.value ? "text-[#059669] font-semibold" : "text-[#374151]"}`}>{f.label}</Text>
             </Pressable>
           ))}
         </View>

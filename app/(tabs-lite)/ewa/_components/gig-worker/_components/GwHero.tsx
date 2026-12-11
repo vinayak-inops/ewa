@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   cycleLabel: string;
@@ -23,134 +23,49 @@ export function GwHero({
   onWithdraw,
 }: Props) {
   return (
-    <View style={[styles.hero, { paddingTop: paddingTop + 18 }]}>
+    <View className={`bg-[#14503c] px-4 pb-4 rounded-b-[20px] pt-[${paddingTop + 18}px]`}>
       {/* Top row */}
-      <View style={styles.topRow}>
+      <View className="flex-row justify-between items-start mb-4">
         <View>
-          <Text style={styles.cycle}>{cycleLabel}</Text>
-          <Text style={styles.nextPayout}>{nextPayoutLabel}</Text>
+          <Text className="text-[12px] text-[#9edcc0] font-medium">{cycleLabel}</Text>
+          <Text className="text-[18px] font-bold text-white mt-[2px]">{nextPayoutLabel}</Text>
         </View>
-        <Pressable style={styles.bell} hitSlop={8}>
+        <Pressable hitSlop={8} className="w-9 h-9 rounded-full bg-white/[0.12] items-center justify-center">
           <Ionicons name="notifications-outline" size={18} color="#fff" />
         </Pressable>
       </View>
 
       {/* Amounts row */}
-      <View style={styles.amounts}>
+      <View className="flex-row justify-between gap-3 mb-[14px]">
         <View>
-          <Text style={styles.amountLabel}>Available now</Text>
-          <Text style={styles.amountBig}>{availableBalance}</Text>
+          <Text className="text-[12px] text-[#9edcc0] mb-1">Available now</Text>
+          <Text className="text-[30px] font-extrabold text-white leading-[33px]">{availableBalance}</Text>
         </View>
         <View>
-          <Text style={styles.amountLabel}>Earned this cycle</Text>
-          <Text style={styles.amountSmall}>{earnedBalance}</Text>
+          <Text className="text-[12px] text-[#9edcc0] mb-1">Earned this cycle</Text>
+          <Text className="text-[17px] font-bold text-white">{earnedBalance}</Text>
         </View>
       </View>
 
       {/* Today pill */}
-      <View style={styles.pill}>
+      <View className="flex-row items-center gap-2 bg-white/10 rounded-[10px] px-[10px] py-2 mb-[14px]">
         <Ionicons name="trending-up-outline" size={16} color="#9edcc0" />
-        <Text style={styles.pillText}>
-          <Text style={styles.pillGreen}>{todayAmount}</Text>
+        <Text className="flex-1 text-[11.5px] text-[#e6f6ee] leading-4">
+          <Text className="text-[#9edcc0] font-semibold">{todayAmount}</Text>
           {' '}from{' '}
-          <Text style={styles.pillGreen}>{todayOrders}</Text>
+          <Text className="text-[#9edcc0] font-semibold">{todayOrders}</Text>
           {' '}orders today · updates after each order
         </Text>
       </View>
 
       {/* UPI button */}
-      <Pressable style={styles.upiBtn} onPress={onWithdraw} android_ripple={{ color: '#d6f5e6' }}>
-        <Text style={styles.upiBtnText}>Get it on UPI now</Text>
+      <Pressable
+        onPress={onWithdraw}
+        android_ripple={{ color: '#d6f5e6' }}
+        className="w-full bg-white rounded-xl py-[13px] items-center"
+      >
+        <Text className="text-[#0f3d2e] text-[14px] font-bold">Get it on UPI now</Text>
       </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  hero: {
-    backgroundColor: '#14503c',
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    borderBottomLeftRadius: 20,
-    borderBottomRightRadius: 20,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  cycle: {
-    fontSize: 12,
-    color: '#9edcc0',
-    fontWeight: '500',
-  },
-  nextPayout: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#fff',
-    marginTop: 2,
-  },
-  bell: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  amounts: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 14,
-  },
-  amountLabel: {
-    fontSize: 12,
-    color: '#9edcc0',
-    marginBottom: 4,
-  },
-  amountBig: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: '#fff',
-    lineHeight: 33,
-  },
-  amountSmall: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#fff',
-  },
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 14,
-  },
-  pillText: {
-    flex: 1,
-    fontSize: 11.5,
-    color: '#e6f6ee',
-    lineHeight: 16,
-  },
-  pillGreen: {
-    color: '#9edcc0',
-    fontWeight: '600',
-  },
-  upiBtn: {
-    width: '100%',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  upiBtnText: {
-    color: '#0f3d2e',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-});

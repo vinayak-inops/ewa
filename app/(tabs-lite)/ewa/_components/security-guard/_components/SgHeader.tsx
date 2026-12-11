@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 type Props = {
   employeeName: string;
@@ -8,49 +8,18 @@ type Props = {
 
 export function SgHeader({ employeeName, paddingTop }: Props) {
   return (
-    <View style={[styles.header, { paddingTop }]}>
+    <View className={`flex-row justify-between items-center mb-1 pt-[${paddingTop}px]`}>
       <View>
-        <Text style={styles.brand}>Salary++</Text>
-        <Text style={styles.name}>{employeeName || '[Name]'}</Text>
+        <Text className="text-[12px] text-[#8C93B8]">Salary++</Text>
+        <Text className="text-[20px] font-bold text-white mt-[2px]">{employeeName || '[Name]'}</Text>
       </View>
-      <Pressable style={styles.helpBtn} hitSlop={6}>
+      <Pressable
+        hitSlop={6}
+        className="flex-row items-center gap-[6px] border border-[#232B55] rounded-[10px] px-3 py-2"
+      >
         <Ionicons name="call-outline" size={15} color="#fff" />
-        <Text style={styles.helpText}>Help</Text>
+        <Text className="text-white text-[13px] font-semibold">Help</Text>
       </Pressable>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  brand: {
-    fontSize: 12,
-    color: '#8C93B8',
-  },
-  name: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#fff',
-    marginTop: 2,
-  },
-  helpBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: '#232B55',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  helpText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-});

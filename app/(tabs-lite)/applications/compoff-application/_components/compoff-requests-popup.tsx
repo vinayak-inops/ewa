@@ -206,32 +206,38 @@ export default function CompoffRequestsPopup({ isOpen, onClose, selectedRequestI
       <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
         <View className="flex-1 bg-white">
           <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} showsVerticalScrollIndicator={false}>
-            <View style={{ alignItems: "center", paddingHorizontal: 32, paddingVertical: 48 }}>
-              <View style={{ width: 120, height: 120, alignItems: "center", justifyContent: "center", marginBottom: 32 }}>
+            <View className="items-center px-8 py-12">
+              <View className="w-[120px] h-[120px] items-center justify-center mb-8">
                 <Animated.View style={{
                   position: "absolute", width: 120, height: 120, borderRadius: 60,
                   backgroundColor: accentColor, opacity: rippleOpacity,
                   transform: [{ scale: rippleScale }],
                 }} />
-                <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: bgColor, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: accentColor }}>
+                <View
+                  className="w-20 h-20 rounded-full items-center justify-center border-2"
+                  style={{ backgroundColor: bgColor, borderColor: accentColor }}
+                >
                   <Ionicons name={isApprove ? "checkmark-circle" : isReject ? "close-circle" : "ban"} size={44} color={accentColor} />
                 </View>
               </View>
-              <Text style={{ fontSize: 24, fontWeight: "700", color: "#0f172a", marginBottom: 8 }}>Request {label}</Text>
-              <Text style={{ fontSize: 14, color: "#64748b", textAlign: "center", marginBottom: 32, lineHeight: 20 }}>
+              <Text className="text-[24px] font-bold text-[#0f172a] mb-2">Request {label}</Text>
+              <Text className="text-[14px] text-[#64748b] text-center mb-8 leading-5">
                 The comp off request has been {label.toLowerCase()} successfully.
               </Text>
-              <View style={{ width: "100%", backgroundColor: "#f8fafc", borderRadius: 12, borderWidth: 1, borderColor: "#e2e8f0", padding: 16, marginBottom: 32 }}>
-                <Text style={{ fontSize: 11, fontWeight: "700", color: "#94a3b8", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 }}>Request Summary</Text>
+              <View className="w-full bg-[#f8fafc] rounded-xl border border-[#e2e8f0] p-4 mb-8">
+                <Text className="text-[11px] font-bold text-[#94a3b8] uppercase tracking-[1px] mb-3">Request Summary</Text>
                 {selectedRequest && (
                   <>
                     <DetailRow label="Employee ID" value={selectedRequest.employeeID} />
                     <DetailRow label="From Date" value={`${fmtDate(selectedRequest.fromDate)} (${selectedRequest.fromDuration || "-"})`} />
                     <DetailRow label="To Date" value={`${fmtDate(selectedRequest.toDate)} (${selectedRequest.toDuration || "-"})`} />
-                    <View style={{ flexDirection: "row", alignItems: "center", paddingTop: 4 }}>
-                      <Text style={{ fontSize: 11, fontWeight: "600", color: "#94a3b8", textTransform: "uppercase", letterSpacing: 0.5, width: 112 }}>Status</Text>
-                      <View style={{ paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6, backgroundColor: bgColor, borderWidth: 1, borderColor: accentColor }}>
-                        <Text style={{ fontSize: 11, fontWeight: "700", color: accentColor, textTransform: "uppercase" }}>{label}</Text>
+                    <View className="flex-row items-center pt-1">
+                      <Text className="text-[11px] font-semibold text-[#94a3b8] uppercase tracking-[0.5px] w-28">Status</Text>
+                      <View
+                        className="px-[10px] py-[3px] rounded-[6px] border"
+                        style={{ backgroundColor: bgColor, borderColor: accentColor }}
+                      >
+                        <Text className="text-[11px] font-bold uppercase" style={{ color: accentColor }}>{label}</Text>
                       </View>
                     </View>
                   </>
@@ -239,9 +245,10 @@ export default function CompoffRequestsPopup({ isOpen, onClose, selectedRequestI
               </View>
               <TouchableOpacity
                 onPress={onClose}
-                style={{ width: "100%", height: 48, borderRadius: 12, backgroundColor: accentColor, alignItems: "center", justifyContent: "center" }}
+                className="w-full h-12 rounded-xl items-center justify-center"
+                style={{ backgroundColor: accentColor }}
               >
-                <Text style={{ color: "#fff", fontSize: 15, fontWeight: "700" }}>Close</Text>
+                <Text className="text-white text-[15px] font-bold">Close</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -255,16 +262,12 @@ export default function CompoffRequestsPopup({ isOpen, onClose, selectedRequestI
       <View className="flex-1 bg-white">
 
         {/* Header */}
-        <View style={{ paddingHorizontal: 14, paddingTop: 58, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb', backgroundColor: '#fff' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <TouchableOpacity
-              onPress={onClose}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}
-            >
+        <View className="px-[14px] pt-[58px] pb-3 border-b border-[#e5e7eb] bg-white">
+          <View className="flex-row items-center gap-[10px] mb-1">
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} className="w-[30px] h-[30px] rounded-lg bg-[#e2e8f0] items-center justify-center">
               <X size={16} color="#0f172a" />
             </TouchableOpacity>
-            <Text style={{ fontFamily: 'Inter', fontSize: 20, fontWeight: '700', color: '#0f172a' }}>Comp Off Application</Text>
+            <Text className="text-[20px] font-bold text-[#0f172a]">Comp Off Application</Text>
           </View>
         </View>
 
@@ -377,8 +380,8 @@ export default function CompoffRequestsPopup({ isOpen, onClose, selectedRequestI
                         placeholderTextColor="#9ca3af"
                         multiline
                         numberOfLines={3}
-                        className="border border-gray-300 rounded-lg px-3 py-2.5 text-sm text-gray-900 bg-white"
-                        style={{ minHeight: 80, textAlignVertical: "top" }}
+                        className="border border-gray-300 rounded-lg px-3 py-2.5 text-sm text-gray-900 bg-white min-h-[80px]"
+                        style={{ textAlignVertical: "top" }}
                       />
                       {!!statusError && (
                         <View className="flex-row items-center gap-2 mt-2 p-2.5 bg-red-50 rounded-lg border border-red-200">

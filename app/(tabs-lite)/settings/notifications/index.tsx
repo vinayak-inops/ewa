@@ -52,15 +52,10 @@ function ToggleRow({ title, sub, value, onChange, first }: {
   first?: boolean;
 }) {
   return (
-    <View style={{
-      flexDirection: 'row', alignItems: 'center', gap: 12,
-      paddingVertical: 14, paddingHorizontal: 16,
-      borderTopWidth: first ? 0 : 1, borderTopColor: '#eceef2',
-      backgroundColor: '#fff',
-    }}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: '#1d2433' }}>{title}</Text>
-        <Text style={{ fontSize: 12, color: '#6b7385', marginTop: 3 }}>{sub}</Text>
+    <View className={`flex-row items-center gap-3 py-[14px] px-4 bg-white${first ? '' : ' border-t border-[#eceef2]'}`}>
+      <View className="flex-1 min-w-0">
+        <Text className="text-[14px] font-semibold text-[#1d2433]">{title}</Text>
+        <Text className="text-[12px] text-[#6b7385] mt-[3px]">{sub}</Text>
       </View>
       <Toggle value={value} onValueChange={onChange} />
     </View>
@@ -78,44 +73,41 @@ export default function NotificationsScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#f1f3f6' }}>
+    <View className="flex-1 bg-[#f4f6f8]">
       <StatusBar barStyle="light-content" backgroundColor="#0f1c2d" />
 
       {/* ── Header ── */}
-      <View style={{ backgroundColor: '#0f1c2d', paddingTop: insets.top + 14, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} style={{ padding: 4 }}>
+      <View
+        className="bg-[#0f1c2d] pb-4 px-4 flex-row items-center gap-3"
+        style={{ paddingTop: insets.top + 14 }}
+      >
+        <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} className="p-1">
           <Ionicons name="arrow-back" size={20} color="#fff" />
         </Pressable>
         <View>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: '#fff' }}>Notifications</Text>
-          <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2 }}>Choose what you want to hear about</Text>
+          <Text className="text-[16px] font-semibold text-white">Notifications</Text>
+          <Text className="text-[12px] text-[#a3b4cc] mt-[2px]">Choose what you want to hear about</Text>
         </View>
       </View>
 
       <ScrollView
-        style={{ flex: 1 }}
+        className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: insets.bottom + 24 }}
         showsVerticalScrollIndicator={false}
       >
         {GROUPS.map(group => (
           <View key={group.name}>
-            {/* Section label */}
-            <Text style={{
-              fontSize: 11, fontWeight: '600', color: '#5b6475',
-              textTransform: 'uppercase', letterSpacing: 0.8,
-              marginTop: 18, marginBottom: 10, marginHorizontal: 2,
-            }}>
+            <Text className="text-[11px] font-semibold text-[#5b6475] uppercase tracking-[0.8px] mt-[18px] mb-[10px] mx-[2px]">
               {group.name}
             </Text>
 
-            {/* Card */}
-            <View style={{ backgroundColor: '#fff', borderRadius: 12, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 1 }, elevation: 2 }}>
+            <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
               {group.items.map((item, i) => (
                 <ToggleRow
                   key={item.key}
                   title={item.title}
                   sub={item.sub}
-                  value={prefs[item.key]}
+                  value={prefs[item.key] ?? item.defaultOn}
                   onChange={val => toggle(item.key, val)}
                   first={i === 0}
                 />
@@ -124,8 +116,7 @@ export default function NotificationsScreen() {
           </View>
         ))}
 
-        {/* Note */}
-        <Text style={{ fontSize: 12, color: '#5b6475', lineHeight: 18, marginTop: 14, paddingHorizontal: 2 }}>
+        <Text className="text-[12px] text-[#9aa1ab] leading-[18px] mt-[14px] px-[2px]">
           Gate status alerts can't be turned off. They tell you if you are allowed to enter the plant.
         </Text>
       </ScrollView>

@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -32,37 +31,13 @@ function CustomToggle({ value, onValueChange }: { value: boolean; onValueChange:
   return (
     <Pressable
       onPress={() => onValueChange(!value)}
-      style={[toggleStyles.track, value && toggleStyles.trackOn]}
       hitSlop={8}
+      className={`w-10 h-[22px] rounded-full justify-center px-[2px] ${value ? 'bg-[#93c5fd]' : 'bg-[#d1d5db]'}`}
     >
-      <View style={[toggleStyles.thumb, value && toggleStyles.thumbOn]} />
+      <View className={`w-[18px] h-[18px] rounded-full bg-white elevation-2 ${value ? 'self-end' : 'self-start'}`} />
     </Pressable>
   );
 }
-
-const toggleStyles = StyleSheet.create({
-  track: {
-    width: 40,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: '#d1d5db',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-  },
-  trackOn: { backgroundColor: '#93c5fd' },
-  thumb: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.15,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  thumbOn: { alignSelf: 'flex-end' },
-});
 
 function getPayday(): string {
   const now = new Date();
@@ -139,7 +114,7 @@ export function PaydayPreviewContent() {
   const txCount    = transactions.length;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <View className={`flex-1 bg-[#f1f5f9] pt-[${insets.top}px]`}>
       <StatusBar barStyle="light-content" backgroundColor="#0a1c63" />
 
       <ScreenHeader
@@ -148,83 +123,84 @@ export function PaydayPreviewContent() {
         onBack={() => router.push('/(tabs-lite)/ewa' as any)}
       />
 
-      <View style={{ height: HEADER_SPACER_HEIGHT(insets.top) }} />
+      <View className={`h-[${HEADER_SPACER_HEIGHT(insets.top)}px]`} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 32 }]}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        className="px-4 pt-1"
       >
         {/* ── Hero card ── */}
-        <View style={styles.heroCard}>
-          <Text style={styles.heroSub}>
+        <View className="bg-[#1a237e] rounded-[14px] px-5 pt-[18px] pb-5 mb-3">
+          <Text className="text-white text-[13px] font-medium mb-2">
             You'll get in hand on{' '}
-            <Text style={styles.heroSubBold}>[{payday}]</Text>
+            <Text className="font-bold text-white">[{payday}]</Text>
           </Text>
-          <Text style={styles.heroAmount}>
-            <Text style={styles.heroRupee}>₹</Text>
-            <Text style={styles.heroAmountBracket}>[in-hand]</Text>
+          <Text className="mb-2">
+            <Text className="text-white text-[46px] font-black">₹</Text>
+            <Text className="text-white text-[46px] font-black">[in-hand]</Text>
           </Text>
-          <Text style={styles.heroEstimate}>
+          <Text className="text-[#9fa8da] text-[12px]">
             Estimate. Updates daily with your attendance.
           </Text>
         </View>
 
         {/* ── Breakdown ── */}
-        <View style={styles.breakdownCard}>
+        <View className="bg-white rounded-[14px] border border-[#e2e8f0] px-4 mb-3">
           {/* Row 1 */}
-          <View style={styles.row}>
-            <View style={styles.rowLeft}>
-              <Text style={styles.rowLabel}>Salary earned so far</Text>
-              <Text style={styles.rowSub}>
+          <View className="flex-row items-center justify-between py-[14px]">
+            <View className="flex-1 mr-3">
+              <Text className="text-[13px] text-[#334155] font-medium">Salary earned so far</Text>
+              <Text className="text-[11px] text-[#94a3b8] mt-[2px]">
                 {daysWorked > 0 ? daysWorked : '—'} days worked, till {tillDate}
               </Text>
             </View>
-            <Text style={styles.rowValue}>{formatCurrency(earned)}</Text>
+            <Text className="text-[13px] font-medium text-[#0f172a]">{formatCurrency(earned)}</Text>
           </View>
 
-          <View style={styles.divider} />
+          <View className="h-px bg-[#f1f5f9]" />
 
           {/* Row 2 */}
-          <View style={styles.row}>
-            <View style={styles.rowLeft}>
-              <Text style={styles.rowLabel}>Taken early (Salary++)</Text>
-              <Text style={styles.rowSub}>
+          <View className="flex-row items-center justify-between py-[14px]">
+            <View className="flex-1 mr-3">
+              <Text className="text-[13px] text-[#334155] font-medium">Taken early (Salary++)</Text>
+              <Text className="text-[11px] text-[#94a3b8] mt-[2px]">
                 {txCount > 0 ? `${txCount} withdrawal${txCount > 1 ? 's' : ''}` : 'No withdrawals'}
               </Text>
             </View>
-            <Text style={styles.rowValue}>{formatCurrency(withdrawn)}</Text>
+            <Text className="text-[13px] font-medium text-[#0f172a]">{formatCurrency(withdrawn)}</Text>
           </View>
 
-          <View style={styles.divider} />
+          <View className="h-px bg-[#f1f5f9]" />
 
           {/* Row 3 */}
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Salary++ fee</Text>
-            <Text style={styles.rowValue}>{formatCurrency(fee)}</Text>
+          <View className="flex-row items-center justify-between py-[14px]">
+            <Text className="text-[13px] text-[#334155] font-medium">Salary++ fee</Text>
+            <Text className="text-[13px] font-medium text-[#0f172a]">{formatCurrency(fee)}</Text>
           </View>
 
-          <View style={styles.divider} />
+          <View className="h-px bg-[#f1f5f9]" />
 
           {/* Row 4 */}
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>PF, ESI &amp; other cuts</Text>
-            <Text style={styles.rowValue}>{formatCurrency(statutory)}</Text>
+          <View className="flex-row items-center justify-between py-[14px]">
+            <Text className="text-[13px] text-[#334155] font-medium">PF, ESI &amp; other cuts</Text>
+            <Text className="text-[13px] font-medium text-[#0f172a]">{formatCurrency(statutory)}</Text>
           </View>
 
-          <View style={styles.dividerThick} />
+          <View className="h-px bg-[#e2e8f0] my-[2px]" />
 
           {/* In hand */}
-          <View style={styles.row}>
-            <Text style={styles.rowLabelBold}>In hand</Text>
-            <Text style={styles.rowValueBold}>{formatCurrency(inHand)}</Text>
+          <View className="flex-row items-center justify-between py-[14px]">
+            <Text className="text-[14px] font-extrabold text-[#0f172a]">In hand</Text>
+            <Text className="text-[14px] font-extrabold text-[#0f172a]">{formatCurrency(inHand)}</Text>
           </View>
         </View>
 
         {/* ── My own limit toggle ── */}
-        <View style={styles.toggleCard}>
-          <View style={styles.toggleLeft}>
-            <Text style={styles.toggleLabel}>My own limit</Text>
-            <Text style={styles.toggleSub}>
+        <View className="flex-row items-center justify-between bg-white rounded-[14px] px-4 py-[14px] mb-3">
+          <View className="flex-1">
+            <Text className="text-[14px] font-semibold text-[#0f172a]">My own limit</Text>
+            <Text className="text-[11px] text-[#94a3b8] mt-[3px]">
               {ownLimit ? 'On' : 'Off'} · company limit {formatCurrency(limit)}
             </Text>
           </View>
@@ -233,90 +209,13 @@ export function PaydayPreviewContent() {
 
         {/* ── Attendance check ── */}
         <Pressable
-          style={styles.attendanceRow}
+          className="flex-row items-center justify-between bg-white rounded-[14px] border border-[#e2e8f0] px-4 py-4 elevation-1"
           onPress={() => router.push('/(tabs-lite)/ewa/attendance' as any)}
         >
-          <Text style={styles.attendanceText}>Attendance looks wrong? Check days</Text>
+          <Text className="text-[13px] font-medium text-[#1d4ed8]">Attendance looks wrong? Check days</Text>
           <Ionicons name="chevron-forward" size={16} color="#64748b" />
         </Pressable>
       </ScrollView>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f1f5f9' },
-
-  scrollContent: { paddingHorizontal: 16, paddingTop: 4, gap: 12 },
-
-  /* Hero */
-  heroCard: {
-    backgroundColor: '#1a237e',
-    borderRadius: 14,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 20,
-  },
-  heroSub:          { color: '#fff', fontSize: 13, fontWeight: '500', marginBottom: 8 },
-  heroSubBold:      { fontWeight: '700', color: '#fff' },
-  heroAmount:       { marginBottom: 8 },
-  heroRupee:        { color: '#fff', fontSize: 46, fontWeight: '900' },
-  heroAmountBracket:{ color: '#fff', fontSize: 46, fontWeight: '900' },
-  heroEstimate:     { color: '#9fa8da', fontSize: 12 },
-
-  /* Breakdown */
-  breakdownCard: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    paddingHorizontal: 16,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-  },
-  rowLeft:      { flex: 1, marginRight: 12 },
-  rowLabel:     { fontSize: 13, color: '#334155', fontWeight: '500' },
-  rowSub:       { fontSize: 11, color: '#94a3b8', marginTop: 2 },
-  rowValue:     { fontSize: 13, fontWeight: '500', color: '#0f172a' },
-  rowLabelBold: { fontSize: 14, fontWeight: '800', color: '#0f172a' },
-  rowValueBold: { fontSize: 14, fontWeight: '800', color: '#0f172a' },
-  divider:      { height: 1, backgroundColor: '#f1f5f9' },
-  dividerThick: { height: 1, backgroundColor: '#e2e8f0', marginVertical: 2 },
-
-  /* Toggle */
-  toggleCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  toggleLeft:  { flex: 1 },
-  toggleLabel: { fontSize: 14, fontWeight: '600', color: '#0f172a' },
-  toggleSub:   { fontSize: 11, color: '#94a3b8', marginTop: 3 },
-
-  /* Attendance */
-  attendanceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 2,
-  },
-  attendanceText: { fontSize: 13, fontWeight: '500', color: '#1d4ed8' },
-});

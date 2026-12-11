@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
 import { usePostRequest } from '@/hooks/api/usePostRequest';
@@ -99,28 +99,28 @@ export function EwaSyncGate({ children }: Props) {
 
   if (!employeeId || !tenantCode) {
     return (
-      <View style={styles.centered}>
+      <View className="flex-1 bg-[#0a1c63] items-center justify-center gap-3 px-8">
         <ActivityIndicator size="large" color="#2563eb" />
-        <Text style={styles.loadingText}>Loading profile…</Text>
+        <Text className="text-[14px] text-[#93c5fd] mt-1">Loading profile…</Text>
       </View>
     );
   }
 
   if (loading || (!loginLinkResult && !error)) {
     return (
-      <View style={styles.centered}>
+      <View className="flex-1 bg-[#0a1c63] items-center justify-center gap-3 px-8">
         <ActivityIndicator size="large" color="#2563eb" />
-        <Text style={styles.loadingText}>Verifying account…</Text>
+        <Text className="text-[14px] text-[#93c5fd] mt-1">Verifying account…</Text>
       </View>
     );
   }
 
   if (error || !syncDetail) {
     return (
-      <View style={styles.centered}>
+      <View className="flex-1 bg-[#0a1c63] items-center justify-center gap-3 px-8">
         <Ionicons name="alert-circle-outline" size={48} color="#ef4444" />
-        <Text style={styles.errorTitle}>Sync Details Unavailable</Text>
-        <Text style={styles.errorSub}>
+        <Text className="text-[18px] font-bold text-white text-center mt-2">Sync Details Unavailable</Text>
+        <Text className="text-[13px] text-[#94a3b8] text-center leading-5">
           {error?.message ?? 'No sync record found for your account.'}
         </Text>
       </View>
@@ -130,37 +130,38 @@ export function EwaSyncGate({ children }: Props) {
   if (loginLinkResult && !loginLinkResult.kycCompleted) {
     if (loginLinkResult.error) {
       return (
-        <View style={styles.centered}>
+        <View className="flex-1 bg-[#0a1c63] items-center justify-center gap-3 px-8">
           <Ionicons name="alert-circle-outline" size={48} color="#ef4444" />
-          <Text style={styles.errorTitle}>KYC Error</Text>
-          <Text style={styles.errorSub}>{loginLinkResult.error}</Text>
+          <Text className="text-[18px] font-bold text-white text-center mt-2">KYC Error</Text>
+          <Text className="text-[13px] text-[#94a3b8] text-center leading-5">{loginLinkResult.error}</Text>
         </View>
       );
     }
 
     return (
-      <View style={styles.screen}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>KYC Required</Text>
-          <Text style={styles.headerSub}>Complete your KYC to access EWA services</Text>
+      <View className="flex-1 bg-[#0a1c63] px-5 pt-[72px] pb-10">
+        <View className="mb-7">
+          <Text className="text-[24px] font-extrabold text-white mb-[6px]">KYC Required</Text>
+          <Text className="text-[13px] text-[#93c5fd] leading-5">Complete your KYC to access EWA services</Text>
         </View>
-        <View style={styles.card}>
-          <View style={styles.kycIconRow}>
+        <View className="bg-white rounded-[20px] p-5 gap-[10px]">
+          <View className="items-center mb-3">
             <Ionicons name="shield-checkmark-outline" size={48} color="#2563eb" />
           </View>
-          <Text style={styles.kycTitle}>Identity Verification Pending</Text>
-          <Text style={styles.kycSub}>
+          <Text className="text-[18px] font-bold text-[#0f172a] text-center mb-2">Identity Verification Pending</Text>
+          <Text className="text-[13px] text-[#64748b] text-center leading-5">
             {loginLinkResult.message || 'Your KYC is not yet completed. Please complete verification to proceed.'}
           </Text>
         </View>
         <Pressable
-          style={({ pressed }) => [styles.proceedBtn, pressed && styles.proceedBtnPressed]}
           onPress={() => {
             if (loginLinkResult.loginLink) {
               void Linking.openURL(loginLinkResult.loginLink);
             }
-          }}>
-          <Text style={styles.proceedBtnText}>Complete KYC</Text>
+          }}
+          className="mt-7 bg-[#2563eb] rounded-[14px] py-4 flex-row items-center justify-center gap-2 active:opacity-85"
+        >
+          <Text className="text-[16px] font-bold text-white">Complete KYC</Text>
           <Ionicons name="arrow-forward" size={18} color="#fff" />
         </Pressable>
       </View>
@@ -168,42 +169,9 @@ export function EwaSyncGate({ children }: Props) {
   }
 
   return (
-    <View style={styles.centered}>
+    <View className="flex-1 bg-[#0a1c63] items-center justify-center gap-3 px-8">
       <ActivityIndicator size="large" color="#2563eb" />
-      <Text style={styles.loadingText}>Redirecting…</Text>
+      <Text className="text-[14px] text-[#93c5fd] mt-1">Redirecting…</Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#0a1c63', paddingHorizontal: 20, paddingTop: 72, paddingBottom: 40 },
-  centered: { flex: 1, backgroundColor: '#0a1c63', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 32 },
-  loadingText: { fontSize: 14, color: '#93c5fd', marginTop: 4 },
-  errorTitle: { fontSize: 18, fontWeight: '700', color: '#fff', textAlign: 'center', marginTop: 8 },
-  errorSub: { fontSize: 13, color: '#94a3b8', textAlign: 'center', lineHeight: 20 },
-  header: { marginBottom: 28 },
-  headerTitle: { fontSize: 24, fontWeight: '800', color: '#fff', marginBottom: 6 },
-  headerSub: { fontSize: 13, color: '#93c5fd', lineHeight: 20 },
-  card: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 10 },
-  statusBadgeRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  statusSynced: { backgroundColor: '#dcfce7' },
-  statusPending: { backgroundColor: '#fef3c7' },
-  statusBadgeText: { fontSize: 12, fontWeight: '700' },
-  statusSyncedText: { color: '#15803d' },
-  statusPendingText: { color: '#b45309' },
-  statusFailed: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: '#fee2e2' },
-  statusFailedText: { fontSize: 12, fontWeight: '700', color: '#b91c1c' },
-  divider: { height: 1, backgroundColor: '#e2e8f0', marginVertical: 2 },
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-  infoLabel: { fontSize: 13, color: '#64748b', fontWeight: '500' },
-  infoValue: { fontSize: 13, color: '#0f172a', fontWeight: '700', flexShrink: 1, textAlign: 'right', maxWidth: '60%' },
-  failureBox: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, backgroundColor: '#fff1f2', borderRadius: 8, padding: 10, marginTop: 4 },
-  failureText: { fontSize: 12, color: '#b91c1c', flex: 1, lineHeight: 18 },
-  proceedBtn: { marginTop: 28, backgroundColor: '#2563eb', borderRadius: 14, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
-  proceedBtnPressed: { opacity: 0.85 },
-  proceedBtnText: { fontSize: 16, fontWeight: '700', color: '#fff' },
-  kycIconRow: { alignItems: 'center', marginBottom: 12 },
-  kycTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a', textAlign: 'center', marginBottom: 8 },
-  kycSub: { fontSize: 13, color: '#64748b', textAlign: 'center', lineHeight: 20 },
-});

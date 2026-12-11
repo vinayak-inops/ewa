@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 
 type Props = {
@@ -15,7 +15,7 @@ type Props = {
 function toTodayDate(hhmm: string): Date {
   const [h, m] = hhmm.split(':').map(Number);
   const d = new Date();
-  d.setHours(h, m, 0, 0);
+  d.setHours(h ?? 0, m ?? 0, 0, 0);
   return d;
 }
 
@@ -31,14 +31,12 @@ function computeProgress(punchInTime: string, shiftEnd: string): number {
   return Math.min(100, Math.max(0, ((Date.now() - start) / (end - start)) * 100));
 }
 
-/** Dashed vertical connector — simulated with small Views since RN dashed borders are unreliable */
-function DashedLine({ height }: { height: number }) {
-  const dashH = 4, gap = 3;
-  const count = Math.floor(height / (dashH + gap));
+/** Dashed vertical connector */
+function DashedLine() {
   return (
-    <View style={{ width: 2, height, alignItems: 'center', gap }}>
-      {Array.from({ length: count }).map((_, i) => (
-        <View key={i} style={{ width: 1.5, height: dashH, backgroundColor: '#c7cbd1' }} />
+    <View style={{ width: 2, height: 32, alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2 }}>
+      {Array.from({ length: 5 }).map((_, i) => (
+        <View key={i} style={{ width: 1.5, height: 4, borderRadius: 1, backgroundColor: '#d1d5db' }} />
       ))}
     </View>
   );
@@ -66,67 +64,64 @@ export function AttendanceStatusCard({
   }, [punchInTime, shiftEnd]);
 
   return (
-    <View
-      className="mx-4 mb-4 bg-white rounded-xl p-4"
-      style={{ borderWidth: 1, borderColor: '#e5e7eb' }}
-    >
-      {/* ── Header ── */}
-      <View className="flex-row justify-between items-start">
-        <View>
-          <Text style={{ fontSize: 12, color: '#9ca3af' }}>Worked so far</Text>
-          <Text style={{ fontSize: 26, fontWeight: '700', color: '#111827', letterSpacing: -0.5, marginTop: 2 }}>
-            {worked}
-          </Text>
-        </View>
+    <View className="mx-4 mb-4 bg-white rounded-2xl p-4 border border-[#e5e7eb]">
+
+      {/* ── Header: label + badge ── */}
+      <View className="flex-row justify-between items-start mb-1">
+        <Text className="text-xs text-[#9ca3af] font-medium">Worked so far</Text>
         {isOnShift && (
-          <View style={{ backgroundColor: '#dcfce7', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#15803d' }}>On shift</Text>
+          <View className="bg-[#dcfce7] rounded-full px-3 py-[3px]">
+            <Text className="text-[11px] font-semibold text-[#15803d]">On shift</Text>
           </View>
         )}
       </View>
 
+      {/* ── Big time counter ── */}
+      <Text className="text-[32px] font-bold text-[#111827] tracking-[-0.5px] mb-3">
+        {worked}
+      </Text>
+
       {/* ── Progress bar ── */}
-      <View style={{ height: 4, backgroundColor: '#e5e7eb', borderRadius: 999, marginTop: 12, marginBottom: 16, overflow: 'hidden' }}>
-        <View style={{ height: 4, width: `${progress}%` as any, backgroundColor: '#16a34a', borderRadius: 999 }} />
+      <View className="h-[3px] bg-[#e5e7eb] rounded-full mb-4 overflow-hidden">
+        <View
+          className="h-[3px] bg-[#16a34a] rounded-full"
+          style={{ width: `${progress}%` }}
+        />
       </View>
 
       {/* ── Timeline ── */}
       <View>
-        {/* Punch in row */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-          {/* Left column: dot + connector */}
-          <View style={{ alignItems: 'center', paddingTop: 3 }}>
-            <View style={{ width: 11, height: 11, borderRadius: 999, backgroundColor: '#16a34a' }} />
-            <View style={{ marginTop: 3 }}>
-              <DashedLine height={28} />
+        {/* Punch in */}
+        <View className="flex-row items-start gap-[10px]">
+          <View className="items-center pt-[2px]">
+            <View className="w-[10px] h-[10px] rounded-full bg-[#16a34a]" />
+            <View className="mt-[2px]">
+              <DashedLine />
             </View>
           </View>
 
-          {/* Right column: text */}
-          <View style={{ flex: 1, paddingBottom: 10 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 13, fontWeight: '600', color: '#111827' }}>
-                Punch in · {punchInTime}
+          <View className="flex-1 pb-[8px]">
+            <View className="flex-row justify-between items-center">
+              <Text className="text-[13px] font-semibold text-[#111827]">
+                Punch in - {punchInTime}
               </Text>
-              <Text style={{ fontSize: 11, fontWeight: '600', color: '#15803d' }}>
-                Face verified
-              </Text>
+              <View className="bg-[#dcfce7] rounded-full px-2 py-[2px]">
+                <Text className="text-[10px] font-semibold text-[#15803d]">
+                  Face verified
+                </Text>
+              </View>
             </View>
-            <Text style={{ fontSize: 11, color: '#9ca3af', marginTop: 3 }}>Area: {area}</Text>
+            <Text className="text-[11px] text-[#9ca3af] mt-[3px]">
+              Area: {area}
+            </Text>
           </View>
         </View>
 
-        {/* Punch out row */}
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-          {/* Pending dot (hollow ring) */}
-          <View style={{ paddingTop: 3 }}>
-            <View style={{
-              width: 11, height: 11, borderRadius: 999,
-              borderWidth: 1.5, borderColor: '#9ca3af', backgroundColor: '#fff',
-            }} />
-          </View>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: '#6b7280' }}>
-            Punch out · due {shiftEnd}
+        {/* Punch out */}
+        <View className="flex-row items-center gap-[10px]">
+          <View className="w-[10px] h-[10px] rounded-full border-[1.5px] border-[#9ca3af] bg-white" />
+          <Text className="text-[13px] font-medium text-[#6b7280]">
+            Punch out - due {shiftEnd}
           </Text>
         </View>
       </View>
@@ -136,23 +131,14 @@ export function AttendanceStatusCard({
         activeOpacity={0.85}
         onPress={onPunchOut ?? (() => router.push('/(tabs-lite)/attendance/face-punch' as any))}
         disabled={isPunching}
-        style={{
-          marginTop: 14,
-          backgroundColor: isPunching ? '#374151' : '#1e2235',
-          borderRadius: 8,
-          paddingVertical: 12,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-        }}
+        className={`mt-4 rounded-xl py-[13px] flex-row items-center justify-center gap-2 ${isPunching ? 'bg-[#374151]' : 'bg-[#1e2235]'}`}
       >
         <Ionicons
           name={isPunching ? 'hourglass-outline' : 'scan-outline'}
-          size={16}
+          size={17}
           color="#fff"
         />
-        <Text style={{ fontSize: 14, fontWeight: '600', color: '#fff' }}>
+        <Text className="text-[14px] font-semibold text-white tracking-[0.2px]">
           {isPunching ? 'Processing…' : 'Punch out'}
         </Text>
       </TouchableOpacity>

@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import React from 'react';
 import { Text, TouchableOpacity } from 'react-native';
 
 export function GatePassButton() {

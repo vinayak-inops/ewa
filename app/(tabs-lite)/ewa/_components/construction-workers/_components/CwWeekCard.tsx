@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 export type DayStatus = 'earned' | 'rest' | 'working' | 'upcoming';
 
@@ -20,6 +20,20 @@ const DAY_SYMBOL: Record<DayStatus, string> = {
   upcoming: '',
 };
 
+const TILE_CLASS: Record<DayStatus, string> = {
+  earned:   'bg-[#e6f4ec]',
+  rest:     'bg-[#efebe6]',
+  working:  'bg-[#f59e0b] border-2 border-[#fde3b3]',
+  upcoming: 'bg-white border-[1.5px] border-[#ebe5dd]',
+};
+
+const TILE_TEXT_CLASS: Record<DayStatus, string> = {
+  earned:   'text-[#2f8f5b]',
+  rest:     'text-[#8a8079]',
+  working:  'text-[#2b1e15]',
+  upcoming: 'text-transparent',
+};
+
 const DEFAULT_WEEK: WeekDay[] = [
   { day: 'Mon', status: 'earned' },
   { day: 'Tue', status: 'earned' },
@@ -32,20 +46,20 @@ const DEFAULT_WEEK: WeekDay[] = [
 
 export function CwWeekCard({ days = DEFAULT_WEEK, weekRangeLabel }: Props) {
   return (
-    <View style={styles.card}>
-      <View style={styles.head}>
-        <Text style={styles.title}>This week</Text>
-        <Text style={styles.range}>{weekRangeLabel}</Text>
+    <View className="bg-white border border-[#ebe5dd] rounded-[14px] p-[14px]">
+      <View className="flex-row justify-between items-baseline mb-3">
+        <Text className="text-[15px] font-bold text-[#1f1a16]">This week</Text>
+        <Text className="text-[12px] text-[#8a8079]">{weekRangeLabel}</Text>
       </View>
 
-      <View style={styles.grid}>
+      <View className="flex-row gap-[6px]">
         {days.map((d) => (
-          <View key={d.day} style={styles.col}>
-            <Text style={[styles.dayName, d.isToday && styles.dayNameToday]}>
+          <View key={d.day} className="flex-1 items-center gap-1">
+            <Text className={`text-[11px] ${d.isToday ? 'text-[#1f1a16] font-bold' : 'text-[#8a8079]'}`}>
               {d.day}
             </Text>
-            <View style={[styles.tile, tileStyle(d.status)]}>
-              <Text style={[styles.tileText, tileTextStyle(d.status)]}>
+            <View className={`w-full aspect-square rounded-lg items-center justify-center ${TILE_CLASS[d.status]}`}>
+              <Text className={`text-[15px] font-bold ${TILE_TEXT_CLASS[d.status]}`}>
                 {DAY_SYMBOL[d.status]}
               </Text>
             </View>
@@ -53,113 +67,7 @@ export function CwWeekCard({ days = DEFAULT_WEEK, weekRangeLabel }: Props) {
         ))}
       </View>
 
-      <Text style={styles.legend}>✓ wage earned · • working today · – rest day</Text>
+      <Text className="text-[11px] text-[#8a8079] mt-[10px]">✓ wage earned · • working today · – rest day</Text>
     </View>
   );
 }
-
-function tileStyle(status: DayStatus) {
-  switch (status) {
-    case 'earned':   return styles.tileEarned;
-    case 'rest':     return styles.tileRest;
-    case 'working':  return styles.tileWorking;
-    case 'upcoming': return styles.tileUpcoming;
-  }
-}
-
-function tileTextStyle(status: DayStatus) {
-  switch (status) {
-    case 'earned':  return styles.textEarned;
-    case 'rest':    return styles.textRest;
-    case 'working': return styles.textWorking;
-    default:        return {};
-  }
-}
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ebe5dd',
-    borderRadius: 14,
-    padding: 14,
-  },
-  head: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 12,
-  },
-  title: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1f1a16',
-  },
-  range: {
-    fontSize: 12,
-    color: '#8a8079',
-  },
-  grid: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  col: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-  },
-  dayName: {
-    fontSize: 11,
-    color: '#8a8079',
-  },
-  dayNameToday: {
-    color: '#1f1a16',
-    fontWeight: '700',
-  },
-  tile: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tileEarned: {
-    backgroundColor: '#e6f4ec',
-  },
-  tileRest: {
-    backgroundColor: '#efebe6',
-  },
-  tileWorking: {
-    backgroundColor: '#f59e0b',
-    shadowColor: '#fde3b3',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 0,
-    borderWidth: 2,
-    borderColor: '#fde3b3',
-  },
-  tileUpcoming: {
-    backgroundColor: '#fff',
-    borderWidth: 1.5,
-    borderColor: '#ebe5dd',
-  },
-  tileText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  textEarned: {
-    color: '#2f8f5b',
-  },
-  textRest: {
-    color: '#8a8079',
-  },
-  textWorking: {
-    color: '#2b1e15',
-  },
-  legend: {
-    fontSize: 11,
-    color: '#8a8079',
-    marginTop: 10,
-  },
-});

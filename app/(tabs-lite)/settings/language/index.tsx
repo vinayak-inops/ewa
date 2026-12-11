@@ -25,40 +25,27 @@ function LanguageOption({ lang, selected, onSelect }: {
   return (
     <Pressable
       onPress={onSelect}
-      style={({ pressed }) => ({
-        flexDirection: 'row', alignItems: 'center', gap: 14,
-        backgroundColor: selected ? '#eef7f0' : '#fff',
-        borderRadius: 12, padding: 14, paddingHorizontal: 16,
-        borderWidth: 1.5,
-        borderColor: selected ? '#1f6b3a' : 'transparent',
-        shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 6, shadowOffset: { width: 0, height: 1 },
-        elevation: selected ? 0 : 2,
-        opacity: pressed ? 0.9 : 1,
-      })}
+      className={`flex-row items-center gap-[14px] rounded-[14px] p-[14px] px-4 border active:opacity-90 ${
+        selected
+          ? 'bg-[#e7f4ec] border-[#1e7a4c]'
+          : 'bg-white border-[#e7e9ee]'
+      }`}
     >
       {/* Glyph box */}
-      <View style={{
-        width: 38, height: 38, borderRadius: 8,
-        backgroundColor: selected ? '#fff' : '#eef0f4',
-        alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      }}>
-        <Text style={{ fontSize: 16, fontWeight: '600', color: '#1d2433' }}>{lang.glyph}</Text>
+      <View className={`w-[38px] h-[38px] rounded-[8px] items-center justify-center shrink-0 ${selected ? 'bg-white' : 'bg-[#f4f6f8]'}`}>
+        <Text className="text-[16px] font-semibold text-[#1d2433]">{lang.glyph}</Text>
       </View>
 
       {/* Text */}
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 15, fontWeight: '600', color: '#1d2433' }}>{lang.native}</Text>
-        <Text style={{ fontSize: 12, color: '#2f9e5b', marginTop: 2 }}>{lang.english}</Text>
+      <View className="flex-1">
+        <Text className="text-[15px] font-semibold text-[#1d2433]">{lang.native}</Text>
+        <Text className="text-[12px] text-[#1e7a4c] mt-[2px]">{lang.english}</Text>
       </View>
 
       {/* Radio */}
-      <View style={{
-        width: 20, height: 20, borderRadius: 10,
-        borderWidth: 2, borderColor: selected ? '#1f6b3a' : '#c3c8d1',
-        alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      }}>
+      <View className={`w-5 h-5 rounded-full border-2 items-center justify-center shrink-0 ${selected ? 'border-[#1e7a4c]' : 'border-[#c3c8d1]'}`}>
         {selected && (
-          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#1f6b3a' }} />
+          <View className="w-[10px] h-[10px] rounded-full bg-[#1e7a4c]" />
         )}
       </View>
     </Pressable>
@@ -76,35 +63,34 @@ export default function LanguageScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#f1f3f6' }}>
+    <View className="flex-1 bg-[#f4f6f8]">
       <StatusBar barStyle="light-content" backgroundColor="#0f1c2d" />
 
       {/* ── Header ── */}
-      <View style={{ backgroundColor: '#0f1c2d', paddingTop: insets.top + 14, paddingBottom: 16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} style={{ padding: 4 }}>
+      <View
+        className="bg-[#0f1c2d] pb-4 px-4 flex-row items-center gap-3"
+        style={{ paddingTop: insets.top + 14 }}
+      >
+        <Pressable hitSlop={10} onPress={() => router.navigate('/(tabs-lite)/settings' as any)} className="p-1">
           <Ionicons name="arrow-back" size={20} color="#fff" />
         </Pressable>
         <View>
-          <Text style={{ fontSize: 16, fontWeight: '600', color: '#fff' }}>Language</Text>
-          <Text style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', marginTop: 2 }}>భాష · भाषा</Text>
+          <Text className="text-[16px] font-semibold text-white">Language</Text>
+          <Text className="text-[12px] text-[#a3b4cc] mt-[2px]">భాష · भाषा</Text>
         </View>
       </View>
 
       {/* ── Options ── */}
       <ScrollView
-        style={{ flex: 1 }}
+        className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 }}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={{
-          fontSize: 11, fontWeight: '600', color: '#5b6475',
-          textTransform: 'uppercase', letterSpacing: 0.8,
-          marginTop: 14, marginBottom: 10, marginHorizontal: 2,
-        }}>
+        <Text className="text-[11px] font-semibold text-[#5b6475] uppercase tracking-[0.8px] mt-[14px] mb-[10px] mx-[2px]">
           Choose app language
         </Text>
 
-        <View style={{ gap: 10 }}>
+        <View className="gap-[10px]">
           {LANGUAGES.map(lang => (
             <LanguageOption
               key={lang.code}
@@ -116,21 +102,16 @@ export default function LanguageScreen() {
         </View>
       </ScrollView>
 
-      {/* ── Sticky Apply button ── */}
-      <View style={{
-        backgroundColor: '#fff', paddingHorizontal: 16,
-        paddingTop: 14, paddingBottom: Math.max(insets.bottom, 18),
-        borderTopWidth: 1, borderTopColor: '#e3e6eb',
-      }}>
+      {/* ── Sticky apply button ── */}
+      <View
+        className="bg-white px-4 pt-[14px] border-t border-[#e7e9ee]"
+        style={{ paddingBottom: Math.max(insets.bottom, 18) }}
+      >
         <Pressable
           onPress={handleApply}
-          style={({ pressed }) => ({
-            backgroundColor: pressed ? '#17532d' : '#1f6b3a',
-            borderRadius: 10, paddingVertical: 15,
-            alignItems: 'center',
-          })}
+          className="bg-[#1e7a4c] rounded-[10px] py-[15px] items-center active:opacity-90"
         >
-          <Text style={{ fontSize: 15, fontWeight: '600', color: '#fff' }}>Apply</Text>
+          <Text className="text-[15px] font-semibold text-white">Apply</Text>
         </Pressable>
       </View>
     </View>

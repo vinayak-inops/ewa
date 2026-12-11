@@ -10,7 +10,6 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
@@ -19,9 +18,6 @@ import {
 import { useBlockedDates } from '../hooks/useBlockedDates'
 import { useLeaveIdentity } from '../hooks/useLeaveIdentity'
 import { useLeavePolicy } from '../hooks/useLeavePolicy'
-
-const FONT = 'Inter'
-const NAVY = '#13206b'
 
 // ── Calendar helpers ──────────────────────────────────────────────────────────
 
@@ -70,11 +66,11 @@ const CHIP_COLORS    = ['#1e40af','#0369a1','#0f766e','#7c3aed','#b45309','#be18
 // ── Reusable field pieces ─────────────────────────────────────────────────────
 
 function Label({ text }: { text: string }) {
-  return <Text style={s.label}>{text} <Text style={{ color: '#ef4444' }}>*</Text></Text>
+  return <Text className="text-[10px] text-[#64748b] mb-[6px] font-semibold mt-3">{text} <Text className="text-[#ef4444]">*</Text></Text>
 }
 function ErrText({ msg }: { msg?: string }) {
   if (!msg) return null
-  return <Text style={s.errText}>{msg}</Text>
+  return <Text className="mt-1 text-[11px] text-[#b91c1c]">{msg}</Text>
 }
 
 function SelectRow({ value, placeholder, onPress, error, loading }: {
@@ -85,13 +81,13 @@ function SelectRow({ value, placeholder, onPress, error, loading }: {
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.75}
-      style={[s.inputWrap, error ? s.inputError : null, { flexWrap: 'nowrap', paddingVertical: 0 }]}
+      className={`min-h-[38px] border rounded-[6px] px-[10px] flex-row items-center gap-[6px] ${error ? 'border-[#fca5a5] bg-[#fff5f5]' : 'border-[#e2e8f0] bg-[#f8fafc]'}`}
     >
-      <Text style={[s.inputText, !value && s.placeholder]} numberOfLines={1}>
+      <Text className={`flex-1 text-[13px] py-[10px] ${!value ? 'text-[#9ca3af]' : 'text-[#0f172a]'}`} numberOfLines={1}>
         {value || placeholder}
       </Text>
       {loading
-        ? <ActivityIndicator size="small" color={NAVY} />
+        ? <ActivityIndicator size="small" color="#13206b" />
         : <ChevronDown size={14} color="#9ca3af" />
       }
     </TouchableOpacity>
@@ -113,37 +109,39 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.sheetBg}>
-        <View style={s.sheet}>
-          <View style={s.sheetHandle} />
+      <View className="flex-1 bg-[#0f172a]/[0.55] justify-end">
+        <View className="bg-white rounded-t-[24px] max-h-[85%]">
+          <View className="w-10 h-1 rounded-sm bg-[#e2e8f0] self-center mt-3 mb-1" />
 
           {/* Header */}
-          <View style={s.sheetHead}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.sheetTitle}>{title}</Text>
+          <View className="flex-row items-start justify-between px-4 py-[14px] border-b border-[#f1f5f9]">
+            <View className="flex-1">
+              <Text className="text-[16px] font-extrabold text-[#0f172a]">{title}</Text>
               {!loading && (
-                <Text style={[s.muted, { marginTop: 2 }]}>
+                <Text className="text-[11px] text-[#9ca3af] mt-[2px]">
                   {filtered.length} type{filtered.length !== 1 ? 's' : ''} available
                 </Text>
               )}
             </View>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <View style={s.sheetClose}><X size={14} color="#64748b" /></View>
+              <View className="w-8 h-8 rounded-2xl bg-[#f1f5f9] items-center justify-center">
+                <X size={14} color="#64748b" />
+              </View>
             </TouchableOpacity>
           </View>
 
           {/* Search */}
-          <View style={{ paddingHorizontal: 14, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' }}>
-            <View style={s.searchWrap}>
+          <View className="px-[14px] py-[10px] border-b border-[#f1f5f9]">
+            <View className="flex-row items-center bg-[#f8fafc] rounded-[10px] border-[1.5px] border-[#e2e8f0] px-[10px] h-[42px]">
               <Search size={14} color="#9ca3af" />
               <TextInput
                 value={search} onChangeText={setSearch}
                 placeholder="Search leave types..." placeholderTextColor="#9ca3af"
-                style={{ flex: 1, marginLeft: 8, fontSize: 13, fontFamily: FONT, color: '#0f172a' }}
+                className="flex-1 ml-2 text-[13px] text-[#0f172a]"
               />
               {search.length > 0 && (
                 <TouchableOpacity onPress={() => setSearch('')} hitSlop={8}>
-                  <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}>
+                  <View className="w-[18px] h-[18px] rounded-[9px] bg-[#e2e8f0] items-center justify-center">
                     <X size={10} color="#64748b" />
                   </View>
                 </TouchableOpacity>
@@ -153,24 +151,24 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
 
           {/* Content */}
           {loading ? (
-            <View style={{ paddingVertical: 48, alignItems: 'center', gap: 10 }}>
-              <ActivityIndicator size="large" color={NAVY} />
-              <Text style={[s.muted, { fontSize: 13 }]}>Loading leave types...</Text>
+            <View className="py-12 items-center gap-[10px]">
+              <ActivityIndicator size="large" color="#13206b" />
+              <Text className="text-[13px] text-[#9ca3af]">Loading leave types...</Text>
             </View>
           ) : filtered.length === 0 ? (
-            <View style={{ paddingVertical: 48, alignItems: 'center', gap: 6 }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center', marginBottom: 4 }}>
+            <View className="py-12 items-center gap-[6px]">
+              <View className="w-11 h-11 rounded-[22px] bg-[#f1f5f9] items-center justify-center mb-1">
                 <Search size={20} color="#94a3b8" />
               </View>
-              <Text style={{ fontFamily: FONT, fontSize: 14, fontWeight: '600', color: '#374151' }}>No results found</Text>
-              <Text style={s.muted}>Try a different search term</Text>
+              <Text className="text-[14px] font-semibold text-[#374151]">No results found</Text>
+              <Text className="text-[11px] text-[#9ca3af]">Try a different search term</Text>
             </View>
           ) : (
             <FlatList
               data={filtered}
               keyExtractor={item => item.value}
               style={{ maxHeight: '80%' }}
-              ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: '#f8fafc', marginLeft: 16 }} />}
+              ItemSeparatorComponent={() => <View className="h-px bg-[#f8fafc] ml-4" />}
               renderItem={({ item, index }) => {
                 const sel = item.value === selectedValue
                 const chipColor = CHIP_COLORS[index % CHIP_COLORS.length]!
@@ -178,16 +176,16 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
                   <TouchableOpacity
                     onPress={() => { onSelect(item.value, item.label); onClose() }}
                     activeOpacity={0.7}
-                    style={[
-                      s.optRow,
-                      sel && { backgroundColor: '#eef2ff', borderLeftWidth: 3, borderLeftColor: NAVY },
-                    ]}
+                    className={`flex-row items-center gap-3 px-4 py-[13px] ${sel ? 'bg-[#eef2ff] border-l-[3px] border-l-[#13206b]' : ''}`}
                   >
-                    <View style={[s.optCodeBadge, { backgroundColor: `${chipColor}18`, borderColor: `${chipColor}40` }]}>
-                      <Text style={[s.optCodeText, { color: chipColor }]}>{item.value.slice(0, 3).toUpperCase()}</Text>
+                    <View
+                      className="rounded-[6px] border px-[6px] py-[3px] items-center justify-center min-w-[36px]"
+                      style={{ backgroundColor: `${chipColor}18`, borderColor: `${chipColor}40` }}
+                    >
+                      <Text className="text-[10px] font-black tracking-[0.4px]" style={{ color: chipColor }}>{item.value.slice(0, 3).toUpperCase()}</Text>
                     </View>
-                    <Text style={[s.optLabel, sel && { color: NAVY, fontWeight: '700' }]} numberOfLines={2}>{item.label}</Text>
-                    <View style={[s.optCheck, sel ? { backgroundColor: NAVY } : { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: '#d1d5db' }]}>
+                    <Text className={`text-[13px] flex-1 ${sel ? 'text-[#13206b] font-bold' : 'text-[#374151]'}`} numberOfLines={2}>{item.label}</Text>
+                    <View className={`w-[22px] h-[22px] rounded-[11px] items-center justify-center ${sel ? 'bg-[#13206b]' : 'bg-transparent border-[1.5px] border-[#d1d5db]'}`}>
                       {sel && <Check size={11} color="#fff" />}
                     </View>
                   </TouchableOpacity>
@@ -196,7 +194,7 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
             />
           )}
 
-          <View style={{ height: 20 }} />
+          <View className="h-5" />
         </View>
       </View>
     </Modal>
@@ -208,14 +206,11 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
 export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Props) {
   const today = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d }, [])
 
-  // Navigation
   const [step, setStep] = useState<Step>('calendar')
 
-  // Calendar state
   const [currentDate, setCurrentDate] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1))
   const [selectedDates, setSelectedDates] = useState<Date[]>([])
 
-  // Form state
   const [leaveCode, setLeaveCode]   = useState('')
   const [leaveTitle, setLeaveTitle] = useState('')
   const [showLeaveType, setShowLeaveType] = useState(false)
@@ -226,15 +221,11 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
   const [submitApiError, setSubmitApiError] = useState('')
   const [successData, setSuccessData] = useState<{ employeeID: string; dates: string; leaveCode: string } | null>(null)
 
-  // Identity — from Redux (decoded at login by StoreProvider)
   const { employeeId, tenantCode } = useLeaveIdentity()
 
   const pulseAnim = useRef(new Animated.Value(0)).current
 
-  // Leave policy options (employee deployment → filtered leave types)
   const { leaveOptions, loading: leaveLoading } = useLeavePolicy({ isOpen, tenantCode, employeeId })
-
-  // Blocked dates (existing leave + special leave applications)
   const blockedDateMap = useBlockedDates({ isOpen, tenantCode, employeeId })
 
   const { post, loading: posting } = usePostRequest<any>({
@@ -243,7 +234,6 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
     onError: (err) => setSubmitApiError(err?.message ?? 'Submission failed. Please try again.'),
   })
 
-  // Reset fully on open
   useEffect(() => {
     if (isOpen) {
       setStep('calendar')
@@ -260,7 +250,6 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
     }
   }, [isOpen])
 
-  // Success pulse animation
   useEffect(() => {
     if (step !== 'success') return
     const loop = Animated.loop(Animated.sequence([
@@ -271,7 +260,6 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
     return () => loop.stop()
   }, [step])
 
-  // Pre-select first leave option on step change to form
   useEffect(() => {
     if (step === 'form' && !leaveCode && leaveOptions.length > 0) {
       setLeaveCode(leaveOptions[0]!.leaveCode)
@@ -368,57 +356,71 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
 
     return (
       <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-        <View style={s.screen}>
+        <View className="flex-1 bg-[#f8fafc]">
           <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-            <View style={[s.frame, { alignItems: 'center', justifyContent: 'center', paddingTop: 72 }]}>
+            <View className="flex-1 px-[14px] pt-[72px] pb-6 items-center justify-center">
 
-              <Animated.View pointerEvents="none" style={[s.bgOrb, { opacity: rippleOpacity, transform: [{ scale: rippleScale }] }]} />
+              <Animated.View
+                pointerEvents="none"
+                className="absolute w-[220px] h-[220px] rounded-[110px] bg-[#bbf7d0] self-center"
+                style={{ top: '20%' as any, opacity: rippleOpacity, transform: [{ scale: rippleScale }] }}
+              />
 
-              <View style={s.iconShell}>
-                <Animated.View pointerEvents="none" style={[s.iconRipple, { opacity: rippleOpacity, transform: [{ scale: rippleScale }] }]} />
+              <View
+                className="w-[110px] h-[110px] rounded-[55px] bg-[#16a34a] items-center justify-center mb-5 overflow-visible"
+                style={{ shadowColor: '#16a34a', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 }}
+              >
+                <Animated.View
+                  pointerEvents="none"
+                  className="absolute w-[152px] h-[152px] rounded-[76px] bg-[#86efac]"
+                  style={{ opacity: rippleOpacity, transform: [{ scale: rippleScale }] }}
+                />
                 <Ionicons name="checkmark" size={42} color="#fff" />
               </View>
 
-              <Text style={s.successTitle}>Request Submitted</Text>
-              <Text style={s.successSub}>
+              <Text className="text-2xl font-extrabold text-[#0f172a] text-center mb-2">Request Submitted</Text>
+              <Text className="text-[13px] text-[#64748b] text-center leading-5 px-[22px] mb-1">
                 Your time away request has been submitted successfully and is now pending approval.
               </Text>
 
-              <View style={s.successCard}>
-                <View style={s.successRefRow}>
-                  <View style={s.successRefIcon}>
+              <View
+                className="w-full mt-6 rounded-[20px] border border-[#dbeafe] bg-white p-4"
+                style={{ shadowColor: '#0f172a', shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 }}
+              >
+                <View className="flex-row items-center pb-[14px] border-b border-[#e2e8f0]">
+                  <View className="w-[34px] h-[34px] rounded-[17px] bg-[#dbeafe] items-center justify-center mr-[10px]">
                     <Ionicons name="document-text-outline" size={16} color="#2563eb" />
                   </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.successRefLabel}>Employee ID</Text>
-                    <Text style={s.successRefValue}>{successData?.employeeID || '—'}</Text>
+                  <View className="flex-1">
+                    <Text className="text-[11px] font-bold text-[#64748b] uppercase tracking-[0.4px]">Employee ID</Text>
+                    <Text className="mt-[2px] text-[14px] font-extrabold text-[#0f172a]">{successData?.employeeID || '—'}</Text>
                   </View>
                 </View>
-                <View style={s.successGrid}>
-                  <View style={s.successGridItem}>
-                    <Text style={s.successGridLabel}>Date(s)</Text>
-                    <Text style={s.successGridValue}>{successData?.dates || '—'}</Text>
+                <View className="flex-row flex-wrap mt-[14px] gap-y-[14px]">
+                  <View className="w-1/2 pr-3">
+                    <Text className="text-[11px] text-[#94a3b8] mb-1">Date(s)</Text>
+                    <Text className="text-[13px] font-bold text-[#0f172a]">{successData?.dates || '—'}</Text>
                   </View>
-                  <View style={s.successGridItem}>
-                    <Text style={s.successGridLabel}>Days</Text>
-                    <Text style={s.successGridValue}>{sorted.length}</Text>
+                  <View className="w-1/2 pr-3">
+                    <Text className="text-[11px] text-[#94a3b8] mb-1">Days</Text>
+                    <Text className="text-[13px] font-bold text-[#0f172a]">{sorted.length}</Text>
                   </View>
-                  <View style={s.successGridItem}>
-                    <Text style={s.successGridLabel}>Leave Type</Text>
-                    <Text style={s.successGridValue}>{successData?.leaveCode || '—'}</Text>
+                  <View className="w-1/2 pr-3">
+                    <Text className="text-[11px] text-[#94a3b8] mb-1">Leave Type</Text>
+                    <Text className="text-[13px] font-bold text-[#0f172a]">{successData?.leaveCode || '—'}</Text>
                   </View>
-                  <View style={s.successGridItem}>
-                    <Text style={s.successGridLabel}>Status</Text>
-                    <Text style={[s.successGridValue, { color: '#2563eb' }]}>Initiated</Text>
+                  <View className="w-1/2 pr-3">
+                    <Text className="text-[11px] text-[#94a3b8] mb-1">Status</Text>
+                    <Text className="text-[13px] font-bold text-[#2563eb]">Initiated</Text>
                   </View>
                 </View>
               </View>
 
               <TouchableOpacity
-                style={[s.btn, { marginTop: 20, width: '100%' }]}
+                className="mt-5 w-full h-11 rounded-[6px] bg-[#13206b] items-center justify-center flex-row"
                 onPress={() => { onSuccess?.(); handleClose() }}
               >
-                <Text style={s.btnText}>Back to Applications</Text>
+                <Text className="text-white text-[15px] font-bold">Back to Applications</Text>
               </TouchableOpacity>
 
             </View>
@@ -435,49 +437,48 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
 
     return (
       <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setStep('calendar')}>
-        <View style={s.screen}>
+        <View className="flex-1 bg-[#f8fafc]">
           <ScrollView
-            style={{ flex: 1 }}
+            className="flex-1"
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingBottom: 32 }}
           >
-            <View style={s.frame}>
+            <View className="flex-1 px-[14px] pt-[58px] pb-6">
 
               {/* Top row */}
-              <View style={s.topRow}>
-                <View style={s.leftGroup}>
-                  <Pressable onPress={() => setStep('calendar')} hitSlop={8} style={s.backBtn}>
+              <View className="flex-row justify-between items-center">
+                <View className="flex-row items-center gap-2">
+                  <Pressable onPress={() => setStep('calendar')} hitSlop={8} className="w-[30px] h-[30px] rounded-[15px] items-center justify-center bg-[#e2e8f0]">
                     <X size={16} color="#0f172a" />
                   </Pressable>
-                  <Text style={s.greeting}>Time Away</Text>
+                  <Text className="text-[#0f172a] text-[20px] font-bold">Time Away</Text>
                 </View>
               </View>
 
               {/* Title row */}
-              <View style={s.titleRow}>
-                <Text style={s.titleLabel}>New Application</Text>
-                <View style={s.badge}>
-                  <Text style={s.badgeText}>Time Away</Text>
+              <View className="mt-6 flex-row items-center justify-between">
+                <Text className="text-[18px] font-semibold text-[#0f172a]">New Application</Text>
+                <View className="rounded-[999px] bg-[#13206b] px-[10px] py-[5px]">
+                  <Text className="text-[12px] font-bold text-white">Time Away</Text>
                 </View>
               </View>
 
               {/* ── Main card ── */}
-              <View style={s.card}>
-                <Text style={s.cardTitle}>Fill in the details below</Text>
-                <Text style={s.cardSub}>Select your leave type, duration, and add remarks to submit your time away request.</Text>
+              <View className="mt-4 rounded-2xl border border-[#e2e8f0] bg-white p-[14px]">
+                <Text className="text-[18px] font-bold text-[#0f172a] text-center">Fill in the details below</Text>
+                <Text className="mt-[6px] text-[12px] text-[#64748b] text-center leading-4 px-2">Select your leave type, duration, and add remarks to submit your time away request.</Text>
 
-                <View style={s.separator} />
+                <View className="h-px bg-[#e2e8f0] mt-[14px] mb-1" />
 
                 {/* Selected Dates */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, marginBottom: 8 }}>
-                  <Text style={[s.label, { marginTop: 0, marginBottom: 0 }]}>Selected Dates <Text style={{ color: '#ef4444' }}>*</Text></Text>
-                  <View style={s.dayCountBadge}>
-                    <Ionicons name="checkmark-circle" size={11} color={NAVY} />
-                    <Text style={s.dayCountText}>{sorted.length} day{sorted.length !== 1 ? 's' : ''}</Text>
+                <View className="flex-row items-center justify-between mt-3 mb-2">
+                  <Text className="text-[10px] text-[#64748b] font-semibold">Selected Dates <Text className="text-[#ef4444]">*</Text></Text>
+                  <View className="flex-row items-center gap-1 bg-[#eef2ff] rounded-[999px] px-[10px] py-1">
+                    <Ionicons name="checkmark-circle" size={11} color="#13206b" />
+                    <Text className="text-[11px] font-bold text-[#13206b]">{sorted.length} day{sorted.length !== 1 ? 's' : ''}</Text>
                   </View>
                 </View>
-
 
                 {/* Individual date cards */}
                 <ScrollView
@@ -486,13 +487,13 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
                   contentContainerStyle={{ gap: 8, paddingVertical: 4 }}
                 >
                   {sorted.map((d, i) => (
-                    <View key={i} style={s.dateChip}>
-                      <View style={s.dateChipTop}>
-                        <Text style={s.dateChipWeekday}>{WEEK_DAYS[d.getDay()]}</Text>
+                    <View key={i} className="rounded-[10px] overflow-hidden border border-[#c7d2fe] min-w-[58px] items-center">
+                      <View className="w-full bg-[#13206b] items-center py-[5px]">
+                        <Text className="text-[9px] font-black text-[#a5b4fc] tracking-[0.8px]">{WEEK_DAYS[d.getDay()]}</Text>
                       </View>
-                      <View style={s.dateChipBody}>
-                        <Text style={s.dateChipDay}>{String(d.getDate()).padStart(2, '0')}</Text>
-                        <Text style={s.dateChipMonthYear}>{MONTH_ABBREV[d.getMonth()]} {d.getFullYear()}</Text>
+                      <View className="bg-[#f0f4ff] items-center py-2 px-[6px] w-full">
+                        <Text className="text-[22px] font-black text-[#13206b] leading-6">{String(d.getDate()).padStart(2, '0')}</Text>
+                        <Text className="text-[9px] font-semibold text-[#64748b] mt-[2px] tracking-[0.3px]">{MONTH_ABBREV[d.getMonth()]} {d.getFullYear()}</Text>
                       </View>
                     </View>
                   ))}
@@ -510,17 +511,17 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
                 <ErrText msg={errors.leaveCode} />
 
                 {/* Duration */}
-                <Text style={s.label}>Duration <Text style={{ color: '#ef4444' }}>*</Text></Text>
-                <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+                <Text className="text-[10px] text-[#64748b] mb-[6px] font-semibold mt-3">Duration <Text className="text-[#ef4444]">*</Text></Text>
+                <View className="flex-row gap-[10px] mt-1">
                   {DURATIONS.map(d => {
                     const active = duration === d.value
                     return (
                       <TouchableOpacity
                         key={d.value}
                         onPress={() => setDuration(d.value)}
-                        style={[s.toggleBtn, active && s.toggleActive, { flex: 1 }]}
+                        className={`flex-1 h-[38px] rounded-[6px] border items-center justify-center py-1 ${active ? 'border-[#13206b] bg-[#eef2ff]' : 'border-[#e2e8f0] bg-[#f8fafc]'}`}
                       >
-                        <Text style={[s.toggleText, active && s.toggleTextActive]}>{d.label}</Text>
+                        <Text className={`text-[12px] ${active ? 'font-bold text-[#13206b]' : 'font-semibold text-[#64748b]'}`}>{d.label}</Text>
                       </TouchableOpacity>
                     )
                   })}
@@ -545,11 +546,11 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
                   multiline
                   numberOfLines={4}
                   textAlignVertical="top"
-                  style={[s.textArea, errors.remarks ? s.inputError : null]}
+                  className={`mt-1 min-h-[96px] border rounded-[6px] px-[10px] py-[10px] text-[13px] text-[#0f172a] ${errors.remarks ? 'border-[#fca5a5] bg-[#fff5f5]' : 'border-[#e2e8f0] bg-[#f8fafc]'}`}
                 />
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
+                <View className="flex-row justify-between mt-1">
                   <ErrText msg={errors.remarks} />
-                  <Text style={[s.muted, { fontSize: 10, marginLeft: 'auto', color: remarks.length > 500 ? '#ef4444' : '#9ca3af' }]}>
+                  <Text className={`text-[10px] ml-auto ${remarks.length > 500 ? 'text-[#ef4444]' : 'text-[#9ca3af]'}`}>
                     {remarks.length}/500
                   </Text>
                 </View>
@@ -557,40 +558,40 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
 
               {/* API error */}
               {!!submitApiError && (
-                <View style={s.errBox}>
-                  <Text style={s.errBoxTitle}>{submitApiError}</Text>
+                <View className="mt-3 bg-[#fff5f5] border border-[#fecaca] rounded-[10px] p-3">
+                  <Text className="text-[12px] font-bold text-[#dc2626] mb-1">{submitApiError}</Text>
                 </View>
               )}
 
               {/* Validation error summary */}
               {hasErrors && (
-                <View style={s.errBox}>
-                  <Text style={s.errBoxTitle}>Please fix the errors above before submitting.</Text>
+                <View className="mt-3 bg-[#fff5f5] border border-[#fecaca] rounded-[10px] p-3">
+                  <Text className="text-[12px] font-bold text-[#dc2626] mb-1">Please fix the errors above before submitting.</Text>
                   {Object.entries(errors).filter(([, v]) => Boolean(v)).map(([k, v]) => (
-                    <Text key={k} style={s.errBoxItem}>• {v}</Text>
+                    <Text key={k} className="text-[11px] text-[#b91c1c] ml-[6px] mb-[2px]">• {v}</Text>
                   ))}
                 </View>
               )}
 
               {/* Note */}
-              <Text style={s.note}>
+              <Text className="mt-5 text-[10px] text-[#64748b] text-center leading-[14px] px-3">
                 Ensure all details are correct before submitting. Once submitted, the request will be sent for approval.
               </Text>
 
               {/* Submit */}
               <TouchableOpacity
-                style={[s.btn, posting && s.btnDisabled]}
+                className={`mt-3 h-11 rounded-[6px] bg-[#13206b] items-center justify-center flex-row ${posting ? 'opacity-70' : ''}`}
                 onPress={handleSubmit}
                 disabled={posting}
               >
                 {posting
-                  ? <><ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} /><Text style={s.btnText}>Submitting...</Text></>
-                  : <Text style={s.btnText}>Submit Time Away Request</Text>
+                  ? <><ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} /><Text className="text-white text-[15px] font-bold">Submitting...</Text></>
+                  : <Text className="text-white text-[15px] font-bold">Submit Time Away Request</Text>
                 }
               </TouchableOpacity>
 
-              <TouchableOpacity onPress={() => setStep('calendar')} style={{ alignItems: 'center', marginTop: 14 }}>
-                <Text style={s.cancelLink}>← Back to Calendar</Text>
+              <TouchableOpacity onPress={() => setStep('calendar')} className="items-center mt-[14px]">
+                <Text className="text-[12px] text-[#64748b]">← Back to Calendar</Text>
               </TouchableOpacity>
 
             </View>
@@ -618,24 +619,24 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
 
   return (
     <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <View style={s.screen}>
+      <View className="flex-1 bg-[#f8fafc]">
 
         {/* Top row */}
-        <View style={{ paddingTop: 58, paddingHorizontal: 14, paddingBottom: 12 }}>
-          <View style={s.topRow}>
-            <View style={s.leftGroup}>
-              <Pressable onPress={handleClose} hitSlop={8} style={s.backBtn}>
+        <View className="pt-[58px] px-[14px] pb-3">
+          <View className="flex-row justify-between items-center">
+            <View className="flex-row items-center gap-2">
+              <Pressable onPress={handleClose} hitSlop={8} className="w-[30px] h-[30px] rounded-[15px] items-center justify-center bg-[#e2e8f0]">
                 <X size={16} color="#0f172a" />
               </Pressable>
-              <Text style={s.greeting}>Time Away</Text>
+              <Text className="text-[#0f172a] text-[20px] font-bold">Time Away</Text>
             </View>
           </View>
 
           {/* Title row */}
-          <View style={s.titleRow}>
-            <Text style={s.titleLabel}>Select Dates</Text>
-            <View style={s.badge}>
-              <Text style={s.badgeText}>Time Away</Text>
+          <View className="mt-6 flex-row items-center justify-between">
+            <Text className="text-[18px] font-semibold text-[#0f172a]">Select Dates</Text>
+            <View className="rounded-[999px] bg-[#13206b] px-[10px] py-[5px]">
+              <Text className="text-[12px] font-bold text-white">Time Away</Text>
             </View>
           </View>
         </View>
@@ -644,12 +645,19 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
 
           {/* Leave type chips */}
           {leaveOptions.length > 0 && (
-            <View style={{ marginTop: 14 }}>
-              <Text style={s.sectionLabel}>LEAVE TYPES</Text>
+            <View className="mt-[14px]">
+              <Text className="text-[10px] font-bold text-[#94a3b8] tracking-[0.6px] mb-2">LEAVE TYPES</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 4 }}>
                 {leaveOptions.map((opt, i) => (
-                  <View key={opt.leaveCode} style={[s.balanceChip, { backgroundColor: `${BALANCE_COLORS[i % BALANCE_COLORS.length]}15` }]}>
-                    <Text style={[s.balanceChipCode, { color: BALANCE_COLORS[i % BALANCE_COLORS.length] }]}>{opt.leaveTitle}</Text>
+                  <View
+                    key={opt.leaveCode}
+                    className="rounded-[12px] px-[14px] py-[10px] items-center min-w-[72px]"
+                    style={{ backgroundColor: `${BALANCE_COLORS[i % BALANCE_COLORS.length]}15` }}
+                  >
+                    <Text
+                      className="text-[10px] font-bold mt-[1px]"
+                      style={{ color: BALANCE_COLORS[i % BALANCE_COLORS.length] }}
+                    >{opt.leaveTitle}</Text>
                   </View>
                 ))}
               </ScrollView>
@@ -669,37 +677,40 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
             }
 
             return (
-              <View style={s.calCard}>
+              <View
+                className="mt-[14px] rounded-[20px] bg-white overflow-hidden"
+                style={{ shadowColor: '#0f172a', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}
+              >
                 {/* Month navigation */}
-                <View style={s.calMonthNav}>
-                  <TouchableOpacity onPress={() => navigate('prev')} style={s.calNavBtn} hitSlop={12}>
-                    <Ionicons name="chevron-back" size={18} color={NAVY} />
+                <View className="flex-row items-center justify-between px-4 py-[14px] border-b border-[#f1f5f9]">
+                  <TouchableOpacity onPress={() => navigate('prev')} className="w-[34px] h-[34px] rounded-[10px] bg-[#f1f5f9] items-center justify-center" hitSlop={12}>
+                    <Ionicons name="chevron-back" size={18} color="#13206b" />
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => setCurrentDate(new Date(today.getFullYear(), today.getMonth(), 1))}
-                    style={s.calMonthLabelWrap}
+                    className="items-center"
                   >
-                    <Text style={s.calMonthLabel}>{CAL_MONTHS[m]}</Text>
-                    <Text style={s.calYearLabel}>{y}</Text>
+                    <Text className="text-[16px] font-extrabold text-[#0f172a]">{CAL_MONTHS[m]}</Text>
+                    <Text className="text-[11px] text-[#94a3b8] font-semibold mt-[1px]">{y}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => navigate('next')} style={s.calNavBtn} hitSlop={12}>
-                    <Ionicons name="chevron-forward" size={18} color={NAVY} />
+                  <TouchableOpacity onPress={() => navigate('next')} className="w-[34px] h-[34px] rounded-[10px] bg-[#f1f5f9] items-center justify-center" hitSlop={12}>
+                    <Ionicons name="chevron-forward" size={18} color="#13206b" />
                   </TouchableOpacity>
                 </View>
 
                 {/* Day headers */}
-                <View style={s.calDayHeaders}>
+                <View className="flex-row px-[10px] py-2 bg-[#f8fafc]">
                   {CAL_DAYS.map(d => (
-                    <View key={d} style={s.calDayHeaderCell}>
-                      <Text style={s.calDayHeaderText}>{d}</Text>
+                    <View key={d} className="flex-1 items-center">
+                      <Text className="text-[11px] font-bold text-[#94a3b8]">{d}</Text>
                     </View>
                   ))}
                 </View>
 
                 {/* Day cells */}
-                <View style={s.calGrid}>
+                <View className="flex-row flex-wrap px-[10px] py-[6px]">
                   {cells.map((iso, idx) => {
-                    if (!iso) return <View key={`e-${idx}`} style={s.calCell} />
+                    if (!iso) return <View key={`e-${idx}`} style={{ width: `${100/7}%` as any }} className="items-center py-[3px]" />
                     const dayNum   = parseInt(iso.split('-')[2]!, 10)
                     const pastDay  = iso < todayIso
                     const appState = blockedDateMap[iso]
@@ -709,32 +720,34 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
                     const stateColor = appState ? (STATE_COLOR[appState] ?? '#6b7280') : undefined
 
                     return (
-                      <View key={iso} style={s.calCell}>
+                      <View key={iso} style={{ width: `${100/7}%` as any }} className="items-center py-[3px]">
                         <TouchableOpacity
                           onPress={() => toggleDate(iso)}
                           disabled={pastDay || blocked}
                           activeOpacity={0.65}
+                          className="w-[34px] h-[34px] rounded-[17px] items-center justify-center"
                           style={[
-                            s.calDayBtn,
-                            selected  && s.calDayBtnSelected,
-                            isToday && !selected && s.calDayBtnToday,
-                            blocked && { backgroundColor: `${stateColor}18`, borderWidth: 1, borderColor: `${stateColor}40` },
-                            pastDay   && { opacity: 0.25 },
+                            selected  ? { backgroundColor: '#13206b', shadowColor: '#13206b', shadowOpacity: 0.4, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 } : null,
+                            isToday && !selected ? { backgroundColor: '#e0e7ff' } : null,
+                            blocked ? { backgroundColor: `${stateColor}18`, borderWidth: 1, borderColor: `${stateColor}40` } : null,
+                            pastDay ? { opacity: 0.25 } : null,
                           ]}
                         >
-                          <Text style={[
-                            s.calDayNum,
-                            selected  && s.calDayNumSelected,
-                            isToday && !selected && { color: NAVY, fontWeight: '700' },
-                            blocked && { color: stateColor, fontWeight: '700' },
-                          ]}>
+                          <Text
+                            className="text-[12px] font-medium text-[#374151]"
+                            style={[
+                              selected ? { color: '#fff', fontWeight: '800' } : null,
+                              isToday && !selected ? { color: '#13206b', fontWeight: '700' } : null,
+                              blocked ? { color: stateColor, fontWeight: '700' } : null,
+                            ]}
+                          >
                             {dayNum}
                           </Text>
                           {blocked && stateColor && (
-                            <View style={[s.calDayDot, { backgroundColor: stateColor }]} />
+                            <View className="w-1 h-1 rounded-sm mt-[1px]" style={{ backgroundColor: stateColor }} />
                           )}
                           {isToday && !selected && !blocked && (
-                            <View style={[s.calDayDot, { backgroundColor: NAVY }]} />
+                            <View className="w-1 h-1 rounded-sm mt-[1px] bg-[#13206b]" />
                           )}
                         </TouchableOpacity>
                       </View>
@@ -743,16 +756,16 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
                 </View>
 
                 {/* Legend */}
-                <View style={s.calLegend}>
+                <View className="flex-row flex-wrap gap-3 px-4 py-3 border-t border-[#f1f5f9]">
                   {[
-                    { color: NAVY,      label: 'Selected' },
+                    { color: '#13206b', label: 'Selected' },
                     { color: '#f59e0b', label: 'Pending' },
                     { color: '#16a34a', label: 'Approved' },
                     { color: '#3b82f6', label: 'Processing' },
                   ].map(l => (
-                    <View key={l.label} style={s.calLegendItem}>
-                      <View style={[s.calLegendDot, { backgroundColor: l.color }]} />
-                      <Text style={s.calLegendText}>{l.label}</Text>
+                    <View key={l.label} className="flex-row items-center gap-[5px]">
+                      <View className="w-[10px] h-[10px] rounded-[5px]" style={{ backgroundColor: l.color }} />
+                      <Text className="text-[10px] text-[#64748b] font-semibold">{l.label}</Text>
                     </View>
                   ))}
                 </View>
@@ -762,15 +775,15 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
 
           {/* Selected dates summary */}
           {selectedDates.length > 0 && (
-            <View style={[s.card, { marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
-              <View style={{ flex: 1 }}>
-                <Text style={s.label}>SELECTED</Text>
-                <Text style={{ fontFamily: FONT, fontSize: 13, fontWeight: '700', color: NAVY }}>
+            <View className="mt-3 rounded-2xl border border-[#e2e8f0] bg-white p-[14px] flex-row items-center gap-3">
+              <View className="flex-1">
+                <Text className="text-[10px] text-[#64748b] mb-[6px] font-semibold mt-3">SELECTED</Text>
+                <Text className="text-[13px] font-bold text-[#13206b]">
                   {selectedDates.length} day{selectedDates.length !== 1 ? 's' : ''}
                 </Text>
               </View>
-              <TouchableOpacity onPress={() => setSelectedDates([])} style={{ padding: 6 }}>
-                <Text style={{ fontFamily: FONT, fontSize: 11, color: '#ef4444', fontWeight: '600' }}>Clear All</Text>
+              <TouchableOpacity onPress={() => setSelectedDates([])} className="p-[6px]">
+                <Text className="text-[11px] text-[#ef4444] font-semibold">Clear All</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -779,13 +792,13 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
 
         {/* Continue button */}
         {selectedDates.length > 0 && (
-          <View style={s.bottomBar}>
+          <View className="absolute bottom-0 left-0 right-0 px-[14px] py-[14px] bg-white border-t border-[#e2e8f0]">
             <TouchableOpacity
               onPress={() => setStep('form')}
-              style={s.btn}
+              className="mt-3 h-11 rounded-[6px] bg-[#13206b] items-center justify-center flex-row"
               activeOpacity={0.85}
             >
-              <Text style={s.btnText}>
+              <Text className="text-white text-[15px] font-bold">
                 Continue with {selectedDates.length} Day{selectedDates.length !== 1 ? 's' : ''} →
               </Text>
             </TouchableOpacity>
@@ -796,164 +809,3 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
     </Modal>
   )
 }
-
-// ── Styles ────────────────────────────────────────────────────────────────────
-
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f8fafc' },
-  frame:  { flex: 1, paddingHorizontal: 14, paddingTop: 58, paddingBottom: 24 },
-
-  // Top row — identical to ShiftChangeFormPopup
-  topRow:    { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  leftGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  backBtn:   { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e2e8f0' },
-  greeting:  { fontFamily: FONT, color: '#0f172a', fontSize: 20, fontWeight: '700' },
-
-  // Title row — identical to ShiftChangeFormPopup
-  titleRow:   { marginTop: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  titleLabel: { fontFamily: FONT, fontSize: 18, fontWeight: '600', color: '#0f172a' },
-  badge:      { borderRadius: 999, backgroundColor: NAVY, paddingHorizontal: 10, paddingVertical: 5 },
-  badgeText:  { fontFamily: FONT, fontSize: 12, fontWeight: '700', color: '#fff' },
-
-  // Card — identical to ShiftChangeFormPopup
-  card:     { marginTop: 16, borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#fff', padding: 14 },
-  cardTitle:{ fontFamily: FONT, fontSize: 18, fontWeight: '700', color: '#0f172a', textAlign: 'center' },
-  cardSub:  { fontFamily: FONT, marginTop: 6, fontSize: 12, color: '#64748b', textAlign: 'center', lineHeight: 16, paddingHorizontal: 8 },
-  separator:{ height: 1, backgroundColor: '#e2e8f0', marginTop: 14, marginBottom: 4 },
-
-  // Labels + inputs — identical to ShiftChangeFormPopup
-  label: { fontFamily: FONT, fontSize: 10, color: '#64748b', marginBottom: 6, fontWeight: '600', marginTop: 12 },
-  inputWrap: {
-    minHeight: 38, borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 6,
-    backgroundColor: '#f8fafc', paddingHorizontal: 10,
-    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6,
-  },
-  inputError: { borderColor: '#fca5a5', backgroundColor: '#fff5f5' },
-  inputText:  { fontFamily: FONT, flex: 1, fontSize: 13, color: '#0f172a', paddingVertical: 10 },
-  placeholder:{ color: '#9ca3af' },
-  textArea: {
-    fontFamily: FONT, minHeight: 96, borderWidth: 1, borderColor: '#e2e8f0',
-    borderRadius: 6, backgroundColor: '#f8fafc', paddingHorizontal: 10,
-    paddingVertical: 10, fontSize: 13, color: '#0f172a', marginTop: 4,
-  },
-  errText: { fontFamily: FONT, marginTop: 4, fontSize: 11, color: '#b91c1c' },
-
-  // Toggle buttons — identical to ShiftChangeFormPopup
-  toggleBtn: {
-    height: 38, borderRadius: 6, borderWidth: 1, borderColor: '#e2e8f0',
-    alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc', paddingVertical: 4,
-  },
-  toggleActive:     { borderColor: NAVY, backgroundColor: '#eef2ff' },
-  toggleText:       { fontFamily: FONT, fontSize: 12, fontWeight: '600', color: '#64748b' },
-  toggleTextActive: { color: NAVY, fontWeight: '700' },
-
-  // Error box — identical to ShiftChangeFormPopup
-  errBox:      { marginTop: 12, backgroundColor: '#fff5f5', borderWidth: 1, borderColor: '#fecaca', borderRadius: 10, padding: 12 },
-  errBoxTitle: { fontFamily: FONT, fontSize: 12, fontWeight: '700', color: '#dc2626', marginBottom: 4 },
-  errBoxItem:  { fontFamily: FONT, fontSize: 11, color: '#b91c1c', marginLeft: 6, marginBottom: 2 },
-
-  // Note + button — identical to ShiftChangeFormPopup
-  note:        { fontFamily: FONT, marginTop: 20, fontSize: 10, color: '#64748b', textAlign: 'center', lineHeight: 14, paddingHorizontal: 12 },
-  btn:         { marginTop: 12, height: 44, borderRadius: 6, backgroundColor: NAVY, alignItems: 'center', justifyContent: 'center', flexDirection: 'row' },
-  btnDisabled: { opacity: 0.7 },
-  btnText:     { fontFamily: FONT, color: '#fff', fontSize: 15, fontWeight: '700' },
-  cancelLink:  { fontFamily: FONT, fontSize: 12, color: '#64748b' },
-
-  // Success screen — identical to ShiftChangeFormPopup
-  bgOrb:           { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: '#bbf7d0', top: '20%', alignSelf: 'center' },
-  iconShell:       { width: 110, height: 110, borderRadius: 55, backgroundColor: '#16a34a', alignItems: 'center', justifyContent: 'center', marginBottom: 20, shadowColor: '#16a34a', shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6, overflow: 'visible' },
-  iconRipple:      { position: 'absolute', width: 152, height: 152, borderRadius: 76, backgroundColor: '#86efac' },
-  successTitle:    { fontFamily: FONT, fontSize: 24, fontWeight: '800', color: '#0f172a', textAlign: 'center', marginBottom: 8 },
-  successSub:      { fontFamily: FONT, fontSize: 13, color: '#64748b', textAlign: 'center', lineHeight: 20, paddingHorizontal: 22, marginBottom: 4 },
-  successCard:     { width: '100%', marginTop: 24, borderRadius: 20, borderWidth: 1, borderColor: '#dbeafe', backgroundColor: '#fff', padding: 16, shadowColor: '#0f172a', shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  successRefRow:   { flexDirection: 'row', alignItems: 'center', paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
-  successRefIcon:  { width: 34, height: 34, borderRadius: 17, backgroundColor: '#dbeafe', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  successRefLabel: { fontFamily: FONT, fontSize: 11, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.4 },
-  successRefValue: { fontFamily: FONT, marginTop: 2, fontSize: 14, fontWeight: '800', color: '#0f172a' },
-  successGrid:     { flexDirection: 'row', flexWrap: 'wrap', marginTop: 14, rowGap: 14 },
-  successGridItem: { width: '50%', paddingRight: 12 },
-  successGridLabel:{ fontFamily: FONT, fontSize: 11, color: '#94a3b8', marginBottom: 4 },
-  successGridValue:{ fontFamily: FONT, fontSize: 13, fontWeight: '700', color: '#0f172a' },
-
-  // Section label + balance chips
-  sectionLabel: { fontFamily: FONT, fontSize: 10, fontWeight: '700', color: '#94a3b8', letterSpacing: 0.6, marginBottom: 8 },
-  balanceChip:      { borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center', minWidth: 72 },
-  balanceChipValue: { fontSize: 15, fontWeight: '800', fontFamily: FONT },
-  balanceChipCode:  { fontSize: 10, fontWeight: '700', marginTop: 1, fontFamily: FONT },
-  balanceChipUnit:  { fontSize: 9, fontFamily: FONT },
-
-  // Calendar card
-  calCard:       { marginTop: 14, borderRadius: 20, backgroundColor: '#fff', shadowColor: '#0f172a', shadowOpacity: 0.07, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 3, overflow: 'hidden' },
-  calMonthNav:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  calNavBtn:     { width: 34, height: 34, borderRadius: 10, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
-  calMonthLabelWrap: { alignItems: 'center' },
-  calMonthLabel: { fontFamily: FONT, fontSize: 16, fontWeight: '800', color: '#0f172a' },
-  calYearLabel:  { fontFamily: FONT, fontSize: 11, color: '#94a3b8', fontWeight: '600', marginTop: 1 },
-
-  calDayHeaders:    { flexDirection: 'row', paddingHorizontal: 10, paddingVertical: 8, backgroundColor: '#f8fafc' },
-  calDayHeaderCell: { flex: 1, alignItems: 'center' },
-  calDayHeaderText: { fontFamily: FONT, fontSize: 11, fontWeight: '700', color: '#94a3b8' },
-
-  calGrid:           { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10, paddingVertical: 6 },
-  calCell:           { width: `${100/7}%` as any, alignItems: 'center', paddingVertical: 3 },
-  calDayBtn:         { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
-  calDayBtnSelected: { backgroundColor: NAVY, shadowColor: NAVY, shadowOpacity: 0.4, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
-  calDayBtnToday:    { backgroundColor: '#e0e7ff' },
-  calDayNum:         { fontFamily: FONT, fontSize: 12, color: '#374151', fontWeight: '500' },
-  calDayNumSelected: { color: '#fff', fontWeight: '800' },
-  calDayDot:         { width: 4, height: 4, borderRadius: 2, marginTop: 1 },
-
-  calLegend:     { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-  calLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  calLegendDot:  { width: 10, height: 10, borderRadius: 5 },
-  calLegendText: { fontFamily: FONT, fontSize: 10, color: '#64748b', fontWeight: '600' },
-
-  // Selected dates summary card
-  datesSummaryCard: {
-    flexDirection: 'row', borderWidth: 1, borderColor: '#e0e7ff',
-    borderRadius: 12, backgroundColor: '#f5f7ff', overflow: 'hidden', marginTop: 4,
-  },
-  datesSummaryItem:  { flex: 1, alignItems: 'center', paddingVertical: 12, gap: 3 },
-  datesSummaryLabel: { fontFamily: FONT, fontSize: 9, fontWeight: '700', color: '#94a3b8', letterSpacing: 0.5, marginTop: 2 },
-  datesSummaryValue: { fontFamily: FONT, fontSize: 12, fontWeight: '800', color: '#0f172a' },
-  datesSummarySep:   { width: 1, backgroundColor: '#e0e7ff' },
-
-  // Date chip tags (horizontal scroll)
-  dateTag:     { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#e0e7ff', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 5 },
-  dateTagText: { fontFamily: FONT, fontSize: 11, color: NAVY, fontWeight: '600' },
-
-  // Day count badge
-  dayCountBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#eef2ff', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  dayCountText:  { fontFamily: FONT, fontSize: 11, fontWeight: '700', color: NAVY },
-
-  // Individual date chips
-  dateChip:          { borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#c7d2fe', minWidth: 58, alignItems: 'center' },
-  dateChipTop:       { width: '100%', backgroundColor: NAVY, alignItems: 'center', paddingVertical: 5 },
-  dateChipWeekday:   { fontFamily: FONT, fontSize: 9, fontWeight: '800', color: '#a5b4fc', letterSpacing: 0.8 },
-  dateChipBody:      { backgroundColor: '#f0f4ff', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6, width: '100%' },
-  dateChipDay:       { fontFamily: FONT, fontSize: 22, fontWeight: '900', color: NAVY, lineHeight: 24 },
-  dateChipMonthYear: { fontFamily: FONT, fontSize: 9, fontWeight: '600', color: '#64748b', marginTop: 2, letterSpacing: 0.3 },
-
-  // Range banner
-  rangeBanner:     { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#eef2ff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 8, borderWidth: 1, borderColor: '#c7d2fe' },
-  rangeBannerText: { fontFamily: FONT, fontSize: 12, fontWeight: '700', color: NAVY, flex: 1 },
-
-  // Bottom bar
-  bottomBar: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e2e8f0' },
-
-  // Bottom sheet picker
-  sheetBg:    { flex: 1, backgroundColor: 'rgba(15,23,42,0.55)', justifyContent: 'flex-end' },
-  sheet:      { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, maxHeight: '85%' },
-  sheetHandle:{ width: 40, height: 4, borderRadius: 2, backgroundColor: '#e2e8f0', alignSelf: 'center', marginTop: 12, marginBottom: 4 },
-  sheetHead:  { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  sheetTitle: { fontFamily: FONT, fontSize: 16, fontWeight: '800', color: '#0f172a' },
-  sheetClose: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
-  searchWrap: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8fafc', borderRadius: 10, borderWidth: 1.5, borderColor: '#e2e8f0', paddingHorizontal: 10, height: 42 },
-  optRow:     { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 },
-  optLabel:   { fontFamily: FONT, fontSize: 13, color: '#374151', flex: 1 },
-  optCheck:   { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  optCodeBadge: { borderRadius: 6, borderWidth: 1, paddingHorizontal: 6, paddingVertical: 3, alignItems: 'center', justifyContent: 'center', minWidth: 36 },
-  optCodeText:  { fontFamily: FONT, fontSize: 10, fontWeight: '800', letterSpacing: 0.4 },
-
-  muted: { fontFamily: FONT, fontSize: 11, color: '#9ca3af' },
-})

@@ -5,23 +5,26 @@ import { useRolePermissions } from "@/hooks/api/useRolePermissions"
 import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
 import { formatDateTimeIST } from "@/utils/time/time-control"
 import { Ionicons } from "@expo/vector-icons"
-import { AlertCircle, CheckCircle, Clock, Send, X, XCircle } from "lucide-react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Animated,
   Easing,
   Modal,
+  Pressable,
   ScrollView,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+
+/* ── Types ── */
 
 interface ShiftRequest {
   id: string
   employeeID: string
+  employeeName?: string
   uploadedBy?: string
   fromDate: string
   toDate: string
@@ -36,23 +39,11 @@ interface ShiftRequest {
   remarks?: string
   additionalRemarks?: string
   shift?: {
-    shiftCode?: string
-    shiftName?: string
-    shiftStart?: string
-    shiftEnd?: string
-    firstHalfStart?: string
-    firstHalfEnd?: string
-    secondHalfStart?: string
-    secondHalfEnd?: string
-    lunchStart?: string
-    lunchEnd?: string
-    duration?: number
-    crossDay?: boolean
-    flexible?: boolean
-    flexiFullDayDuration?: number
-    flexiHalfDayDuration?: number
-    minimumDurationForFullDay?: number
-    minimumDurationForHalfDay?: number
+    shiftCode?: string; shiftName?: string; shiftStart?: string; shiftEnd?: string
+    firstHalfStart?: string; firstHalfEnd?: string; secondHalfStart?: string; secondHalfEnd?: string
+    lunchStart?: string; lunchEnd?: string; duration?: number; crossDay?: boolean; flexible?: boolean
+    flexiFullDayDuration?: number; flexiHalfDayDuration?: number
+    minimumDurationForFullDay?: number; minimumDurationForHalfDay?: number
   }
   status: "pending" | "approved" | "rejected" | "validated" | "failed"
   submittedAt?: Date
@@ -81,6 +72,7 @@ interface ShiftRequestsPopupProps {
   onActionSuccess?: () => void
 }
 
+/* ── Helpers ── */
 
 function safeParseDate(dateStr?: string): Date | undefined {
   if (!dateStr) return undefined
@@ -96,6 +88,7 @@ function mapBackendToShiftRequest(item: any): ShiftRequest {
     id: item._id,
     uploadedBy: item.createdBy || item.uploadedBy || "",
     employeeID: item.employeeID || "",
+    employeeName: item.employeeName || "",
     fromDate: item.fromDate || "",
     toDate: item.toDate || "",
     appliedDate: item.appliedDate || "",
@@ -107,21 +100,13 @@ function mapBackendToShiftRequest(item: any): ShiftRequest {
     lunchStart: shiftSrc?.lunchStart || item.lunchStart || "",
     lunchEnd: shiftSrc?.lunchEnd || item.lunchEnd || "",
     shift: shiftSrc ? {
-      shiftCode: shiftSrc.shiftCode,
-      shiftName: shiftSrc.shiftName,
-      shiftStart: shiftSrc.shiftStart,
-      shiftEnd: shiftSrc.shiftEnd,
-      firstHalfStart: shiftSrc.firstHalfStart,
-      firstHalfEnd: shiftSrc.firstHalfEnd,
-      secondHalfStart: shiftSrc.secondHalfStart,
-      secondHalfEnd: shiftSrc.secondHalfEnd,
-      lunchStart: shiftSrc.lunchStart,
-      lunchEnd: shiftSrc.lunchEnd,
-      duration: shiftSrc.duration,
-      crossDay: shiftSrc.crossDay,
-      flexible: shiftSrc.flexible,
-      flexiFullDayDuration: shiftSrc.flexiFullDayDuration,
-      flexiHalfDayDuration: shiftSrc.flexiHalfDayDuration,
+      shiftCode: shiftSrc.shiftCode, shiftName: shiftSrc.shiftName,
+      shiftStart: shiftSrc.shiftStart, shiftEnd: shiftSrc.shiftEnd,
+      firstHalfStart: shiftSrc.firstHalfStart, firstHalfEnd: shiftSrc.firstHalfEnd,
+      secondHalfStart: shiftSrc.secondHalfStart, secondHalfEnd: shiftSrc.secondHalfEnd,
+      lunchStart: shiftSrc.lunchStart, lunchEnd: shiftSrc.lunchEnd,
+      duration: shiftSrc.duration, crossDay: shiftSrc.crossDay, flexible: shiftSrc.flexible,
+      flexiFullDayDuration: shiftSrc.flexiFullDayDuration, flexiHalfDayDuration: shiftSrc.flexiHalfDayDuration,
       minimumDurationForFullDay: shiftSrc.minimumDurationForFullDay,
       minimumDurationForHalfDay: shiftSrc.minimumDurationForHalfDay,
     } : undefined,
@@ -147,6 +132,120 @@ function mapBackendToShiftRequest(item: any): ShiftRequest {
   }
 }
 
+function formatDDMMYYYY(value?: string): string {
+  if (!value) return "—"
+  try {
+    if (/^\d{2}-\d{2}-\d{4}$/.test(value)) {
+      const [dd, mm, yyyy] = value.split("-").map(Number)
+      return new Date(yyyy, mm - 1, dd).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+    }
+    return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+  } catch { return value }
+}
+
+function formatShortDate(value?: string): string {
+  if (!value) return "—"
+  try {
+    if (/^\d{2}-\d{2}-\d{4}$/.test(value)) {
+      const [dd, mm, yyyy] = value.split("-").map(Number)
+      return new Date(yyyy, mm - 1, dd).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
+    }
+    return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })
+  } catch { return value }
+}
+
+function formatMinutes(m?: number): string {
+  if (m == null) return "—"
+  const h = Math.floor(m / 60), min = m % 60
+  return h > 0 ? `${h}h ${min}m` : `${min}m`
+}
+
+function statusConfig(ws?: string) {
+  const s = (ws || "").toUpperCase()
+  if (s === "APPROVED") return { bg: "#e8f3ec", text: "#1f6b3f", label: "Approved" }
+  if (s === "REJECTED") return { bg: "#fdecec", text: "#c53030", label: "Rejected" }
+  if (s === "CANCELLED" || s === "CANCEL") return { bg: "#f5f5f5", text: "#616161", label: "Cancelled" }
+  if (s === "FAILED") return { bg: "#fff3e0", text: "#e65100", label: "Failed" }
+  return { bg: "#fdf3e1", text: "#d97706", label: "Pending" }
+}
+
+/* ── Timeline step ── */
+
+type StepState = "done" | "current" | "upcoming" | "failed"
+
+function TimelineStep({ state, title, sub, isLast }: { state: StepState; title: string; sub: string; isLast?: boolean }) {
+  const dotBg   = state === "done" ? "#1f6b3f" : state === "failed" ? "#c53030" : "#fff"
+  const dotBorder = state === "done" ? "#1f6b3f" : state === "failed" ? "#c53030" : state === "current" ? "#d97706" : "#e7eaf0"
+  const lineBg  = state === "done" ? "#b9d7c4" : "#e7eaf0"
+  const titleColor = state === "upcoming" ? "#7a8499" : "#1b2333"
+
+  return (
+    <View className="flex-row gap-3" style={{ paddingBottom: isLast ? 0 : 16 }}>
+      {/* Dot + connector */}
+      <View className="items-center" style={{ width: 20 }}>
+        <View className="w-5 h-5 rounded-full items-center justify-center z-10"
+          style={{ backgroundColor: dotBg, borderWidth: 2, borderColor: dotBorder }}>
+          {state === "done" && <Ionicons name="checkmark" size={11} color="#fff" />}
+          {state === "failed" && <Ionicons name="close" size={11} color="#fff" />}
+          {state === "current" && <View className="w-2 h-2 rounded-full bg-[#d97706]" />}
+        </View>
+        {!isLast && (
+          <View style={{ flex: 1, width: 2, backgroundColor: lineBg, marginTop: 2 }} />
+        )}
+      </View>
+      {/* Content */}
+      <View className="flex-1 pb-0.5">
+        <Text className="text-sm font-bold" style={{ color: titleColor }}>{title}</Text>
+        <Text className="text-xs text-[#7a8499] mt-0.5">{sub}</Text>
+      </View>
+    </View>
+  )
+}
+
+function buildTimeline(r: ShiftRequest): { state: StepState; title: string; sub: string }[] {
+  const ws = (r.workflowState || "").toUpperCase()
+  const submittedSub = r.createdOn
+    ? new Date(r.createdOn).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "—"
+
+  if (ws === "APPROVED") return [
+    { state: "done",    title: "Submitted",        sub: submittedSub },
+    { state: "done",    title: "Manager approval", sub: "Approved" },
+    { state: "done",    title: "Approved",          sub: "Request is confirmed" },
+  ]
+  if (ws === "REJECTED") return [
+    { state: "done",    title: "Submitted",        sub: submittedSub },
+    { state: "failed",  title: "Manager approval", sub: "Rejected" },
+    { state: "failed",  title: "Closed",            sub: "Request is closed" },
+  ]
+  if (ws === "CANCELLED" || ws === "CANCEL") return [
+    { state: "done",    title: "Submitted",        sub: submittedSub },
+    { state: "failed",  title: "Cancelled",        sub: "You withdrew this request" },
+  ]
+  if (ws === "FAILED") return [
+    { state: "done",    title: "Submitted",        sub: submittedSub },
+    { state: "failed",  title: "Failed",            sub: "Processing failed" },
+  ]
+  return [
+    { state: "done",    title: "Submitted",        sub: submittedSub },
+    { state: "current", title: "Manager approval", sub: "Waiting for approval" },
+    { state: "upcoming",title: "Final status",     sub: "You will be notified" },
+  ]
+}
+
+/* ── Detail row ── */
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-row justify-between gap-4 py-[13px] border-b border-[#e7eaf0]">
+      <Text className="text-[13px] text-[#7a8499]">{label}</Text>
+      <Text className="text-[13px] font-semibold text-[#1b2333] text-right flex-1">{value}</Text>
+    </View>
+  )
+}
+
+/* ── Main component ── */
+
 export default function ShiftRequestsPopup({
   isOpen,
   onClose,
@@ -156,36 +255,39 @@ export default function ShiftRequestsPopup({
   sourceCollectionName,
   onActionSuccess,
 }: ShiftRequestsPopupProps) {
+  const insets = useSafeAreaInsets()
   const [selectedRequest, setSelectedRequest] = useState<ShiftRequest | null>(initialSelectedRequest || null)
-  const [showShiftDetails, setShowShiftDetails] = useState(false)
-  const [punchRequests, setPunchRequests] = useState<ShiftRequest[]>([])
-  const [statusAction, setStatusAction] = useState<"cancel" | "reject" | "approve" | null>(null)
-  const [statusComment, setStatusComment] = useState("")
-  const [statusLoading, setStatusLoading] = useState(false)
-  const [statusError, setStatusError] = useState("")
-  const [submitSuccess, setSubmitSuccess] = useState<"cancel" | "reject" | "approve" | null>(null)
+  const [punchRequests, setPunchRequests]     = useState<ShiftRequest[]>([])
+  const [statusAction, setStatusAction]       = useState<"cancel" | "reject" | "approve" | null>(null)
+  const [statusComment, setStatusComment]     = useState("")
+  const [statusLoading, setStatusLoading]     = useState(false)
+  const [statusError, setStatusError]         = useState("")
+  const [submitSuccess, setSubmitSuccess]     = useState<"cancel" | "reject" | "approve" | null>(null)
+  const [cancelSheetVisible, setCancelSheetVisible] = useState(false)
+  const [commentError, setCommentError]       = useState(false)
+  const [showAllDetails, setShowAllDetails]   = useState(false)
   const pulseAnim = useRef(new Animated.Value(0)).current
+  const entryAnim = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
     if (!submitSuccess) return
+    entryAnim.setValue(0)
+    Animated.spring(entryAnim, { toValue: 1, useNativeDriver: true, tension: 60, friction: 7 }).start()
     const loop = Animated.loop(Animated.sequence([
-      Animated.timing(pulseAnim, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      Animated.timing(pulseAnim, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(pulseAnim, { toValue: 1, duration: 2000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(pulseAnim, { toValue: 0, duration: 2000, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
     ]))
     loop.start()
     return () => loop.stop()
   }, [submitSuccess])
 
   const { loading: permsLoading } = useRolePermissions()
-  const applierPerms = useScreenPermissions("applicationApplier", "shiftChange")
+  const applierPerms  = useScreenPermissions("applicationApplier", "shiftChange")
   const approverPerms = useScreenPermissions("applicationApprover", "shiftChange")
-
-  // Select the permission source based on which table opened the popup.
-  // Buttons are then purely driven by what the backend returns for that service.
-  const activePerms = userMode === "approver" ? approverPerms : applierPerms
-  const canApprove = !permsLoading && !!activePerms?.approve
-  const canReject  = !permsLoading && !!activePerms?.reject
-  const canCancel  = !permsLoading && !!activePerms?.cancel
+  const activePerms   = userMode === "approver" ? approverPerms : applierPerms
+  const canApprove    = !permsLoading && !!activePerms?.approve
+  const canReject     = !permsLoading && !!activePerms?.reject
+  const canCancel     = !permsLoading && !!activePerms?.cancel
 
   const resetPopupState = () => {
     setSelectedRequest(initialSelectedRequest || null)
@@ -194,41 +296,36 @@ export default function ShiftRequestsPopup({
     setStatusComment("")
     setStatusLoading(false)
     setStatusError("")
-    setShowShiftDetails(false)
     setSubmitSuccess(null)
+    setCancelSheetVisible(false)
+    setCommentError(false)
+    setShowAllDetails(false)
   }
 
-  useEffect(() => {
-    if (!isOpen) resetPopupState()
-  }, [isOpen])
+  useEffect(() => { if (!isOpen) resetPopupState() }, [isOpen])
 
   const collectionName = useMemo(() => {
     if (sourceCollectionName) return sourceCollectionName
     const ws = selectedRequest?.workflowState?.toUpperCase()
     if (userMode === "approver") {
-      if (ws === "APPROVED" || ws === "REJECTED" || ws === "CANCELLED")
-        return "shiftChangeApplicationTransaction"
+      if (ws === "APPROVED" || ws === "REJECTED" || ws === "CANCELLED") return "shiftChangeApplicationTransaction"
       return "shiftChangeApplication"
     }
     return "shiftChangeApplication"
   }, [selectedRequest?.workflowState, userMode, sourceCollectionName])
 
   const buildRequestData = useMemo(() => {
-    const requestData: any[] = []
-    if (selectedRequestId) requestData.push({ field: "_id", operator: "eq", value: selectedRequestId })
-    return requestData
+    const d: any[] = []
+    if (selectedRequestId) d.push({ field: "_id", operator: "eq", value: selectedRequestId })
+    return d
   }, [selectedRequestId])
 
-  const {
-    data: attendanceResponse,
-    loading: isLoading,
-    refetch: fetchAttendance,
-  } = useGetRequest<any>({
+  const { loading: isLoading, refetch: fetchAttendance } = useGetRequest<any>({
     url: `${collectionName}/search`,
     method: "POST",
     data: buildRequestData,
     enabled: Boolean(selectedRequestId),
-    onError: (error: any) => {  },
+    onError: () => {},
   })
 
   const { post: postShiftZone } = usePostRequest<any>({
@@ -242,15 +339,31 @@ export default function ShiftRequestsPopup({
       setStatusComment("")
       setStatusError("")
     },
-    onError: (error: any) => {
+    onError: () => {
       setStatusLoading(false)
       setStatusError("Failed to update request. Please try again.")
     },
   })
 
-  useEffect(() => {
-    if (selectedRequestId) fetchAttendance()
-  }, [selectedRequestId])
+  useEffect(() => { if (selectedRequestId) fetchAttendance() }, [selectedRequestId])
+
+  const { data: attendanceResponse } = useGetRequest<any>({
+    url: `${collectionName}/search`,
+    method: "POST",
+    data: buildRequestData,
+    enabled: Boolean(selectedRequestId),
+    onSuccess: (data: any) => {
+      if (data && Array.isArray(data)) {
+        const mapped = data.map(mapBackendToShiftRequest)
+        setPunchRequests(mapped)
+        if (selectedRequestId) {
+          const found = mapped.find((r) => r.id === selectedRequestId)
+          if (found) setSelectedRequest(found)
+        }
+      }
+    },
+    onError: () => {},
+  })
 
   useEffect(() => {
     if (attendanceResponse && Array.isArray(attendanceResponse)) {
@@ -272,88 +385,24 @@ export default function ShiftRequestsPopup({
     }
   }, [selectedRequestId, punchRequests])
 
-  useEffect(() => {
-    setSelectedRequest(initialSelectedRequest || null)
-  }, [initialSelectedRequest])
+  useEffect(() => { setSelectedRequest(initialSelectedRequest || null) }, [initialSelectedRequest])
 
-  // ── Helpers ──────────────────────────────────────────────────────────────
-
-  const formatDDMMYYYY = (value?: string) => {
-    if (!value) return "-"
-    try {
-      if (/^\d{2}-\d{2}-\d{4}$/.test(value)) {
-        const [dd, mm, yyyy] = value.split("-").map(Number)
-        return new Date(yyyy as number, (mm as number) - 1, dd as number)
-          .toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-      }
-      return new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
-    } catch { return value }
-  }
-
-  const toTimeLabel = (v?: string) => {
-    if (!v) return ""
-    if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(v)) {
-      const [hh, mm] = v.split(":")
-      const d = new Date(); d.setHours(+hh, +mm, 0)
-      return d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-    }
-    const d = new Date(v)
-    return isNaN(d.getTime()) ? v : d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })
-  }
-
-  const formatTimeRange = (s?: string, e?: string) => {
-    const a = toTimeLabel(s), b = toTimeLabel(e)
-    if (!a && !b) return "-"
-    if (a && b) return `${a} – ${b}`
-    return a || b
-  }
-
-  const formatMinutes = (m?: number) => {
-    if (m == null) return "-"
-    const h = Math.floor(m / 60), min = m % 60
-    return h > 0 ? `${h}h ${min}m` : `${min}m`
-  }
-
-  const getStatusStyle = (status?: string) => {
-    const s = status?.toLowerCase() || ""
-    if (s === "approved") return { bg: "bg-blue-50", text: "text-blue-600", border: "border-blue-200" }
-    if (s === "pending" || s === "initiated" || s === "validated") return { bg: "bg-sky-50", text: "text-sky-500", border: "border-sky-200" }
-    if (s === "rejected") return { bg: "bg-gray-100", text: "text-gray-600", border: "border-gray-200" }
-    if (s === "failed") return { bg: "bg-red-100", text: "text-red-600", border: "border-red-200" }
-    return { bg: "bg-gray-100", text: "text-gray-700", border: "border-gray-200" }
-  }
-
-  const getStatusIcon = (status?: string, size = 14) => {
-    const s = status?.toLowerCase() || ""
-    if (s === "approved") return <CheckCircle size={size} color="#2563eb" />
-    if (s === "pending" || s === "initiated" || s === "validated") return <Clock size={size} color="#0ea5e9" />
-    if (s === "rejected" || s === "failed") return <XCircle size={size} color="#dc2626" />
-    return null
-  }
-
-  const ws = selectedRequest?.workflowState?.toUpperCase() || ""
+  const ws = (selectedRequest?.workflowState || "").toUpperCase()
   const isProcessed = ws === "APPROVED" || ws === "REJECTED" || ws === "CANCELLED" || ws === "FAILED"
-  const showActionControls = collectionName !== "shiftChangeApplicationTransaction"
-    && !isProcessed
-    && (canApprove || canReject || canCancel)
+  const isPending   = !isProcessed
 
-  const handleSubmitAction = () => {
-    if (!statusAction) return
-    if ((statusAction === "approve" && !canApprove) || (statusAction === "reject" && !canReject) || (statusAction === "cancel" && !canCancel)) {
-      setStatusError("You do not have permission for this action.")
-      return
-    }
-    if ((statusAction === "cancel" || statusAction === "reject") && !statusComment.trim()) {
-      setStatusError("Please enter a comment to proceed.")
-      return
-    }
+  const handleAction = (action: "approve" | "reject" | "cancel") => {
+    if (action === "reject" && !statusComment.trim()) { setCommentError(true); return }
+    if (action === "cancel" && !statusComment.trim()) { setCommentError(true); return }
+
     setStatusLoading(true)
     setStatusError("")
+    setCommentError(false)
 
-    const stateEvent = statusAction === "reject" ? "REJECT" : statusAction === "approve" ? "NEXT" : "CANCEL"
+    const stateEvent = action === "reject" ? "REJECT" : action === "approve" ? "NEXT" : "CANCEL"
     const pad = (n: number) => n < 10 ? `0${n}` : `${n}`
     const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
-    const createdOn = `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.${pad(ist.getMilliseconds())}+05:30`
+    const createdOn = `${ist.getFullYear()}-${pad(ist.getMonth()+1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.000+05:30`
 
     const data: any = {
       _id: selectedRequest?.id,
@@ -374,417 +423,393 @@ export default function ShiftRequestsPopup({
       workflowState: selectedRequest?.workflowState,
       remarks: selectedRequest?.remarks,
       Remarks: selectedRequest?.remarks,
-      action: statusAction,
+      action,
       comment: statusComment,
       approverID: selectedRequest?.approverID || "",
     }
 
     const approverId = selectedRequest?.approverID || ""
-    if (statusAction === "approve" && approverId) data.approvedBy = approverId
-    else if (statusAction === "reject" && approverId) data.rejectedBy = approverId
-    else if (statusAction === "cancel" && approverId) data.cancelledBy = approverId
+    if (action === "approve" && approverId) data.approvedBy = approverId
+    else if (action === "reject"  && approverId) data.rejectedBy  = approverId
+    else if (action === "cancel"  && approverId) data.cancelledBy = approverId
 
+    setStatusAction(action)
     postShiftZone({ tenant: selectedRequest?.tenantCode || "", action: "insert", id: selectedRequest?.id, event: "application", collectionName, data })
   }
 
-  // ── Sub-components ────────────────────────────────────────────────────────
-
-  const DetailRow = ({ label, value }: { label: string; value: string }) => (
-    <View className="flex-row items-start border-b border-gray-100 pb-2 mb-2">
-      <Text className="text-xs font-semibold text-gray-500 uppercase tracking-wide w-28 flex-shrink-0 pt-0.5">{label}</Text>
-      <Text className="text-sm text-gray-900 font-medium flex-1">{value}</Text>
-    </View>
-  )
-
-  // ── Success screen (early return) ─────────────────────────────────────────
+  /* ── Success screen ── */
 
   if (submitSuccess) {
-    const rippleScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.28] })
-    const rippleOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.18, 0.03] })
-
     const isApprove = submitSuccess === "approve"
     const isReject  = submitSuccess === "reject"
-
-    const iconBg    = isApprove ? "#16a34a" : isReject ? "#dc2626" : "#475569"
-    const orbBg     = isApprove ? "#bbf7d0" : isReject ? "#fecaca" : "#e2e8f0"
-    const title     = isApprove ? "Request Approved"   : isReject ? "Request Rejected"   : "Request Cancelled"
-    const subtitle  = isApprove
-      ? "The shift change request has been approved successfully."
+    const title   = isApprove ? "Request Approved" : isReject ? "Request Rejected" : "Request Cancelled"
+    const message = isApprove
+      ? "Your shift change request has been approved successfully."
       : isReject
-      ? "The shift change request has been rejected."
-      : "The shift change request has been cancelled."
-    const iconName  = isApprove ? "checkmark" : "close"
+      ? "Your shift change request has been rejected."
+      : "Your shift change request has been cancelled."
+    const haloScale   = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.18] })
+    const haloOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0.08] })
+    const popScale    = entryAnim.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] })
+    const sc = statusConfig(isApprove ? "APPROVED" : isReject ? "REJECTED" : "CANCELLED")
+    const rows = [
+      { label: "Request ID", value: selectedRequest?.id || "—" },
+      { label: "Type",       value: "Shift Change" },
+      { label: "Dates",      value: selectedRequest ? `${formatShortDate(selectedRequest.fromDate)} – ${formatShortDate(selectedRequest.toDate)}` : "—" },
+    ]
 
     return (
       <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-        <View style={{ flex: 1, backgroundColor: "#f8fafc" }}>
-          <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }} showsVerticalScrollIndicator={false}>
-            <View style={{ paddingHorizontal: 24, paddingVertical: 48, alignItems: "center" }}>
+        <View className="flex-1 bg-[#f3f5f9]">
 
-              {/* Pulsing background orb */}
-              <Animated.View
-                pointerEvents="none"
-                style={{
-                  position: "absolute", width: 220, height: 220, borderRadius: 110,
-                  backgroundColor: orbBg, top: "18%", alignSelf: "center",
-                  opacity: rippleOpacity, transform: [{ scale: rippleScale }],
-                }}
-              />
-
-              {/* Icon shell */}
-              <View style={{
-                width: 110, height: 110, borderRadius: 55,
-                backgroundColor: iconBg,
-                alignItems: "center", justifyContent: "center",
-                marginBottom: 24,
-                shadowColor: iconBg, shadowOpacity: 0.25, shadowRadius: 18,
-                shadowOffset: { width: 0, height: 10 }, elevation: 6,
-              }}>
-                <Animated.View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute", width: 152, height: 152, borderRadius: 76,
-                    backgroundColor: orbBg,
-                    opacity: rippleOpacity, transform: [{ scale: rippleScale }],
-                  }}
-                />
-                <Ionicons name={iconName as any} size={44} color="#fff" />
-              </View>
-
-              {/* Text */}
-              <Text style={{ fontFamily: "Inter", fontSize: 24, fontWeight: "800", color: "#0f172a", textAlign: "center", marginBottom: 10 }}>
-                {title}
-              </Text>
-              <Text style={{ fontFamily: "Inter", fontSize: 13, color: "#64748b", textAlign: "center", lineHeight: 20, paddingHorizontal: 16, marginBottom: 28 }}>
-                {subtitle}
-              </Text>
-
-              {/* Summary card */}
-              {selectedRequest && (
-                <View style={{
-                  width: "100%", borderRadius: 20, borderWidth: 1, borderColor: "#dbeafe",
-                  backgroundColor: "#fff", padding: 16,
-                  shadowColor: "#0f172a", shadowOpacity: 0.05, shadowRadius: 10,
-                  shadowOffset: { width: 0, height: 6 }, elevation: 2, marginBottom: 28,
-                }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" }}>
-                    <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: "#dbeafe", alignItems: "center", justifyContent: "center", marginRight: 10 }}>
-                      <Ionicons name="document-text-outline" size={16} color="#2563eb" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={{ fontFamily: "Inter", fontSize: 11, fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: 0.4 }}>Employee ID</Text>
-                      <Text style={{ fontFamily: "Inter", marginTop: 2, fontSize: 14, fontWeight: "800", color: "#0f172a" }}>{selectedRequest.employeeID || "—"}</Text>
-                    </View>
-                  </View>
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 14, rowGap: 14 }}>
-                    {[
-                      { label: "From Date",  value: formatDDMMYYYY(selectedRequest.fromDate) },
-                      { label: "To Date",    value: formatDDMMYYYY(selectedRequest.toDate) },
-                      { label: "Shift",      value: selectedRequest.shiftName || "—" },
-                      { label: "Status",     value: submitSuccess === "approve" ? "Approved" : submitSuccess === "reject" ? "Rejected" : "Cancelled" },
-                    ].map(({ label, value }) => (
-                      <View key={label} style={{ width: "50%", paddingRight: 12 }}>
-                        <Text style={{ fontFamily: "Inter", fontSize: 11, color: "#94a3b8", marginBottom: 4 }}>{label}</Text>
-                        <Text style={{ fontFamily: "Inter", fontSize: 13, fontWeight: "700", color: isApprove && label === "Status" ? "#16a34a" : isReject && label === "Status" ? "#dc2626" : label === "Status" ? "#475569" : "#0f172a" }}>
-                          {value}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
+          {/* Navy hero */}
+          <View className="bg-[#14213a] items-center px-6 pb-[84px] pt-11">
+            <Animated.View
+              pointerEvents="none"
+              style={{ width: 76, height: 76, borderRadius: 38, backgroundColor: "rgba(31,107,63,0.25)", alignItems: "center", justifyContent: "center", marginBottom: 18, opacity: haloOpacity, transform: [{ scale: haloScale }], position: "absolute", top: 44 }}
+            />
+            <Animated.View style={{ transform: [{ scale: popScale }], marginBottom: 18 }}>
+              <View className="w-[76px] h-[76px] rounded-full items-center justify-center" style={{ backgroundColor: "rgba(31,107,63,0.25)" }}>
+                <View className="w-[54px] h-[54px] rounded-full bg-[#1f6b3f] items-center justify-center">
+                  <Ionicons name={isApprove ? "checkmark" : isReject ? "close" : "close"} size={24} color="#fff" />
                 </View>
-              )}
+              </View>
+            </Animated.View>
+            <Text className="text-xl font-bold text-white text-center">{title}</Text>
+            <Text className="text-[13px] text-[#b7c0d1] mt-2 text-center leading-5" style={{ maxWidth: 280 }}>{message}</Text>
+          </View>
 
-              {/* Close button */}
-              <TouchableOpacity
-                onPress={onClose}
-                style={{ height: 44, borderRadius: 8, backgroundColor: "#0a1c63", width: "100%", alignItems: "center", justifyContent: "center" }}
-              >
-                <Text style={{ fontFamily: "Inter", color: "#fff", fontSize: 15, fontWeight: "700" }}>Close</Text>
-              </TouchableOpacity>
-
+          {/* Summary card overlapping hero */}
+          <View className="px-4" style={{ marginTop: -56 }}>
+            <View className="bg-white rounded-[14px] border border-[#e7eaf0]" style={{ shadowColor: "#14213a", shadowOpacity: 0.08, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 3 }}>
+              {rows.map(({ label, value }, i) => (
+                <View key={label} className={`flex-row justify-between items-center gap-4 px-4 py-[13px] ${i < rows.length - 1 ? "border-b border-[#e7eaf0]" : ""}`}>
+                  <Text className="text-[13px] text-[#7a8499]">{label}</Text>
+                  <Text className="text-[13px] font-semibold text-[#1b2333] text-right flex-1">{value}</Text>
+                </View>
+              ))}
+              {/* Status row */}
+              <View className="flex-row justify-between items-center gap-4 px-4 py-[13px]">
+                <Text className="text-[13px] text-[#7a8499]">Status</Text>
+                <View className="rounded-[20px] px-[10px] py-1" style={{ backgroundColor: sc.bg }}>
+                  <Text className="text-[11px] font-semibold" style={{ color: sc.text }}>{sc.label}</Text>
+                </View>
+              </View>
             </View>
-          </ScrollView>
+            <Text className="text-xs text-[#7a8499] text-center mt-4 leading-5 mx-5">
+              You'll get a notification when your manager approves or rejects it.
+            </Text>
+          </View>
+
+          <View className="flex-1" />
+
+          {/* Bottom actions */}
+          <View className="px-4 pt-6 gap-1.5" style={{ paddingBottom: insets.bottom + 20 }}>
+            <Pressable onPress={onClose} className="bg-[#1f6b3f] rounded-xl py-[15px] items-center">
+              <Text className="text-[15px] font-semibold text-white">Track request</Text>
+            </Pressable>
+            <Pressable onPress={onClose} className="py-3 items-center">
+              <Text className="text-sm text-[#1b2333]">Back to applications</Text>
+            </Pressable>
+          </View>
+
         </View>
       </Modal>
     )
   }
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  /* ── Main render ── */
+
+  const sc = selectedRequest ? statusConfig(selectedRequest.workflowState) : null
+  const timeline = selectedRequest ? buildTimeline(selectedRequest) : []
+  const shiftTitle = selectedRequest?.shiftName || "Shift Change"
+  const period = selectedRequest?.fromDate && selectedRequest?.toDate
+    ? `${formatShortDate(selectedRequest.fromDate)} – ${formatShortDate(selectedRequest.toDate)}`
+    : selectedRequest?.fromDate ? formatDDMMYYYY(selectedRequest.fromDate) : "—"
+  const shiftTiming = selectedRequest?.shiftStart && selectedRequest?.shiftEnd
+    ? `${selectedRequest.shiftStart} – ${selectedRequest.shiftEnd}` : null
+  const initials = selectedRequest?.employeeName
+    ? selectedRequest.employeeName.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()
+    : selectedRequest?.employeeID?.slice(0, 2).toUpperCase() || "—"
 
   return (
     <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View className="flex-1 bg-white">
+      <View className="flex-1">
 
-        {/* Header */}
-        <View style={{ paddingHorizontal: 14, paddingTop: 58, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#e5e7eb', backgroundColor: '#fff' }}>
-          {/* Top row: back + greeting */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-            <TouchableOpacity
+        {/* Navy header */}
+        <View className="bg-[#14213a]" style={{ paddingTop: insets.top }}>
+          <View className="flex-row items-center gap-3 px-4 pt-3 pb-2">
+            <Pressable
               onPress={onClose}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: '#e2e8f0', alignItems: 'center', justifyContent: 'center' }}
+              hitSlop={8}
+              className="w-7 h-7 items-center justify-center"
             >
-              <X size={16} color="#0f172a" />
-            </TouchableOpacity>
-            <Text style={{ fontFamily: 'Inter', fontSize: 20, fontWeight: '700', color: '#0f172a' }}>Shift Change</Text>
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </Pressable>
+            <View className="flex-1">
+              <Text className="text-[17px] font-bold text-white">
+                {userMode === "approver" ? "Review request" : "Request details"}
+              </Text>
+              {selectedRequest?.id && (
+                <Text className="text-[11px] text-[#aab4c8] mt-0.5">
+                  {selectedRequest.id}{selectedRequest.createdOn ? ` · Applied ${new Date(selectedRequest.createdOn).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}` : ""}
+                </Text>
+              )}
+            </View>
           </View>
-          {/* Title row: label + badge */}
+
+          {/* Person row (approver mode) */}
+          {userMode === "approver" && selectedRequest && (
+            <View className="flex-row items-center gap-3 px-4 pb-5 mt-1">
+              <View className="w-[42px] h-[42px] rounded-full bg-[#e8f3ec] items-center justify-center border-2 border-white/20">
+                <Text className="text-sm font-bold text-[#1f6b3f]">{initials}</Text>
+              </View>
+              <View>
+                <Text className="text-base font-bold text-white">{selectedRequest.employeeName || selectedRequest.employeeID}</Text>
+                <Text className="text-[11px] text-[#aab4c8]">ID {selectedRequest.employeeID}</Text>
+              </View>
+            </View>
+          )}
+
+          {!selectedRequest || userMode !== "approver" ? <View className="pb-14" /> : null}
         </View>
 
         <ScrollView
-          className="flex-1 bg-gray-50"
+          className="flex-1 bg-[#f3f5f9]"
+          style={{ marginTop: -40 }}
+          contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 40, paddingTop: 0 }}
         >
           {selectedRequest ? (
-            <View className="px-4 py-4">
+            <View className="px-4 pt-4">
 
-              {/* Status badge */}
-              <View className="flex-row items-center justify-between mb-4 pb-4 border-b border-gray-200">
-                <Text className="text-base font-semibold text-gray-700">Request Details</Text>
-                {(() => {
-                  const st = getStatusStyle(selectedRequest.workflowState)
-                  return (
-                    <View className={`flex-row items-center gap-1.5 px-3 py-1.5 rounded-md border ${st.bg} ${st.border}`}>
-                      {getStatusIcon(selectedRequest.workflowState)}
-                      <Text className={`text-xs font-semibold uppercase tracking-wide ${st.text}`}>
-                        {selectedRequest.workflowState || "PENDING"}
-                      </Text>
+              {/* Summary card */}
+              <View className="bg-white rounded-[14px] border border-[#e7eaf0] mb-5" style={{ shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
+                <View className="flex-row items-start gap-3 p-4">
+                  <View className="w-10 h-10 rounded-[10px] bg-[#e8f3ec] items-center justify-center flex-shrink-0">
+                    <Ionicons name="time-outline" size={19} color="#1f6b3f" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[15px] font-bold text-[#1b2333]">{shiftTitle}</Text>
+                    <Text className="text-xs text-[#7a8499] mt-0.5">{period}{shiftTiming ? ` · ${shiftTiming}` : ""}</Text>
+                  </View>
+                  {sc && (
+                    <View className="rounded-[20px] px-[10px] py-1 flex-shrink-0" style={{ backgroundColor: sc.bg }}>
+                      <Text className="text-[11px] font-semibold" style={{ color: sc.text }}>{sc.label}</Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Dates grid */}
+                <View className="flex-row border-t border-[#e7eaf0] px-4 py-3">
+                  <View className="flex-1">
+                    <Text className="text-[11px] text-[#7a8499]">From</Text>
+                    <Text className="text-sm font-bold text-[#1b2333] mt-0.5">{formatDDMMYYYY(selectedRequest.fromDate)}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[11px] text-[#7a8499]">To</Text>
+                    <Text className="text-sm font-bold text-[#1b2333] mt-0.5">{formatDDMMYYYY(selectedRequest.toDate)}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[11px] text-[#7a8499]">Shift time</Text>
+                    <Text className="text-sm font-bold text-[#1b2333] mt-0.5">{shiftTiming || "—"}</Text>
+                  </View>
+                </View>
+
+              </View>
+
+              {/* Status timeline (user) / Before you decide (approver) */}
+              <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-[10px]">
+                {userMode === "approver" ? "Before you decide" : "Status"}
+              </Text>
+
+              <View className="bg-white rounded-[14px] border border-[#e7eaf0] p-4 mb-5">
+                {userMode === "approver" ? (
+                  /* Approver context — auto status update */
+                  collectionName === "shiftChangeApplication" ? (
+                    <AutoStatusUpdate fileId={selectedRequest.id || ""} onContinue={() => {}} onClose={onClose} />
+                  ) : (
+                    <View className="items-center py-4">
+                      <Text className="text-sm text-[#7a8499]">This application has already been processed.</Text>
                     </View>
                   )
-                })()}
-              </View>
-
-              {/* Details card */}
-              <View className="bg-white rounded-lg border border-gray-100 p-4 mb-3">
-                <DetailRow label="Employee ID" value={selectedRequest.employeeID || "-"} />
-                {!!selectedRequest.appliedDate && <DetailRow label="Applied Date" value={formatDDMMYYYY(selectedRequest.appliedDate)} />}
-                {!!selectedRequest.uploadedBy && <DetailRow label="Uploaded By" value={selectedRequest.uploadedBy} />}
-                {!!selectedRequest.shiftGroupCode && <DetailRow label="Shift Group" value={selectedRequest.shiftGroupCode} />}
-                {typeof selectedRequest.isAutomatic !== "undefined" && (
-                  <DetailRow label="Automatic" value={selectedRequest.isAutomatic ? "Yes" : "No"} />
-                )}
-                {!!selectedRequest.createdOn && (
-                  <DetailRow label="Created On" value={formatDateTimeIST(selectedRequest.createdOn)} />
-                )}
-                {!!selectedRequest.uploadTime && (
-                  <DetailRow label="Upload Time" value={formatDateTimeIST(selectedRequest.uploadTime)} />
-                )}
-                {!!selectedRequest.shiftName && <DetailRow label="Shift Name" value={selectedRequest.shiftName} />}
-                {(!!selectedRequest.fromDate || !!selectedRequest.toDate) && (
-                  <DetailRow
-                    label="Period"
-                    value={`${formatDDMMYYYY(selectedRequest.fromDate)}${selectedRequest.toDate ? ` – ${formatDDMMYYYY(selectedRequest.toDate)}` : ""}`}
-                  />
-                )}
-                {(!!selectedRequest.shiftStart || !!selectedRequest.shiftEnd) && (
-                  <DetailRow label="Shift Timing" value={formatTimeRange(selectedRequest.shiftStart, selectedRequest.shiftEnd)} />
-                )}
-                {(!!selectedRequest.lunchStart || !!selectedRequest.lunchEnd) && (
-                  <DetailRow label="Lunch Break" value={formatTimeRange(selectedRequest.lunchStart, selectedRequest.lunchEnd)} />
-                )}
-                {!!selectedRequest.remarks && <DetailRow label="Remarks" value={selectedRequest.remarks} />}
-                {!!selectedRequest.additionalRemarks && <DetailRow label="Add. Remarks" value={selectedRequest.additionalRemarks} />}
-                {!!selectedRequest.comment && <DetailRow label="Comment" value={selectedRequest.comment} />}
-              </View>
-
-              {/* Shift details expandable */}
-              {!!selectedRequest.shift && (
-                <View className="bg-white rounded-lg border border-gray-100 mb-3 overflow-hidden">
-                  <View className="flex-row items-center justify-between px-4 pt-3 pb-2">
-                    <Text className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Shift Details</Text>
-                    <TouchableOpacity onPress={() => setShowShiftDetails(!showShiftDetails)}>
-                      <Text className="text-xs font-semibold text-blue-600">{showShiftDetails ? "Hide" : "Read more"}</Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View className="px-4 pb-3">
-                    {!!selectedRequest.shift.shiftCode && <DetailRow label="Shift Code" value={selectedRequest.shift.shiftCode} />}
-                    {!!selectedRequest.shift.shiftName && <DetailRow label="Shift Name" value={selectedRequest.shift.shiftName} />}
-                    {showShiftDetails && (
-                      <>
-                        {(!!selectedRequest.shift.firstHalfStart || !!selectedRequest.shift.firstHalfEnd) && (
-                          <DetailRow label="First Half" value={formatTimeRange(selectedRequest.shift.firstHalfStart, selectedRequest.shift.firstHalfEnd)} />
-                        )}
-                        {(!!selectedRequest.shift.secondHalfStart || !!selectedRequest.shift.secondHalfEnd) && (
-                          <DetailRow label="Second Half" value={formatTimeRange(selectedRequest.shift.secondHalfStart, selectedRequest.shift.secondHalfEnd)} />
-                        )}
-                        {selectedRequest.shift.duration != null && (
-                          <DetailRow label="Duration" value={formatMinutes(selectedRequest.shift.duration)} />
-                        )}
-                        {(selectedRequest.shift.crossDay != null || selectedRequest.shift.flexible != null) && (
-                          <DetailRow
-                            label="Flags"
-                            value={[
-                              selectedRequest.shift.crossDay ? "Cross Day" : "Same Day",
-                              selectedRequest.shift.flexible != null ? (selectedRequest.shift.flexible ? "Flexible" : "Fixed") : "",
-                            ].filter(Boolean).join(", ")}
-                          />
-                        )}
-                        {(selectedRequest.shift.flexiFullDayDuration != null || selectedRequest.shift.flexiHalfDayDuration != null) && (
-                          <DetailRow
-                            label="Flexi Durations"
-                            value={[
-                              selectedRequest.shift.flexiFullDayDuration != null ? `Full: ${formatMinutes(selectedRequest.shift.flexiFullDayDuration)}` : "",
-                              selectedRequest.shift.flexiHalfDayDuration != null ? `Half: ${formatMinutes(selectedRequest.shift.flexiHalfDayDuration)}` : "",
-                            ].filter(Boolean).join(", ")}
-                          />
-                        )}
-                        {(selectedRequest.shift.minimumDurationForFullDay != null || selectedRequest.shift.minimumDurationForHalfDay != null) && (
-                          <DetailRow
-                            label="Min Durations"
-                            value={[
-                              selectedRequest.shift.minimumDurationForFullDay != null ? `Full: ${formatMinutes(selectedRequest.shift.minimumDurationForFullDay)}` : "",
-                              selectedRequest.shift.minimumDurationForHalfDay != null ? `Half: ${formatMinutes(selectedRequest.shift.minimumDurationForHalfDay)}` : "",
-                            ].filter(Boolean).join(", ")}
-                          />
-                        )}
-                      </>
-                    )}
-                  </View>
-                </View>
-              )}
-
-              {/* Action controls */}
-              {showActionControls && (
-                <View className="bg-white rounded-lg border border-gray-100 p-4 mb-3">
-                  <Text className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Update Status</Text>
-
-                  <View className="flex-row gap-2 mb-3">
-                    {canApprove && (
-                      <TouchableOpacity
-                        onPress={() => setStatusAction(statusAction === "approve" ? null : "approve")}
-                        className={`flex-1 items-center gap-1.5 p-3 rounded-lg border-2 ${statusAction === "approve" ? "border-green-500 bg-green-50" : "border-gray-200 bg-white"}`}
-                      >
-                        <CheckCircle size={18} color={statusAction === "approve" ? "#16a34a" : "#9ca3af"} />
-                        <Text className={`text-xs font-semibold ${statusAction === "approve" ? "text-green-700" : "text-gray-700"}`}>Approve</Text>
-                        <View className={`w-4 h-4 rounded-full border-2 items-center justify-center ${statusAction === "approve" ? "border-green-500 bg-green-500" : "border-gray-300"}`}>
-                          {statusAction === "approve" && <View className="w-2 h-2 bg-white rounded-full" />}
-                        </View>
-                      </TouchableOpacity>
-                    )}
-                    {canReject && (
-                      <TouchableOpacity
-                        onPress={() => setStatusAction(statusAction === "reject" ? null : "reject")}
-                        className={`flex-1 items-center gap-1.5 p-3 rounded-lg border-2 ${statusAction === "reject" ? "border-red-500 bg-red-50" : "border-gray-200 bg-white"}`}
-                      >
-                        <XCircle size={18} color={statusAction === "reject" ? "#dc2626" : "#9ca3af"} />
-                        <Text className={`text-xs font-semibold ${statusAction === "reject" ? "text-red-700" : "text-gray-700"}`}>Reject</Text>
-                        <View className={`w-4 h-4 rounded-full border-2 items-center justify-center ${statusAction === "reject" ? "border-red-500 bg-red-500" : "border-gray-300"}`}>
-                          {statusAction === "reject" && <View className="w-2 h-2 bg-white rounded-full" />}
-                        </View>
-                      </TouchableOpacity>
-                    )}
-                    {canCancel && (
-                      <TouchableOpacity
-                        onPress={() => setStatusAction(statusAction === "cancel" ? null : "cancel")}
-                        className={`flex-1 items-center gap-1.5 p-3 rounded-lg border-2 ${statusAction === "cancel" ? "border-gray-800 bg-gray-100" : "border-gray-200 bg-white"}`}
-                      >
-                        <X size={18} color={statusAction === "cancel" ? "#1f2937" : "#9ca3af"} />
-                        <Text className={`text-xs font-semibold ${statusAction === "cancel" ? "text-gray-900" : "text-gray-700"}`}>Cancel</Text>
-                        <View className={`w-4 h-4 rounded-full border-2 items-center justify-center ${statusAction === "cancel" ? "border-gray-800 bg-gray-800" : "border-gray-300"}`}>
-                          {statusAction === "cancel" && <View className="w-2 h-2 bg-white rounded-full" />}
-                        </View>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-
-                  {(statusAction === "cancel" || statusAction === "reject") && (
-                    <View className="mb-3">
-                      <Text className="text-xs font-semibold text-gray-700 uppercase tracking-wide mb-2">
-                        Comment <Text className="text-red-500">*</Text>
-                      </Text>
-                      <TextInput
-                        value={statusComment}
-                        onChangeText={setStatusComment}
-                        placeholder="Please provide a reason for this action..."
-                        placeholderTextColor="#9ca3af"
-                        multiline
-                        numberOfLines={3}
-                        className="border border-gray-300 rounded-lg px-3 py-2.5 text-sm text-gray-900 bg-white"
-                        style={{ minHeight: 80, textAlignVertical: "top" }}
-                      />
-                      {!!statusError && (
-                        <View className="flex-row items-center gap-2 mt-2 p-2.5 bg-red-50 rounded-lg border border-red-200">
-                          <AlertCircle size={14} color="#dc2626" />
-                          <Text className="text-sm text-red-600 flex-1">{statusError}</Text>
-                        </View>
-                      )}
-                    </View>
-                  )}
-
-                  {statusAction && (
-                    <TouchableOpacity
-                      onPress={handleSubmitAction}
-                      disabled={statusLoading || ((statusAction === "cancel" || statusAction === "reject") && !statusComment.trim())}
-                      className={`h-11 rounded-lg items-center justify-center flex-row gap-2 ${
-                        statusAction === "cancel" ? "bg-gray-900" : statusAction === "reject" ? "bg-red-600" : "bg-green-600"
-                      } ${statusLoading || ((statusAction === "cancel" || statusAction === "reject") && !statusComment.trim()) ? "opacity-50" : ""}`}
-                    >
-                      {statusLoading ? (
-                        <>
-                          <ActivityIndicator size="small" color="#ffffff" />
-                          <Text className="text-white text-sm font-medium">Updating...</Text>
-                        </>
-                      ) : (
-                        <Text className="text-white text-sm font-medium">
-                          Submit {statusAction.charAt(0).toUpperCase() + statusAction.slice(1)}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
-              {/* Auto Status Update / processed state */}
-              <View className="bg-white rounded-lg border border-gray-100 overflow-hidden">
-                {collectionName === "shiftChangeApplication" ? (
-                  <View className="p-4">
-                    <AutoStatusUpdate
-                      fileId={selectedRequest?.id || ""}
-                      onContinue={() => {}}
-                      onClose={onClose}
-                    />
-                  </View>
                 ) : (
-                  <View className="items-center justify-center py-10 px-4">
-                    {(() => {
-                      const st = getStatusStyle(selectedRequest?.workflowState)
-                      return (
-                        <>
-                          <View className={`flex-row items-center gap-2 px-3 py-1.5 rounded-md border ${st.bg} ${st.border} mb-3`}>
-                            {getStatusIcon(selectedRequest?.workflowState)}
-                            <Text className={`text-xs font-semibold uppercase tracking-wide ${st.text}`}>
-                              {selectedRequest?.workflowState?.toUpperCase() || "PROCESSED"}
-                            </Text>
-                          </View>
-                          <Text className="text-sm text-gray-500 text-center">
-                            This application has already been processed.
-                          </Text>
-                        </>
-                      )
-                    })()}
+                  /* Timeline */
+                  <View>
+                    {timeline.map((step, i) => (
+                      <TimelineStep key={i} state={step.state} title={step.title} sub={step.sub} isLast={i === timeline.length - 1} />
+                    ))}
                   </View>
                 )}
               </View>
+
+              {/* Details section */}
+              <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-[10px]">Details</Text>
+              <View className="bg-white rounded-[14px] border border-[#e7eaf0] px-4 mb-5">
+                {/* Always visible rows */}
+                {!!(selectedRequest.remarks || selectedRequest.additionalRemarks) && (
+                  <DetailRow label="Reason" value={selectedRequest.remarks || selectedRequest.additionalRemarks || ""} />
+                )}
+                {!!selectedRequest.appliedDate && <DetailRow label="Applied on" value={formatDDMMYYYY(selectedRequest.appliedDate)} />}
+                {!!selectedRequest.createdOn && <DetailRow label="Submitted" value={formatDateTimeIST(selectedRequest.createdOn)} />}
+
+                {/* Expanded rows */}
+                {showAllDetails && (
+                  <>
+                    {!!selectedRequest.employeeID && <DetailRow label="Employee ID" value={selectedRequest.employeeID} />}
+                    {!!selectedRequest.shiftGroupCode && <DetailRow label="Shift group" value={selectedRequest.shiftGroupCode} />}
+                    {!!selectedRequest.lunchStart && !!selectedRequest.lunchEnd && (
+                      <DetailRow label="Lunch break" value={`${selectedRequest.lunchStart} – ${selectedRequest.lunchEnd}`} />
+                    )}
+                    {!!selectedRequest.comment && <DetailRow label="Comment" value={selectedRequest.comment} />}
+                  </>
+                )}
+
+                {/* View more / less toggle */}
+                <Pressable
+                  onPress={() => setShowAllDetails(v => !v)}
+                  className="flex-row items-center gap-1 py-3"
+                >
+                  <Text className="text-[13px] font-semibold text-[#1f6b3f]">
+                    {showAllDetails ? "View less" : "View more"}
+                  </Text>
+                  <Ionicons name={showAllDetails ? "chevron-up" : "chevron-down"} size={14} color="#1f6b3f" />
+                </Pressable>
+              </View>
+
+              {/* Approver comment */}
+              {userMode === "approver" && !isProcessed && (
+                <>
+                  <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-[10px]">Comment</Text>
+                  <TextInput
+                    value={statusComment}
+                    onChangeText={(t) => { setStatusComment(t); setCommentError(false) }}
+                    placeholder="Add a comment (needed to reject)"
+                    placeholderTextColor="#7a8499"
+                    multiline
+                    className="bg-white rounded-[14px] border px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                    style={{ minHeight: 76, textAlignVertical: "top", borderColor: commentError ? "#c53030" : "#e7eaf0" }}
+                  />
+                  {commentError && (
+                    <Text className="text-xs text-[#c53030] mb-5">Please add a comment before rejecting.</Text>
+                  )}
+                  {!!statusError && (
+                    <Text className="text-xs text-[#c53030] mb-5">{statusError}</Text>
+                  )}
+                </>
+              )}
 
             </View>
           ) : (
-            <View className="flex-1 items-center justify-center py-24">
-              {isLoading || selectedRequestId ? (
-                <View className="items-center gap-3">
-                  <ActivityIndicator size="large" color="#3b82f6" />
-                  <Text className="text-sm text-gray-500">Loading request details...</Text>
-                </View>
+            <View className="items-center justify-center pt-24 px-8">
+              {isLoading ? (
+                <ActivityIndicator size="large" color="#1f6b3f" />
               ) : (
-                <View className="items-center">
-                  <Send size={48} color="#d1d5db" />
-                  <Text className="text-base font-medium text-gray-500 mt-3">No Request Selected</Text>
-                  <Text className="text-sm text-gray-400 mt-1">Select a request to view details</Text>
-                </View>
+                <>
+                  <Ionicons name="document-outline" size={48} color="#c8cdd8" />
+                  <Text className="text-sm text-[#7a8499] mt-3">No request selected</Text>
+                </>
               )}
             </View>
           )}
         </ScrollView>
+
+        {/* Fixed bottom action bar */}
+        {selectedRequest && (
+          <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#e7eaf0]" style={{ paddingBottom: insets.bottom + 12, paddingTop: 12, paddingHorizontal: 16 }}>
+            {userMode === "approver" && !isProcessed ? (
+              <View className="flex-row gap-[10px]">
+                {canReject && (
+                  <Pressable
+                    onPress={() => handleAction("reject")}
+                    disabled={statusLoading}
+                    className="flex-1 py-[14px] rounded-xl items-center border"
+                    style={{ borderColor: "#f1c0c0", opacity: statusLoading ? 0.5 : 1 }}
+                  >
+                    {statusLoading && statusAction === "reject"
+                      ? <ActivityIndicator size="small" color="#c53030" />
+                      : <Text className="text-sm font-semibold text-[#c53030]">Reject</Text>
+                    }
+                  </Pressable>
+                )}
+                {canApprove && (
+                  <Pressable
+                    onPress={() => handleAction("approve")}
+                    disabled={statusLoading}
+                    className="flex-1 py-[14px] rounded-xl items-center bg-[#1f6b3f]"
+                    style={{ opacity: statusLoading ? 0.5 : 1 }}
+                  >
+                    {statusLoading && statusAction === "approve"
+                      ? <ActivityIndicator size="small" color="#fff" />
+                      : <Text className="text-sm font-semibold text-white">Approve</Text>
+                    }
+                  </Pressable>
+                )}
+              </View>
+            ) : userMode === "user" && canCancel && isPending ? (
+              <Pressable
+                onPress={() => setCancelSheetVisible(true)}
+                className="py-[14px] rounded-xl items-center border"
+                style={{ borderColor: "#f1c0c0" }}
+              >
+                <Text className="text-sm font-semibold text-[#c53030]">Cancel request</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        )}
+
+        {/* Cancel confirm bottom sheet */}
+        {cancelSheetVisible && (
+          <Pressable
+            className="absolute inset-0 bg-black/40"
+            onPress={() => setCancelSheetVisible(false)}
+          >
+            <View className="flex-1" />
+            <Pressable onPress={() => {}}>
+              <View className="bg-white rounded-tl-[18px] rounded-tr-[18px] px-4 pt-[22px]" style={{ paddingBottom: insets.bottom + 18 }}>
+                <Text className="text-[17px] font-bold text-[#1b2333]">Cancel this request?</Text>
+                <Text className="text-[13px] text-[#7a8499] mt-1.5 mb-5 leading-5">
+                  Your shift change request for {period} will be withdrawn. You can apply again later.
+                </Text>
+                <TextInput
+                  value={statusComment}
+                  onChangeText={(t) => { setStatusComment(t); setCommentError(false) }}
+                  placeholder="Reason for cancellation"
+                  placeholderTextColor="#7a8499"
+                  multiline
+                  className="bg-[#f3f5f9] rounded-xl px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                  style={{ minHeight: 60, textAlignVertical: "top", borderWidth: commentError ? 1 : 0, borderColor: "#c53030" }}
+                />
+                {commentError && <Text className="text-xs text-[#c53030] mb-3">Please add a reason.</Text>}
+                {!!statusError && <Text className="text-xs text-[#c53030] mb-3">{statusError}</Text>}
+                <View className="flex-row gap-[10px] mt-1">
+                  <Pressable
+                    onPress={() => { setCancelSheetVisible(false); setStatusComment(""); setCommentError(false) }}
+                    className="flex-1 py-[14px] rounded-xl items-center bg-[#f3f5f9]"
+                  >
+                    <Text className="text-sm font-semibold text-[#1b2333]">Keep it</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      if (!statusComment.trim()) { setCommentError(true); return }
+                      setCancelSheetVisible(false)
+                      handleAction("cancel")
+                    }}
+                    disabled={statusLoading}
+                    className="flex-1 py-[14px] rounded-xl items-center bg-[#c53030]"
+                    style={{ opacity: statusLoading ? 0.5 : 1 }}
+                  >
+                    {statusLoading
+                      ? <ActivityIndicator size="small" color="#fff" />
+                      : <Text className="text-sm font-semibold text-white">Yes, cancel</Text>
+                    }
+                  </Pressable>
+                </View>
+              </View>
+            </Pressable>
+          </Pressable>
+        )}
+
       </View>
     </Modal>
   )

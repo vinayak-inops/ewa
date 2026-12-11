@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
@@ -116,7 +116,7 @@ export function GigWorkerScreen() {
   const rangeLabel = `${cycleStart} – ${rangeEnd} ${month}`;
 
   return (
-    <View style={styles.screen}>
+    <View className="flex-1 bg-white">
       <ScrollView showsVerticalScrollIndicator={false} scrollEventThrottle={16}>
         <GwHero
           cycleLabel={cycleLabel}
@@ -129,7 +129,7 @@ export function GigWorkerScreen() {
           onWithdraw={() => router.push('/(tabs-lite)/information' as any)}
         />
 
-        <View style={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+        <View className={`px-3 gap-[14px] pb-[${insets.bottom + 32}px]`}>
           <GwEarningsChart
             earnings={earnings}
             rangeLabel={rangeLabel}
@@ -143,15 +143,3 @@ export function GigWorkerScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  content: {
-    paddingHorizontal: 12,
-    paddingTop: 0,
-    gap: 14,
-  },
-});

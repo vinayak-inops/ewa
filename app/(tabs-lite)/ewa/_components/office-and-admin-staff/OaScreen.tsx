@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
@@ -97,14 +97,16 @@ export function OaScreen() {
   const paydayLabel    = useMemo(() => buildPaydayLabel(), []);
 
   return (
-    <View style={styles.screen}>
+    <View className="flex-1 bg-[#f7f8fb]">
       <ScrollView
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 32 },
-        ]}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          gap: 12,
+          paddingTop: insets.top + 20,
+          paddingBottom: insets.bottom + 32,
+        }}
       >
         <OaHeader employeeName={employeeName} paddingTop={0} />
 
@@ -138,14 +140,3 @@ export function OaScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f7f8fb',
-  },
-  content: {
-    paddingHorizontal: 16,
-    gap: 12,
-  },
-});

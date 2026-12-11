@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { normalizeWorkflowState, type WithdrawalTransaction } from '../_utils/ewa-formatters';
+import { type WithdrawalTransaction } from '../../../_utils/ewa-formatters';
 
 type Props = {
   transactions: WithdrawalTransaction[];
@@ -25,77 +25,40 @@ export function EwaWithdrawalChart({ transactions, takenBalance }: Props) {
   const requestCount = thisMonthRequests.length;
 
   return (
-    <View style={styles.card}>
+    <View className="bg-white rounded-2xl p-4 gap-[14px] mb-3">
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>This pay cycle</Text>
-        <Text style={styles.cycle}>{cycleLabel}</Text>
+      <View className="flex-row justify-between items-center">
+        <Text className="text-[15px] font-bold text-[#0f172a]">This pay cycle</Text>
+        <Text className="text-[13px] text-[#64748b] font-medium">{cycleLabel}</Text>
       </View>
 
       {/* Stats row */}
-      <View style={styles.statsRow}>
-        <View style={styles.stat}>
-          <Text style={styles.statLabel}>Withdrawn</Text>
-          <Text style={styles.statValue}>{takenBalance}</Text>
+      <View className="flex-row items-center">
+        <View className="flex-1 items-center gap-1">
+          <Text className="text-[12px] text-[#64748b] font-medium">Withdrawn</Text>
+          <Text className="text-[16px] font-bold text-[#0f172a]">{takenBalance}</Text>
         </View>
-        <View style={styles.divider} />
-        <View style={styles.stat}>
-          <Text style={styles.statLabel}>Requests</Text>
-          <Text style={styles.statValue}>{requestCount}</Text>
+        <View className="w-px h-9 bg-[#e2e8f0]" />
+        <View className="flex-1 items-center gap-1">
+          <Text className="text-[12px] text-[#64748b] font-medium">Requests</Text>
+          <Text className="text-[16px] font-bold text-[#0f172a]">{requestCount}</Text>
         </View>
-        <View style={styles.divider} />
-        <View style={styles.stat}>
-          <Text style={styles.statLabel}>Recovered on</Text>
-          <Text style={styles.statValue}>[Payday]</Text>
+        <View className="w-px h-9 bg-[#e2e8f0]" />
+        <View className="flex-1 items-center gap-1">
+          <Text className="text-[12px] text-[#64748b] font-medium">Recovered on</Text>
+          <Text className="text-[16px] font-bold text-[#0f172a]">[Payday]</Text>
         </View>
       </View>
 
       {/* Info box */}
-      <View style={styles.infoBox}>
-        <Ionicons name="information-circle-outline" size={16} color="#1d4ed8" style={{ marginTop: 1 }} />
-        <Text style={styles.infoText}>
+      <View className="flex-row gap-2 bg-[#eff6ff] rounded-[10px] p-[10px] items-start">
+        <View className="mt-[1px]">
+          <Ionicons name="information-circle-outline" size={16} color="#1d4ed8" />
+        </View>
+        <Text className="flex-1 text-[12px] text-[#1e40af] leading-[17px]">
           You can take up to 40% of the salary you've earned so far. Your limit grows with every day you're marked present.
         </Text>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
-    gap: 14,
-    marginBottom: 12,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  title: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
-  cycle: { fontSize: 13, color: '#64748b', fontWeight: '500' },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  stat: { flex: 1, alignItems: 'center', gap: 4 },
-  statLabel: { fontSize: 12, color: '#64748b', fontWeight: '500' },
-  statValue: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  divider: { width: 1, height: 36, backgroundColor: '#e2e8f0' },
-  infoBox: {
-    flexDirection: 'row',
-    gap: 8,
-    backgroundColor: '#eff6ff',
-    borderRadius: 10,
-    padding: 10,
-    alignItems: 'flex-start',
-  },
-  infoText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#1e40af',
-    lineHeight: 17,
-  },
-});

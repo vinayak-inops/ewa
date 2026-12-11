@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 type Props = {
   employeeName: string;
@@ -21,46 +21,14 @@ function getInitials(name: string): string {
 
 export function OaHeader({ employeeName, paddingTop }: Props) {
   return (
-    <View style={[styles.header, { marginTop: paddingTop }]}>
+    <View className={`flex-row justify-between items-center mb-1 mt-[${paddingTop}px]`}>
       <View>
-        <Text style={styles.greeting}>{getGreeting()}</Text>
-        <Text style={styles.name}>{employeeName || '[Name]'}</Text>
+        <Text className="text-[12px] text-[#6b7280]">{getGreeting()}</Text>
+        <Text className="text-[20px] font-bold text-[#12172b] mt-[2px]">{employeeName || '[Name]'}</Text>
       </View>
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{getInitials(employeeName || 'U')}</Text>
+      <View className="w-[38px] h-[38px] rounded-full bg-[#eef0f8] items-center justify-center">
+        <Text className="text-[13px] font-bold text-[#1b2559]">{getInitials(employeeName || 'U')}</Text>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  greeting: {
-    fontSize: 12,
-    color: '#6b7280',
-  },
-  name: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#12172b',
-    marginTop: 2,
-  },
-  avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#eef0f8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1b2559',
-  },
-});

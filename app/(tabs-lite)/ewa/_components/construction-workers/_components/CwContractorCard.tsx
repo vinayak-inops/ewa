@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 type Props = {
   contractorName: string;
@@ -23,72 +23,21 @@ export function CwContractorCard({ contractorName, contractorPhone }: Props) {
   };
 
   return (
-    <View style={styles.card}>
-      <View style={styles.row}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initials}</Text>
+    <View className="bg-white border border-[#ebe5dd] rounded-[14px] p-[14px]">
+      <View className="flex-row items-center gap-3">
+        <View className="w-10 h-10 rounded-full bg-[#f1e7da] items-center justify-center shrink-0">
+          <Text className="text-[13px] font-bold text-[#3b2a1e]">{initials}</Text>
         </View>
 
-        <View style={styles.meta}>
-          <Text style={styles.label}>My contractor</Text>
-          <Text style={styles.name}>{contractorName || '[Contractor name]'}</Text>
+        <View className="flex-1 min-w-0">
+          <Text className="text-[11px] text-[#8a8079]">My contractor</Text>
+          <Text className="text-[15px] font-bold text-[#1f1a16]">{contractorName || '[Contractor name]'}</Text>
         </View>
 
-        <Pressable style={styles.callBtn} onPress={handleCall} hitSlop={8}>
+        <Pressable onPress={handleCall} hitSlop={8} className="w-10 h-10 rounded-full bg-[#3b2a1e] items-center justify-center shrink-0">
           <Ionicons name="call-outline" size={18} color="#fff" />
         </Pressable>
       </View>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ebe5dd',
-    borderRadius: 14,
-    padding: 14,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#f1e7da',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  avatarText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#3b2a1e',
-  },
-  meta: {
-    flex: 1,
-    minWidth: 0,
-  },
-  label: {
-    fontSize: 11,
-    color: '#8a8079',
-  },
-  name: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1f1a16',
-  },
-  callBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#3b2a1e',
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-});

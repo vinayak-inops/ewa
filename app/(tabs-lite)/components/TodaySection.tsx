@@ -161,7 +161,7 @@ export function TodaySection() {
 
         ) : !stats ? (
           /* Empty — not punched in yet */
-          <View className="py-6 px-4 items-center" style={{ gap: 8 }}>
+          <View className="py-6 px-4 items-center gap-2">
             <View className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center">
               <Ionicons name="time-outline" size={22} color="#94a3b8" />
             </View>

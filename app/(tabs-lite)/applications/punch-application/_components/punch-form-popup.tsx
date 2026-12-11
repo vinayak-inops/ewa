@@ -13,25 +13,25 @@ import {
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
+  StatusBar,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
-const FONT = "Inter"
-const NAVY = "#13206b"
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"]
+const MON_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
+const DOW_SHORT = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
+const ATTENDANCE_URL = process.env.EXPO_PUBLIC_ATTENDANCE_SEARCH_URL ?? "muster/muster/search"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface FormErrors {
-  employeeID?: string
   attendanceDate?: string
   typeOfMovement?: string
   punchedTimeStr?: string
-  transactionTime?: string
   remarks?: string
 }
 
@@ -41,11 +41,6 @@ interface Props {
   prefillDate?: string
   onSuccess?: () => void
 }
-
-const IN_OUT_OPTIONS = [
-  { value: "I", label: "In  (I)" },
-  { value: "O", label: "Out (O)" },
-]
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -68,35 +63,48 @@ function formatDisplayDate(iso: string) {
   if (!iso) return ""
   const [yyyy, mm, dd] = iso.split("-")
   if (!yyyy || !mm || !dd) return iso
-  const m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]
-  return `${dd} ${m[parseInt(mm, 10) - 1]} ${yyyy}`
+  return `${dd} ${MON_SHORT[parseInt(mm, 10) - 1]} ${yyyy}`
+}
+
+function formatDayLabel(iso: string) {
+  if (!iso) return ""
+  const d = new Date(iso + "T00:00:00")
+  if (isNaN(d.getTime())) return formatDisplayDate(iso)
+  return `${String(d.getDate()).padStart(2,"0")} ${MON_SHORT[d.getMonth()]}, ${DOW_SHORT[d.getDay()]}`
+}
+
+function dateDiffHelp(attDate: string, punchDate: string): { text: string; warn: boolean } {
+  if (!attDate || !punchDate || attDate === punchDate) return { text: "Same as attendance date", warn: false }
+  const a = new Date(attDate), p = new Date(punchDate)
+  const diff = Math.round((p.getTime() - a.getTime()) / 86400000)
+  if (diff === 1) return { text: "Day after attendance date (e.g. night shift)", warn: false }
+  return { text: "Different from attendance date — please check", warn: true }
+}
+
+function getInitials(id: string) {
+  if (!id) return "?"
+  const parts = id.trim().split(/\s+/)
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
+  return id.slice(0, 2).toUpperCase()
 }
 
 function validate(fields: {
-  employeeID: string; attendanceDate: string; typeOfMovement: string
-  punchedTimeStr: string; transactionTime: string; remarks: string
+  attendanceDate: string; typeOfMovement: string; punchedTimeStr: string; remarks: string
 }): FormErrors {
   const e: FormErrors = {}
-  if (!fields.employeeID.trim()) e.employeeID = "Employee ID is required"
-
-  if (!fields.attendanceDate) {
-    e.attendanceDate = "Attendance date is required"
-  } else {
+  if (!fields.attendanceDate) e.attendanceDate = "Attendance date is required"
+  else {
     const selected = new Date(fields.attendanceDate)
     const today = new Date(); today.setHours(23, 59, 59, 999)
-    const thirtyDaysAgo = new Date(); thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+    const limit = new Date(); limit.setDate(limit.getDate() - 30)
     if (selected > today) e.attendanceDate = "Attendance date cannot be in the future"
-    else if (selected < thirtyDaysAgo) e.attendanceDate = "Attendance date cannot be more than 30 days old"
+    else if (selected < limit) e.attendanceDate = "Attendance date cannot be more than 30 days old"
   }
-
   if (!fields.typeOfMovement) e.typeOfMovement = "Type of movement is required"
   if (!fields.punchedTimeStr || !/^\d{2}:\d{2}/.test(fields.punchedTimeStr)) e.punchedTimeStr = "Enter a valid punched time (HH:mm)"
-  if (!fields.transactionTime || !/^\d{2}:\d{2}/.test(fields.transactionTime)) e.transactionTime = "Enter a valid transaction time (HH:mm)"
-
   if (!fields.remarks.trim()) e.remarks = "Remarks are required"
   else if (fields.remarks.trim().length < 10) e.remarks = "Remarks must be at least 10 characters"
   else if (fields.remarks.trim().length > 500) e.remarks = "Remarks must not exceed 500 characters"
-
   return e
 }
 
@@ -110,20 +118,15 @@ function DatePickerModal({ visible, onClose, onSelect, minDate, maxDate, title, 
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth())
 
-  const minObj = useMemo(() => {
-    const d = minDate ? new Date(minDate) : new Date(0); d.setHours(0, 0, 0, 0); return d
-  }, [minDate])
-
-  const maxObj = useMemo(() => {
-    const d = maxDate ? new Date(maxDate) : new Date(9999, 11, 31); d.setHours(23, 59, 59, 999); return d
-  }, [maxDate])
+  const minObj = useMemo(() => { const d = minDate ? new Date(minDate) : new Date(0); d.setHours(0,0,0,0); return d }, [minDate])
+  const maxObj = useMemo(() => { const d = maxDate ? new Date(maxDate) : new Date(9999,11,31); d.setHours(23,59,59,999); return d }, [maxDate])
 
   const days = useMemo(() => {
     const count = new Date(year, month + 1, 0).getDate()
-    const today = new Date(); today.setHours(0, 0, 0, 0)
+    const today = new Date(); today.setHours(0,0,0,0)
     return Array.from({ length: count }, (_, i) => {
       const d = i + 1
-      const date = new Date(year, month, d); date.setHours(0, 0, 0, 0)
+      const date = new Date(year, month, d); date.setHours(0,0,0,0)
       return { d, disabled: date < minObj || date > maxObj, isToday: date.getTime() === today.getTime() }
     })
   }, [year, month, minObj, maxObj])
@@ -134,46 +137,46 @@ function DatePickerModal({ visible, onClose, onSelect, minDate, maxDate, title, 
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={s.overlay} onPress={onClose}>
-        <Pressable onPress={e => e.stopPropagation()} style={s.calCard}>
-          <View style={s.calHeader}>
-            <Text style={s.calTitle}>{title}</Text>
+      <Pressable style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.45)", alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }} onPress={onClose}>
+        <Pressable onPress={e => e.stopPropagation()} style={{ backgroundColor: "#fff", borderRadius: 20, width: "100%", maxWidth: 340, overflow: "hidden" }}>
+          <View style={{ backgroundColor: "#14213a", paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>{title}</Text>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <View style={s.calClose}><X size={13} color="#fff" /></View>
+              <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" }}>
+                <X size={13} color="#fff" />
+              </View>
             </TouchableOpacity>
           </View>
           <View style={{ padding: 14 }}>
-            <View style={s.calNav}>
-              <TouchableOpacity onPress={prev} style={s.navBtn}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+              <TouchableOpacity onPress={prev} style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
                 <ChevronDown size={14} color="#374151" style={{ transform: [{ rotate: "90deg" }] }} />
               </TouchableOpacity>
-              <Text style={s.calMonth}>{MONTHS[month]} {year}</Text>
-              <TouchableOpacity onPress={next} style={s.navBtn}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: "#0f172a" }}>{MONTHS[month]} {year}</Text>
+              <TouchableOpacity onPress={next} style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
                 <ChevronDown size={14} color="#374151" style={{ transform: [{ rotate: "-90deg" }] }} />
               </TouchableOpacity>
             </View>
             <View style={{ flexDirection: "row", marginBottom: 4 }}>
               {["Su","Mo","Tu","We","Th","Fr","Sa"].map(d => (
                 <View key={d} style={{ flex: 1, alignItems: "center" }}>
-                  <Text style={s.dayHead}>{d}</Text>
+                  <Text style={{ fontSize: 10, fontWeight: "700", color: "#94a3b8" }}>{d}</Text>
                 </View>
               ))}
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-              {blanks.map((_, i) => <View key={`b${i}`} style={{ width: `${100/7}%` }} />)}
+              {blanks.map((_, i) => <View key={`b${i}`} style={{ width: "14.285%" }} />)}
               {days.map(({ d, disabled, isToday }) => {
-                const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`
+                const iso = `${year}-${String(month+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`
                 const sel = iso === selected
                 return (
-                  <View key={d} style={{ width: `${100/7}%`, alignItems: "center", paddingVertical: 2 }}>
+                  <View key={d} style={{ width: "14.285%", alignItems: "center", paddingVertical: 2 }}>
                     <TouchableOpacity
                       disabled={disabled}
                       onPress={() => { onSelect(iso); onClose() }}
-                      style={[s.dayCell, sel && s.daySel, isToday && !sel && s.dayToday, disabled && { opacity: 0.25 }]}
+                      style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: sel ? "#14213a" : isToday ? "#e8f3ec" : "transparent", opacity: disabled ? 0.25 : 1 }}
                     >
-                      <Text style={[s.dayNum, sel && { color: "#fff", fontWeight: "700" }, isToday && !sel && { color: NAVY }]}>
-                        {d}
-                      </Text>
+                      <Text style={{ fontSize: 11, color: sel ? "#fff" : isToday ? "#1f6b3f" : "#374151", fontWeight: sel ? "700" : "400" }}>{d}</Text>
                     </TouchableOpacity>
                   </View>
                 )
@@ -203,30 +206,32 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.sheetBg}>
-        <View style={s.sheet}>
-          <View style={s.sheetHandle} />
-          <View style={s.sheetHead}>
-            <Text style={s.sheetTitle}>{title}</Text>
+      <View style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end" }}>
+        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "70%" }}>
+          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "#e2e8f0", alignSelf: "center", marginTop: 10, marginBottom: 4 }} />
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" }}>
+            <Text style={{ fontSize: 14, fontWeight: "700", color: "#0f172a" }}>{title}</Text>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <View style={s.sheetClose}><X size={13} color="#64748b" /></View>
+              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
+                <X size={13} color="#64748b" />
+              </View>
             </TouchableOpacity>
           </View>
           <View style={{ paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" }}>
-            <View style={s.searchWrap}>
+            <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#f8fafc", borderRadius: 8, borderWidth: 1, borderColor: "#e2e8f0", paddingHorizontal: 10, height: 38, gap: 8 }}>
               <Search size={13} color="#9ca3af" />
               <TextInput value={search} onChangeText={setSearch} placeholder="Search..." placeholderTextColor="#9ca3af"
-                style={{ flex: 1, marginLeft: 8, fontSize: 13, fontFamily: FONT, color: "#0f172a" }} />
+                style={{ flex: 1, fontSize: 13, color: "#0f172a" }} />
             </View>
           </View>
           {loading ? (
             <View style={{ paddingVertical: 32, alignItems: "center" }}>
-              <ActivityIndicator size="small" color={NAVY} />
-              <Text style={[s.muted, { marginTop: 6 }]}>Loading...</Text>
+              <ActivityIndicator size="small" color="#14213a" />
+              <Text style={{ fontSize: 12, color: "#9ca3af", marginTop: 6 }}>Loading...</Text>
             </View>
           ) : filtered.length === 0 ? (
             <View style={{ paddingVertical: 32, alignItems: "center" }}>
-              <Text style={s.muted}>No options found</Text>
+              <Text style={{ fontSize: 12, color: "#9ca3af" }}>No options found</Text>
             </View>
           ) : (
             <FlatList
@@ -238,10 +243,10 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
                 return (
                   <TouchableOpacity
                     onPress={() => { onSelect(item.value); onClose() }}
-                    style={[s.optRow, sel && { backgroundColor: "#f0f4ff" }]}
+                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#f8fafc", backgroundColor: sel ? "#f0f4ff" : "transparent" }}
                   >
-                    <Text style={[s.optLabel, sel && { color: NAVY, fontWeight: "700" }]}>{item.label}</Text>
-                    {sel && <View style={s.optCheck}><Check size={10} color="#fff" /></View>}
+                    <Text style={{ fontSize: 13, color: sel ? "#14213a" : "#374151", fontWeight: sel ? "700" : "400", flex: 1 }}>{item.label}</Text>
+                    {sel && <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: "#14213a", alignItems: "center", justifyContent: "center" }}><Check size={10} color="#fff" /></View>}
                   </TouchableOpacity>
                 )
               }}
@@ -253,69 +258,125 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
   )
 }
 
-// ── Reusable field pieces ─────────────────────────────────────────────────────
+// ── Field pieces ──────────────────────────────────────────────────────────────
 
-function Label({ text, required = true }: { text: string; required?: boolean }) {
+function FieldLabel({ text, required = true }: { text: string; required?: boolean }) {
   return (
-    <Text style={s.label}>
-      {text}{required && <Text style={{ color: "#ef4444" }}> *</Text>}
+    <Text style={{ fontSize: 12, fontWeight: "500", color: "#1b2333", marginBottom: 6 }}>
+      {text}{required && <Text style={{ color: "#c53030" }}> *</Text>}
     </Text>
   )
 }
 
 function ErrText({ msg }: { msg?: string }) {
   if (!msg) return null
-  return <Text style={s.errText}>{msg}</Text>
+  return <Text style={{ marginTop: 4, fontSize: 11, color: "#b91c1c" }}>{msg}</Text>
 }
 
-function SelectRow({ value, placeholder, onPress, error, loading }: {
-  value?: string; placeholder: string; onPress: () => void; error?: string; loading?: boolean
-}) {
+// ── Input row: icon (green) + content ─────────────────────────────────────────
+
+function InputRow({ icon, children, error }: { icon: React.ReactNode; children: React.ReactNode; error?: boolean }) {
   return (
-    <TouchableOpacity onPress={onPress} activeOpacity={0.75} style={[s.inputWrap, error ? s.inputError : null]}>
-      <Text style={[s.inputText, !value && s.placeholder]} numberOfLines={1}>{value || placeholder}</Text>
-      {loading
-        ? <ActivityIndicator size="small" color={NAVY} />
-        : <ChevronDown size={14} color="#9ca3af" />
-      }
-    </TouchableOpacity>
+    <View style={{
+      flexDirection: "row", alignItems: "center", gap: 8,
+      borderWidth: 1, borderRadius: 10, paddingHorizontal: 12,
+      borderColor: error ? "#fca5a5" : "#e7eaf0",
+      backgroundColor: error ? "#fff5f5" : "#fff",
+    }}>
+      {icon}
+      {children}
+    </View>
   )
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefillDate = "", onSuccess }: Props) {
+  const insets = useSafeAreaInsets()
   const jwtEmployeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
 
-  const [employeeID, setEmployeeID] = useState(prefillEmployeeId || jwtEmployeeId)
+  const employeeID = prefillEmployeeId || jwtEmployeeId
+  const initials = getInitials(employeeID)
+
   const [attendanceDate, setAttendanceDate] = useState(prefillDate || todayStr())
   const [typeOfMovement, setTypeOfMovement] = useState("")
   const [punchedDate, setPunchedDate] = useState(prefillDate || todayStr())
-  const [punchedTimeStr, setPunchedTimeStr] = useState(nowTimeStr())
+  const [punchedTimeStr, setPunchedTimeStr] = useState("")
   const [inOut, setInOut] = useState<"I" | "O">("I")
-  const [transactionTime, setTransactionTime] = useState(nowTimeStr())
   const [remarks, setRemarks] = useState("")
+  const [missingHint, setMissingHint] = useState<{ dir: "I" | "O"; dayLabel: string } | null>(null)
 
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitted, setSubmitted] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
   const [successData, setSuccessData] = useState<{ employeeID: string; attendanceDate: string } | null>(null)
-  const pulseAnim = useRef(new Animated.Value(0)).current
+  const [currentTime, setCurrentTime] = useState(nowTimeStr())
 
   const [showAttendancePicker, setShowAttendancePicker] = useState(false)
   const [showPunchedDatePicker, setShowPunchedDatePicker] = useState(false)
   const [showMovementPicker, setShowMovementPicker] = useState(false)
 
-  useEffect(() => { if (prefillEmployeeId) setEmployeeID(prefillEmployeeId) }, [prefillEmployeeId])
+  const pulseAnim = useRef(new Animated.Value(0)).current
+
+  // Update clock every 30s for transaction time display
+  useEffect(() => {
+    const t = setInterval(() => setCurrentTime(nowTimeStr()), 30000)
+    return () => clearInterval(t)
+  }, [])
+
   useEffect(() => {
     if (prefillDate) { setAttendanceDate(prefillDate); setPunchedDate(prefillDate) }
   }, [prefillDate])
 
-  // ── Fetch reasonCodes from organization API ──────────────────────────────────
+  // ── Fetch recent attendance for "Forgot punch" feature ───────────────────────
+  const currentMonth = new Date().getMonth() + 1
+  const { data: attendanceData } = useGetRequest<any[]>({
+    url: ATTENDANCE_URL, method: "POST",
+    data: [{ field: "month", value: currentMonth, operator: "eq" }],
+    enabled: Boolean(tenantCode),
+  })
+
+  const handleForgotPunch = () => {
+    if (!Array.isArray(attendanceData)) { setShowAttendancePicker(true); return }
+    // Find most recent day with a missing punch
+    const today = new Date()
+    for (let daysBack = 0; daysBack < 30; daysBack++) {
+      const d = new Date(today); d.setDate(d.getDate() - daysBack)
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`
+      const record = attendanceData.find((r: any) => {
+        const dk = (r.date || r.attendanceDate || "").slice(0, 10)
+        return dk === key
+      }) as any
+      if (record) {
+        const pd = record.punchDetails
+        const inPunches = Array.isArray(pd?.inPunches) ? pd.inPunches : []
+        const outPunches = Array.isArray(pd?.outPunches) ? pd.outPunches : []
+        const missingIn = inPunches.length === 0
+        const missingOut = outPunches.length === 0
+        if (missingIn || missingOut) {
+          const dir = missingIn ? "I" : "O"
+          setAttendanceDate(key)
+          setPunchedDate(key)
+          setInOut(dir)
+          setMissingHint({ dir, dayLabel: formatDayLabel(key) })
+          return
+        }
+      }
+    }
+    setShowAttendancePicker(true)
+  }
+
+  const handleAttendanceChange = (iso: string) => {
+    setAttendanceDate(iso)
+    setPunchedDate(iso)
+    setMissingHint(null)
+    if (submitted) setErrors(p => ({ ...p, attendanceDate: undefined }))
+  }
+
+  // ── Fetch reasonCodes ────────────────────────────────────────────────────────
   const { data: orgData, loading: orgLoading } = useGetRequest<any[]>({
-    url: "organization/search",
-    method: "POST",
+    url: "organization/search", method: "POST",
     data: [{ field: "tenantCode", operator: "eq", value: tenantCode }],
     enabled: Boolean(tenantCode),
   })
@@ -330,12 +391,10 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
   // ── Pulse animation ──────────────────────────────────────────────────────────
   useEffect(() => {
     if (!showSuccess) return
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
-      ])
-    )
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(pulseAnim, { toValue: 1, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      Animated.timing(pulseAnim, { toValue: 0, duration: 1600, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+    ]))
     loop.start()
     return () => loop.stop()
   }, [showSuccess])
@@ -349,7 +408,7 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
 
   const handleSubmit = () => {
     setSubmitted(true)
-    const errs = validate({ employeeID, attendanceDate, typeOfMovement, punchedTimeStr, transactionTime, remarks })
+    const errs = validate({ attendanceDate, typeOfMovement, punchedTimeStr, remarks })
     setErrors(errs)
     if (Object.keys(errs).length > 0) return
 
@@ -359,104 +418,83 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
     const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
     const yyyy = ist.getFullYear(), mm = pad(ist.getMonth() + 1), dd = pad(ist.getDate())
     const hh = pad(ist.getHours()), mi = pad(ist.getMinutes()), ss = pad(ist.getSeconds())
-
+    const txTime = nowTimeStr()
     const punchedTimeFull = punchedTimeStr.length === 5 ? `${punchedTimeStr}:00` : punchedTimeStr
-    const transTimeFull = transactionTime.length === 5 ? `${transactionTime}:00` : transactionTime
+    const transTimeFull = `${txTime}:00`
 
     post({
-      tenant: tenantCode,
-      action: "insert",
-      id: null,
-      event: "application",
+      tenant: tenantCode, action: "insert", id: null, event: "application",
       collectionName: "forgotPunchApplication",
       data: {
-        tenantCode,
-        organizationCode: tenantCode,
+        tenantCode, organizationCode: tenantCode,
         workflowName: "forgotPunch Application",
-        stateEvent: "NEXT",
-        workflowState: "INITIATED",
-        uploadedBy: jwtEmployeeId,
-        createdBy: jwtEmployeeId,
+        stateEvent: "NEXT", workflowState: "INITIATED",
+        uploadedBy: jwtEmployeeId, createdBy: jwtEmployeeId,
         createdOn: `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}`,
         uploadTime: `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}`,
         appliedDate: `${yyyy}-${mm}-${dd}`,
-        employeeID,
-        attendanceDate,
+        employeeID, attendanceDate,
         punchedTime: `${punchedDate}T${punchedTimeFull}`,
         transactionTime: `${attendanceDate}T${transTimeFull}`,
-        inOut,
-        typeOfMovement,
-        remarks: remarks.trim(),
+        inOut, typeOfMovement, remarks: remarks.trim(),
         isDeleted: false,
       },
     })
   }
 
-  const handleClose = () => {
-    setErrors({})
-    setSubmitted(false)
-    onClose()
-  }
+  const handleClose = () => { setErrors({}); setSubmitted(false); onClose() }
 
-  // ── Success ──────────────────────────────────────────────────────────────────
+  const dateHelp = dateDiffHelp(attendanceDate, punchedDate)
+  const movementLabel = reasonCodes.find(r => r.value === typeOfMovement)?.label || typeOfMovement
+  const hasErrors = submitted && Object.values(errors).some(Boolean)
+
+  // ── Success screen ───────────────────────────────────────────────────────────
 
   if (showSuccess) {
     const rippleScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.28] })
     const rippleOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.18, 0.03] })
     return (
-      <View style={s.screen}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-          <View style={[s.frame, { alignItems: "center", justifyContent: "center", paddingTop: 72 }]}>
-
-            <Animated.View pointerEvents="none" style={[s.bgOrb, { opacity: rippleOpacity, transform: [{ scale: rippleScale }] }]} />
-            <View style={s.iconShell}>
-              <Animated.View pointerEvents="none" style={[s.iconRipple, { opacity: rippleOpacity, transform: [{ scale: rippleScale }] }]} />
-              <Ionicons name="checkmark" size={42} color="#fff" />
+      <View style={{ flex: 1, backgroundColor: "#f3f5f9" }}>
+        <StatusBar barStyle="light-content" backgroundColor="#14213a" />
+        <SafeAreaView edges={["top"]} style={{ backgroundColor: "#14213a" }}>
+          <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 18 }}>
+            <Pressable hitSlop={10} onPress={() => { setShowSuccess(false); onSuccess?.(); handleClose() }} style={{ marginRight: 12 }}>
+              <Ionicons name="arrow-back" size={22} color="#fff" />
+            </Pressable>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 16, fontWeight: "600", color: "#fff" }}>Punch apply</Text>
+              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.7)", marginTop: 2 }}>Request submitted successfully</Text>
             </View>
-
-            <Text style={s.successTitle}>Request Submitted</Text>
-            <Text style={s.successSub}>
-              Your punch application has been submitted successfully and is now pending approval.
-            </Text>
-
-            <View style={s.successCard}>
-              <View style={s.successRefRow}>
-                <View style={s.successRefIcon}>
-                  <Ionicons name="document-text-outline" size={16} color="#2563eb" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={s.successRefLabel}>Employee ID</Text>
-                  <Text style={s.successRefValue}>{successData?.employeeID || "—"}</Text>
-                </View>
-              </View>
-              <View style={s.successGrid}>
-                <View style={s.successGridItem}>
-                  <Text style={s.successGridLabel}>Attendance Date</Text>
-                  <Text style={s.successGridValue}>{successData?.attendanceDate || "—"}</Text>
-                </View>
-                <View style={s.successGridItem}>
-                  <Text style={s.successGridLabel}>Punched Time</Text>
-                  <Text style={s.successGridValue}>{punchedTimeStr}</Text>
-                </View>
-                <View style={s.successGridItem}>
-                  <Text style={s.successGridLabel}>In / Out</Text>
-                  <Text style={s.successGridValue}>{inOut === "I" ? "In" : "Out"}</Text>
-                </View>
-                <View style={s.successGridItem}>
-                  <Text style={s.successGridLabel}>Status</Text>
-                  <Text style={[s.successGridValue, { color: "#2563eb" }]}>Initiated</Text>
-                </View>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              style={[s.btn, { marginTop: 20, width: "100%" }]}
-              onPress={() => { setShowSuccess(false); onSuccess?.(); handleClose() }}
-            >
-              <Text style={s.btnText}>Back to Applications</Text>
-            </TouchableOpacity>
-
           </View>
+        </SafeAreaView>
+        <ScrollView contentContainerStyle={{ padding: 20, alignItems: "center" }} showsVerticalScrollIndicator={false}>
+          <View style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: "#1f6b3f", alignItems: "center", justifyContent: "center", marginBottom: 20, shadowColor: "#1f6b3f", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 }}>
+            <Animated.View pointerEvents="none" style={{ position: "absolute", width: 152, height: 152, borderRadius: 76, backgroundColor: "#9cc7ad", opacity: rippleOpacity, transform: [{ scale: rippleScale }] }} />
+            <Ionicons name="checkmark" size={42} color="#fff" />
+          </View>
+          <Text style={{ fontSize: 24, fontWeight: "800", color: "#1b2333", textAlign: "center", marginBottom: 8 }}>Request Submitted</Text>
+          <Text style={{ fontSize: 13, color: "#7a8499", textAlign: "center", lineHeight: 20, paddingHorizontal: 22, marginBottom: 24 }}>
+            Your punch application has been submitted and is now pending approval.
+          </Text>
+          <View style={{ width: "100%", backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e7eaf0", padding: 16 }}>
+            {[
+              { label: "Employee ID", value: successData?.employeeID || "—" },
+              { label: "Attendance Date", value: successData?.attendanceDate || "—" },
+              { label: "Punched Time", value: punchedTimeStr },
+              { label: "In / Out", value: inOut === "I" ? "In (I)" : "Out (O)" },
+            ].map((row, i, arr) => (
+              <View key={row.label} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: i < arr.length - 1 ? 1 : 0, borderBottomColor: "#f1f5f9" }}>
+                <Text style={{ fontSize: 12, color: "#7a8499" }}>{row.label}</Text>
+                <Text style={{ fontSize: 13, fontWeight: "700", color: "#14213a" }}>{row.value}</Text>
+              </View>
+            ))}
+          </View>
+          <TouchableOpacity
+            style={{ marginTop: 20, width: "100%", backgroundColor: "#1f6b3f", borderRadius: 12, paddingVertical: 15, alignItems: "center" }}
+            onPress={() => { setShowSuccess(false); onSuccess?.(); handleClose() }}
+          >
+            <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Back to applications</Text>
+          </TouchableOpacity>
         </ScrollView>
       </View>
     )
@@ -464,330 +502,263 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
 
   // ── Form ─────────────────────────────────────────────────────────────────────
 
-  const hasErrors = submitted && Object.values(errors).some(Boolean)
-  const movementLabel = reasonCodes.find(r => r.value === typeOfMovement)?.label || typeOfMovement
-
   return (
-    <View style={s.screen}>
+    <View style={{ flex: 1, backgroundColor: "#f3f5f9" }}>
+      <StatusBar barStyle="light-content" backgroundColor="#14213a" />
+
+      {/* ── Header — same pattern as index.tsx ── */}
+      <SafeAreaView edges={["top"]} style={{ backgroundColor: "#14213a" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 18 }}>
+          <Pressable hitSlop={10} onPress={handleClose} style={{ marginRight: 12 }}>
+            <Ionicons name="arrow-back" size={22} color="#fff" />
+          </Pressable>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: "600", color: "#fff" }}>Punch apply</Text>
+            <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.7)", marginTop: 2 }}>Fix a missed or wrong punch</Text>
+          </View>
+          <TouchableOpacity
+            onPress={handleForgotPunch}
+            style={{ backgroundColor: "#2a3a5c", paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20 }}
+          >
+            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "600" }}>Forgot punch</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+
       <ScrollView
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 20) + 80 }}
       >
-        <View style={s.frame}>
-
-          {/* Top row */}
-          <View style={s.topRow}>
-            <View style={s.leftGroup}>
-              <Pressable onPress={handleClose} hitSlop={8} style={s.backBtn}>
-                <X size={16} color="#0f172a" />
-              </Pressable>
-              <Text style={s.greeting}>Punch Application</Text>
-            </View>
+        {/* ── Employee card ── */}
+        <View style={{
+          marginTop: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e7eaf0",
+          borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 12, padding: 14,
+          shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1,
+        }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#e8f3ec", alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ color: "#1f6b3f", fontWeight: "700", fontSize: 13 }}>{initials}</Text>
           </View>
-
-          {/* Title row */}
-          <View style={s.titleRow}>
-            <Text style={s.titleLabel}>New Application</Text>
-            <View style={s.badge}>
-              <Text style={s.badgeText}>Forgot Punch</Text>
-            </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 15, fontWeight: "700", color: "#1b2333" }}>{employeeID || "—"}</Text>
+            <Text style={{ fontSize: 12, color: "#7a8499", marginTop: 1 }}>{tenantCode || "—"}</Text>
           </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: "#e7eaf0", borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4 }}>
+            <Ionicons name="lock-closed-outline" size={11} color="#7a8499" />
+            <Text style={{ fontSize: 11, fontWeight: "500", color: "#7a8499" }}>Auto</Text>
+          </View>
+        </View>
 
-          {/* Main card */}
-          <View style={s.card}>
-            <Text style={s.cardTitle}>Fill in the details below</Text>
-            <Text style={s.cardSub}>Enter attendance date, punch time, movement type and remarks to submit your punch request.</Text>
-            <View style={s.separator} />
+        {/* ── Punch details section ── */}
+        <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.6, color: "#7a8499", textTransform: "uppercase", marginTop: 20, marginBottom: 10 }}>
+          Punch details
+        </Text>
 
-            {/* Employee ID */}
-            <Label text="Employee ID" />
-            <TextInput
-              value={employeeID}
-              onChangeText={v => {
-                setEmployeeID(v)
-                if (submitted) setErrors(p => ({ ...p, employeeID: v.trim() ? undefined : "Employee ID is required" }))
-              }}
-              placeholder="e.g. EMP001"
-              placeholderTextColor="#9ca3af"
-              style={[s.input, errors.employeeID ? s.inputError : null]}
-            />
-            <ErrText msg={errors.employeeID} />
+        <View style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: "#e7eaf0", borderRadius: 14, padding: 14, shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
 
-            {/* Attendance Date */}
-            <Label text="Attendance Date" />
-            <SelectRow
-              value={attendanceDate ? formatDisplayDate(attendanceDate) : ""}
-              placeholder="Select date"
-              onPress={() => setShowAttendancePicker(true)}
-              error={errors.attendanceDate}
-            />
+          {/* Attendance date */}
+          <View style={{ marginBottom: 14 }}>
+            <FieldLabel text="Attendance date" />
+            <TouchableOpacity onPress={() => setShowAttendancePicker(true)} activeOpacity={0.75}>
+              <InputRow icon={<Ionicons name="calendar-outline" size={16} color="#1f6b3f" />} error={!!errors.attendanceDate}>
+                <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: attendanceDate ? "#1b2333" : "#9ca3af", paddingVertical: 12 }}>
+                  {attendanceDate ? formatDayLabel(attendanceDate) : "Select date"}
+                </Text>
+                <ChevronDown size={14} color="#9ca3af" />
+              </InputRow>
+            </TouchableOpacity>
             <ErrText msg={errors.attendanceDate} />
+          </View>
 
-            {/* Type of Movement */}
-            <Label text="Type of Movement" />
-            <SelectRow
-              value={movementLabel}
-              placeholder={orgLoading ? "Loading..." : reasonCodes.length === 0 && tenantCode ? "No reasons configured" : "Select reason"}
+          {/* Type of movement */}
+          <View style={{ marginBottom: 14 }}>
+            <FieldLabel text="Type of movement" />
+            <TouchableOpacity
               onPress={() => { if (reasonCodes.length > 0) setShowMovementPicker(true) }}
-              error={errors.typeOfMovement}
-              loading={orgLoading}
-            />
+              activeOpacity={0.75}
+            >
+              <InputRow icon={<Ionicons name="pricetag-outline" size={16} color="#1f6b3f" />} error={!!errors.typeOfMovement}>
+                <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: movementLabel ? "#1b2333" : "#9ca3af", paddingVertical: 12 }} numberOfLines={1}>
+                  {orgLoading ? "Loading..." : movementLabel || (reasonCodes.length === 0 ? "No reasons configured" : "Select reason")}
+                </Text>
+                {orgLoading ? <ActivityIndicator size="small" color="#14213a" /> : <ChevronDown size={14} color="#9ca3af" />}
+              </InputRow>
+            </TouchableOpacity>
             <ErrText msg={errors.typeOfMovement} />
+          </View>
 
-            {/* Punched Date + Time */}
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <View style={{ flex: 1 }}>
-                <Label text="Punched Date" />
-                <SelectRow
-                  value={punchedDate ? formatDisplayDate(punchedDate) : ""}
-                  placeholder="Select date"
-                  onPress={() => setShowPunchedDatePicker(true)}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Label text="Punched Time (HH:mm)" />
+          {/* Punched date + time — 2 columns */}
+          <View style={{ flexDirection: "row", gap: 10, marginBottom: 0 }}>
+            <View style={{ flex: 1 }}>
+              <FieldLabel text="Punched date" />
+              <TouchableOpacity onPress={() => setShowPunchedDatePicker(true)} activeOpacity={0.75}>
+                <InputRow icon={<Ionicons name="calendar-outline" size={16} color="#1f6b3f" />}>
+                  <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: punchedDate ? "#1b2333" : "#9ca3af", paddingVertical: 12 }}>
+                    {punchedDate ? formatDayLabel(punchedDate) : "Select date"}
+                  </Text>
+                  <ChevronDown size={14} color="#9ca3af" />
+                </InputRow>
+              </TouchableOpacity>
+            </View>
+            <View style={{ flex: 1 }}>
+              <FieldLabel text="Punched time" />
+              <InputRow icon={<Ionicons name="time-outline" size={16} color="#1f6b3f" />} error={!!errors.punchedTimeStr}>
                 <TextInput
                   value={punchedTimeStr}
                   onChangeText={v => {
                     setPunchedTimeStr(v)
-                    if (submitted) setErrors(p => ({ ...p, punchedTimeStr: /^\d{2}:\d{2}/.test(v) ? undefined : "Enter valid time (HH:mm)" }))
+                    if (submitted) setErrors(p => ({ ...p, punchedTimeStr: /^\d{2}:\d{2}/.test(v) ? undefined : "Enter valid time" }))
                   }}
-                  placeholder="09:00"
+                  placeholder="18:00"
                   placeholderTextColor="#9ca3af"
-                  keyboardType="numeric"
-                  style={[s.input, errors.punchedTimeStr ? s.inputError : null]}
+                  keyboardType="numbers-and-punctuation"
+                  style={{ flex: 1, fontSize: 14, fontWeight: "600", color: "#1b2333", paddingVertical: 12 }}
                 />
-              </View>
-            </View>
-            <ErrText msg={errors.punchedTimeStr} />
-
-            {/* In / Out */}
-            <Label text="In / Out" />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              {IN_OUT_OPTIONS.map(opt => {
-                const active = inOut === opt.value
-                return (
-                  <TouchableOpacity
-                    key={opt.value}
-                    onPress={() => setInOut(opt.value as "I" | "O")}
-                    style={[s.toggleBtn, { flex: 1 }, active && s.toggleActive]}
-                  >
-                    <Text style={[s.toggleText, active && s.toggleTextActive]}>{opt.label}</Text>
-                  </TouchableOpacity>
-                )
-              })}
-            </View>
-
-            {/* Transaction Time */}
-            <Label text="Transaction Time (HH:mm)" />
-            <TextInput
-              value={transactionTime}
-              onChangeText={v => {
-                setTransactionTime(v)
-                if (submitted) setErrors(p => ({ ...p, transactionTime: /^\d{2}:\d{2}/.test(v) ? undefined : "Enter valid time (HH:mm)" }))
-              }}
-              placeholder="09:00"
-              placeholderTextColor="#9ca3af"
-              keyboardType="numeric"
-              style={[s.input, errors.transactionTime ? s.inputError : null]}
-            />
-            <Text style={[s.muted, { fontSize: 10, marginTop: 3 }]}>Time when the transaction was processed</Text>
-            <ErrText msg={errors.transactionTime} />
-
-            {/* Remarks */}
-            <Label text="Remarks" />
-            <TextInput
-              value={remarks}
-              onChangeText={v => {
-                setRemarks(v)
-                if (submitted) {
-                  const e = !v.trim() ? "Remarks are required"
-                    : v.trim().length < 10 ? "Minimum 10 characters"
-                    : v.trim().length > 500 ? "Maximum 500 characters"
-                    : undefined
-                  setErrors(p => ({ ...p, remarks: e }))
-                }
-              }}
-              placeholder="Enter remarks (minimum 10 characters)"
-              placeholderTextColor="#9ca3af"
-              multiline
-              numberOfLines={4}
-              textAlignVertical="top"
-              style={[s.textArea, errors.remarks ? s.inputError : null]}
-            />
-            <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 4 }}>
-              <ErrText msg={errors.remarks} />
-              <Text style={[s.muted, { fontSize: 10, marginLeft: "auto", color: remarks.length > 500 ? "#ef4444" : "#9ca3af" }]}>
-                {remarks.length}/500
-              </Text>
+              </InputRow>
+              <ErrText msg={errors.punchedTimeStr} />
             </View>
           </View>
 
-          {/* Error summary */}
-          {hasErrors && (
-            <View style={s.errBox}>
-              <Text style={s.errBoxTitle}>Please fix the errors above before submitting.</Text>
-              {Object.entries(errors).filter(([, v]) => Boolean(v)).map(([k, v]) => (
-                <Text key={k} style={s.errBoxItem}>• {v}</Text>
-              ))}
-            </View>
-          )}
-
-          {/* Note */}
-          <Text style={s.note}>
-            Ensure all details are correct before submitting. Once submitted, the request will be sent for approval.
+          {/* Date help text */}
+          <Text style={{ fontSize: 11, color: dateHelp.warn ? "#b7791f" : "#7a8499", marginTop: 6, marginBottom: 14 }}>
+            {dateHelp.text}
           </Text>
 
-          {/* Submit */}
+          {/* In / Out toggle */}
+          <FieldLabel text="In / Out" />
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {(["I", "O"] as const).map(v => {
+              const active = inOut === v
+              const isIn = v === "I"
+              return (
+                <TouchableOpacity
+                  key={v}
+                  onPress={() => { setInOut(v); setMissingHint(null) }}
+                  activeOpacity={0.75}
+                  style={{
+                    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+                    paddingVertical: 12, borderRadius: 10, borderWidth: 1,
+                    borderColor: active ? "#1f6b3f" : "#e7eaf0",
+                    backgroundColor: active ? "#e8f3ec" : "#fff",
+                  }}
+                >
+                  <Ionicons name={isIn ? "enter-outline" : "exit-outline"} size={16} color={active ? "#1f6b3f" : "#7a8499"} />
+                  <Text style={{ fontSize: 14, fontWeight: "600", color: active ? "#1f6b3f" : "#1b2333" }}>
+                    {isIn ? "In (I)" : "Out (O)"}
+                  </Text>
+                </TouchableOpacity>
+              )
+            })}
+          </View>
+
+          {/* "Picked for you" hint */}
+          {missingHint && (
+            <Text style={{ fontSize: 11, fontWeight: "600", color: "#1f6b3f", marginTop: 8 }}>
+              Picked for you: your punch <Text style={{ color: "#c53030" }}>{missingHint.dir === "I" ? "in" : "out"}</Text> is{" "}
+              <Text style={{ color: "#c53030" }}>missing</Text> on{" "}
+              <Text style={{ color: "#3b5bdb" }}>{missingHint.dayLabel}</Text>
+            </Text>
+          )}
+
+          {/* Transaction time — display only */}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: "#e7eaf0", marginTop: 14, paddingTop: 12 }}>
+            <Ionicons name="time-outline" size={18} color="#1f6b3f" />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: "#1b2333" }}>Transaction time</Text>
+              <Text style={{ fontSize: 11, color: "#7a8499" }}>
+                Set automatically <Text style={{ color: "#3b5bdb", fontStyle: "normal" }}>when you submit</Text>
+              </Text>
+            </View>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: "#1b2333" }}>Today, {currentTime}</Text>
+          </View>
+        </View>
+
+        {/* ── Remarks section ── */}
+        <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.6, color: "#7a8499", textTransform: "uppercase", marginTop: 20, marginBottom: 10 }}>
+          Remarks
+        </Text>
+
+        <View style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: "#e7eaf0", borderRadius: 14, padding: 14, shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
+          <FieldLabel text="Remarks" />
+          <TextInput
+            value={remarks}
+            onChangeText={v => {
+              setRemarks(v)
+              if (submitted) {
+                const e = !v.trim() ? "Remarks are required"
+                  : v.trim().length < 10 ? "Minimum 10 characters"
+                  : v.trim().length > 500 ? "Maximum 500 characters"
+                  : undefined
+                setErrors(p => ({ ...p, remarks: e }))
+              }
+            }}
+            placeholder="E.g. Forgot to punch out at the main gate"
+            placeholderTextColor="#9ca3af"
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+            maxLength={500}
+            style={{
+              minHeight: 90, borderWidth: 1, borderRadius: 10, padding: 12,
+              borderColor: errors.remarks ? "#fca5a5" : "#e7eaf0",
+              backgroundColor: errors.remarks ? "#fff5f5" : "#f3f5f9",
+              fontSize: 13, color: "#1b2333",
+            }}
+          />
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
+            <ErrText msg={errors.remarks} />
+            <Text style={{ fontSize: 11, color: remarks.length > 500 ? "#ef4444" : "#9ca3af", marginLeft: "auto" }}>
+              {remarks.length} characters
+            </Text>
+          </View>
+        </View>
+
+        {/* Error summary */}
+        {hasErrors && (
+          <View style={{ marginTop: 12, backgroundColor: "#fff5f5", borderWidth: 1, borderColor: "#fecaca", borderRadius: 10, padding: 12 }}>
+            {Object.entries(errors).filter(([, v]) => Boolean(v)).map(([k, v]) => (
+              <Text key={k} style={{ fontSize: 11, color: "#b91c1c", marginBottom: 2 }}>• {v}</Text>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+
+      {/* ── Fixed submit footer ── */}
+      <SafeAreaView edges={["bottom"]} style={{ backgroundColor: "#fff", borderTopWidth: 1, borderTopColor: "#e7eaf0" }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18 }}>
           <TouchableOpacity
-            style={[s.btn, posting && s.btnDisabled]}
+            style={{ backgroundColor: "#1f6b3f", borderRadius: 12, paddingVertical: 15, alignItems: "center", justifyContent: "center", flexDirection: "row", opacity: posting ? 0.7 : 1 }}
             onPress={handleSubmit}
             disabled={posting}
           >
-            {posting ? (
-              <><ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} /><Text style={s.btnText}>Submitting...</Text></>
-            ) : (
-              <Text style={s.btnText}>Submit Punch Request</Text>
-            )}
+            {posting
+              ? <><ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} /><Text style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Submitting...</Text></>
+              : <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Submit request</Text>
+            }
           </TouchableOpacity>
-
-          {/* Cancel link */}
-          <TouchableOpacity onPress={handleClose} style={{ alignItems: "center", marginTop: 14 }}>
-            <Text style={s.cancelLink}>Cancel</Text>
-          </TouchableOpacity>
-
         </View>
-      </ScrollView>
+      </SafeAreaView>
 
       {/* Date pickers */}
       <DatePickerModal
         visible={showAttendancePicker} onClose={() => setShowAttendancePicker(false)}
-        title="Select Attendance Date" selected={attendanceDate}
+        title="Attendance Date" selected={attendanceDate}
         minDate={thirtyDaysAgoStr()} maxDate={todayStr()}
-        onSelect={v => {
-          setAttendanceDate(v)
-          if (submitted) setErrors(p => ({ ...p, attendanceDate: undefined }))
-        }}
+        onSelect={handleAttendanceChange}
       />
       <DatePickerModal
         visible={showPunchedDatePicker} onClose={() => setShowPunchedDatePicker(false)}
-        title="Select Punched Date" selected={punchedDate}
+        title="Punched Date" selected={punchedDate}
         minDate={thirtyDaysAgoStr()} maxDate={todayStr()}
         onSelect={v => setPunchedDate(v)}
       />
       <PickerModal
         visible={showMovementPicker} onClose={() => setShowMovementPicker(false)}
-        title="Select Type of Movement"
+        title="Type of Movement"
         options={reasonCodes} selectedValue={typeOfMovement} loading={orgLoading}
-        onSelect={v => {
-          setTypeOfMovement(v)
-          if (submitted) setErrors(p => ({ ...p, typeOfMovement: undefined }))
-        }}
+        onSelect={v => { setTypeOfMovement(v); if (submitted) setErrors(p => ({ ...p, typeOfMovement: undefined })) }}
       />
     </View>
   )
 }
-
-// ── Styles ────────────────────────────────────────────────────────────────────
-
-const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#f8fafc" },
-  frame: { flex: 1, paddingHorizontal: 14, paddingTop: 58, paddingBottom: 24 },
-
-  topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  leftGroup: { flexDirection: "row", alignItems: "center", gap: 8 },
-  backBtn: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: "#e2e8f0" },
-  greeting: { fontFamily: FONT, color: "#0f172a", fontSize: 20, fontWeight: "700" },
-
-  titleRow: { marginTop: 24, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  titleLabel: { fontFamily: FONT, fontSize: 18, fontWeight: "600", color: "#0f172a" },
-  badge: { borderRadius: 999, backgroundColor: NAVY, paddingHorizontal: 10, paddingVertical: 5 },
-  badgeText: { fontFamily: FONT, fontSize: 12, fontWeight: "700", color: "#fff" },
-
-  card: { marginTop: 16, borderRadius: 16, borderWidth: 1, borderColor: "#e2e8f0", backgroundColor: "#fff", padding: 14 },
-  cardTitle: { fontFamily: FONT, fontSize: 18, fontWeight: "700", color: "#0f172a", textAlign: "center" },
-  cardSub: { fontFamily: FONT, marginTop: 6, fontSize: 12, color: "#64748b", textAlign: "center", lineHeight: 16, paddingHorizontal: 8 },
-  separator: { height: 1, backgroundColor: "#e2e8f0", marginTop: 14, marginBottom: 4 },
-
-  label: { fontFamily: FONT, fontSize: 10, color: "#64748b", marginBottom: 6, fontWeight: "600", marginTop: 12 },
-  inputWrap: {
-    minHeight: 38, borderWidth: 1, borderColor: "#e2e8f0", borderRadius: 6,
-    backgroundColor: "#f8fafc", paddingHorizontal: 10,
-    flexDirection: "row", alignItems: "center", gap: 8,
-  },
-  input: {
-    fontFamily: FONT, minHeight: 38, borderWidth: 1, borderColor: "#e2e8f0",
-    borderRadius: 6, backgroundColor: "#f8fafc", paddingHorizontal: 10,
-    fontSize: 13, color: "#0f172a", paddingVertical: 10,
-  },
-  inputError: { borderColor: "#fca5a5", backgroundColor: "#fff5f5" },
-  inputText: { fontFamily: FONT, flex: 1, fontSize: 13, color: "#0f172a", paddingVertical: 10 },
-  placeholder: { color: "#9ca3af" },
-  textArea: {
-    fontFamily: FONT, minHeight: 96, borderWidth: 1, borderColor: "#e2e8f0",
-    borderRadius: 6, backgroundColor: "#f8fafc", paddingHorizontal: 10,
-    paddingVertical: 10, fontSize: 13, color: "#0f172a",
-  },
-  errText: { fontFamily: FONT, marginTop: 4, fontSize: 11, color: "#b91c1c" },
-
-  toggleBtn: {
-    height: 38, borderRadius: 6, borderWidth: 1, borderColor: "#e2e8f0",
-    alignItems: "center", justifyContent: "center", backgroundColor: "#f8fafc",
-  },
-  toggleActive: { borderColor: NAVY, backgroundColor: "#eef2ff" },
-  toggleText: { fontFamily: FONT, fontSize: 12, fontWeight: "600", color: "#64748b" },
-  toggleTextActive: { color: NAVY, fontWeight: "700" },
-
-  errBox: { marginTop: 12, backgroundColor: "#fff5f5", borderWidth: 1, borderColor: "#fecaca", borderRadius: 10, padding: 12 },
-  errBoxTitle: { fontFamily: FONT, fontSize: 12, fontWeight: "700", color: "#dc2626", marginBottom: 4 },
-  errBoxItem: { fontFamily: FONT, fontSize: 11, color: "#b91c1c", marginLeft: 6, marginBottom: 2 },
-
-  note: { fontFamily: FONT, marginTop: 20, fontSize: 10, color: "#64748b", textAlign: "center", lineHeight: 14, paddingHorizontal: 12 },
-  btn: { marginTop: 12, height: 44, borderRadius: 6, backgroundColor: NAVY, alignItems: "center", justifyContent: "center", flexDirection: "row" },
-  btnDisabled: { opacity: 0.7 },
-  btnText: { fontFamily: FONT, color: "#fff", fontSize: 15, fontWeight: "700" },
-  cancelLink: { fontFamily: FONT, fontSize: 12, color: "#64748b" },
-
-  bgOrb: { position: "absolute", width: 220, height: 220, borderRadius: 110, backgroundColor: "#bbf7d0", top: "20%", alignSelf: "center" },
-  iconShell: { width: 110, height: 110, borderRadius: 55, backgroundColor: "#16a34a", alignItems: "center", justifyContent: "center", marginBottom: 20, shadowColor: "#16a34a", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6, overflow: "visible" },
-  iconRipple: { position: "absolute", width: 152, height: 152, borderRadius: 76, backgroundColor: "#86efac" },
-  successTitle: { fontFamily: FONT, fontSize: 24, fontWeight: "800", color: "#0f172a", textAlign: "center", marginBottom: 8 },
-  successSub: { fontFamily: FONT, fontSize: 13, color: "#64748b", textAlign: "center", lineHeight: 20, paddingHorizontal: 22, marginBottom: 4 },
-  successCard: { width: "100%", marginTop: 24, borderRadius: 20, borderWidth: 1, borderColor: "#dbeafe", backgroundColor: "#fff", padding: 16, shadowColor: "#0f172a", shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
-  successRefRow: { flexDirection: "row", alignItems: "center", paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: "#e2e8f0" },
-  successRefIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: "#dbeafe", alignItems: "center", justifyContent: "center", marginRight: 10 },
-  successRefLabel: { fontFamily: FONT, fontSize: 11, fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: 0.4 },
-  successRefValue: { fontFamily: FONT, marginTop: 2, fontSize: 14, fontWeight: "800", color: "#0f172a" },
-  successGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 14, rowGap: 14 },
-  successGridItem: { width: "50%", paddingRight: 12 },
-  successGridLabel: { fontFamily: FONT, fontSize: 11, color: "#94a3b8", marginBottom: 4 },
-  successGridValue: { fontFamily: FONT, fontSize: 13, fontWeight: "700", color: "#0f172a" },
-
-  overlay: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
-  calCard: { backgroundColor: "#fff", borderRadius: 16, width: "100%", maxWidth: 340, overflow: "hidden" },
-  calHeader: { backgroundColor: NAVY, paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  calTitle: { fontFamily: FONT, color: "#fff", fontWeight: "700", fontSize: 13 },
-  calClose: { width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
-  calNav: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 },
-  calMonth: { fontFamily: FONT, fontSize: 13, fontWeight: "700", color: "#0f172a" },
-  navBtn: { width: 30, height: 30, borderRadius: 6, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  dayHead: { fontFamily: FONT, fontSize: 10, fontWeight: "700", color: "#94a3b8" },
-  dayCell: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
-  daySel: { backgroundColor: NAVY },
-  dayToday: { backgroundColor: "#e0e7ff" },
-  dayNum: { fontFamily: FONT, fontSize: 11, color: "#374151" },
-
-  sheetBg: { flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end" },
-  sheet: { backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "70%" },
-  sheetHandle: { width: 36, height: 4, borderRadius: 2, backgroundColor: "#e2e8f0", alignSelf: "center", marginTop: 10, marginBottom: 4 },
-  sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" },
-  sheetTitle: { fontFamily: FONT, fontSize: 14, fontWeight: "700", color: "#0f172a" },
-  sheetClose: { width: 28, height: 28, borderRadius: 14, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" },
-  searchWrap: { flexDirection: "row", alignItems: "center", backgroundColor: "#f8fafc", borderRadius: 6, borderWidth: 1, borderColor: "#e2e8f0", paddingHorizontal: 10, height: 38 },
-  optRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#f8fafc" },
-  optLabel: { fontFamily: FONT, fontSize: 13, color: "#374151", flex: 1 },
-  optCheck: { width: 18, height: 18, borderRadius: 9, backgroundColor: NAVY, alignItems: "center", justifyContent: "center" },
-  muted: { fontFamily: FONT, fontSize: 12, color: "#9ca3af" },
-})
