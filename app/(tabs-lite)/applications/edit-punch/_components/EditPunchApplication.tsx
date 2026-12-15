@@ -219,13 +219,20 @@ export default function EditPunchApplication({ isSelfPermission = false, isAllPe
         }
       />
 
-      <SafeAreaView edges={["bottom"]} className="absolute bottom-0 left-0 right-0 px-4 pt-3 bg-[#f3f5f9]">
+      <SafeAreaView edges={["bottom"]} style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, backgroundColor: '#f3f5f9', borderTopWidth: 1, borderTopColor: '#e7eaf0' }}>
         <Pressable
           onPress={() => setIsPunchPanelOpen(true)}
-          className="rounded-xl py-[15px] flex-row justify-center items-center gap-2 bg-[#1f6b3f] active:opacity-85"
+          style={({ pressed }) => ({
+            flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
+            backgroundColor: pressed ? '#185a34' : '#1f6b3f',
+            borderRadius: 14, paddingVertical: 15,
+            shadowColor: '#1f6b3f', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6,
+          })}
         >
-          <Ionicons name="add" size={18} color="#fff" />
-          <Text className="text-[15px] font-semibold text-white">Edit a punch</Text>
+          <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="add" size={16} color="#fff" />
+          </View>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: '#fff', letterSpacing: 0.2 }}>Edit a punch</Text>
         </Pressable>
       </SafeAreaView>
 

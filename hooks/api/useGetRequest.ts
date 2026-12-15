@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { getBffUserProfile } from '@/hooks/auth/bff-session';
 import { getApiBaseUrl } from '@/constants/api';
+import { getBffUserProfile } from '@/hooks/auth/bff-session';
 import { authedFetch } from './authed-fetch';
 const CACHE_DURATION_MS = 5 * 60 * 1000;
 const DEBOUNCE_MS = 300;
@@ -26,6 +26,8 @@ export type UseGetRequestOptions<T> = {
   cacheDurationMs?: number;
   debounceMs?: number;
   enabled?: boolean;
+  /** true (default) → /api/query/attendance/<url>  |  false → /api/query/<url> */
+  attendance?: boolean;
   dependencies?: unknown[];
   onSuccess?: (data: T) => void;
   onError?: (error: Error) => void;
@@ -48,10 +50,12 @@ function toQueryString(params?: Record<string, string | number | boolean | null 
     .join('&');
 }
 
-function toAbsoluteUrl(url: string, params?: Record<string, string | number | boolean | null | undefined>) {
+function toAbsoluteUrl(url: string, params?: Record<string, string | number | boolean | null | undefined>, attendance = true) {
   const base = url.startsWith('http://') || url.startsWith('https://')
     ? url
-    : `${getApiBaseUrl()}/api/query/attendance/${url}`;
+    : attendance
+      ? `${getApiBaseUrl()}/api/query/attendance/${url}`
+      : `${getApiBaseUrl()}/api/query/${url}`;
 
   const query = toQueryString(params);
   return query ? `${base}${base.includes('?') ? '&' : '?'}${query}` : base;
@@ -68,6 +72,7 @@ export function useGetRequest<T>({
   cacheDurationMs = CACHE_DURATION_MS,
   debounceMs = DEBOUNCE_MS,
   enabled = true,
+  attendance = true,
   dependencies = [],
   onSuccess,
   onError,
@@ -82,7 +87,7 @@ export function useGetRequest<T>({
   const requestDataKey = JSON.stringify(requestData ?? null);
   const requestHeadersKey = JSON.stringify(requestHeaders ?? {});
 
-  const requestUrl = useMemo(() => toAbsoluteUrl(url, params), [url, JSON.stringify(params)]);
+  const requestUrl = useMemo(() => toAbsoluteUrl(url, params, attendance), [url, JSON.stringify(params), attendance]);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const normalizedRequestData = useMemo(() => JSON.parse(requestDataKey) as unknown, [requestDataKey]);
   const normalizedRequestHeaders = useMemo(

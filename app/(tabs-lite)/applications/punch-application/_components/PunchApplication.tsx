@@ -7,7 +7,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, RefreshControl, Text, Te
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useSelector } from "react-redux"
 import PunchFormPopup from "./punch-form-popup"
-import PunchRequestsPopup from "./punch-requests-popup"
+import PunchRequestsPopupApplier from "./punch-requests-popup-applier"
 
 type PunchTabKey = "all" | "pending" | "approved" | "rejected" | "cancelled" | "failed"
 
@@ -195,10 +195,16 @@ export default function PunchApplication({ isSelfPermission = false, isAllPermis
         }
       />
 
-      <SafeAreaView edges={["bottom"]} className="absolute bottom-0 left-0 right-0 px-4 pt-3 bg-[#f3f5f9]">
-        <Pressable onPress={() => setIsFormOpen(true)} className="rounded-[14px] py-[15px] items-center justify-center flex-row gap-2 bg-[#1f6b3f] active:bg-[#1a5c35]">
-          <Ionicons name="add" size={20} color="#fff" />
-          <Text className="text-[15px] font-bold text-white">New punch application</Text>
+      <SafeAreaView edges={["bottom"]} className="absolute bottom-0 left-0 right-0 px-4 pt-[10px] pb-2 bg-[#f3f5f9] border-t border-[#e7eaf0]">
+        <Pressable
+          onPress={() => setIsFormOpen(true)}
+          className="flex-row items-center justify-center gap-2 bg-[#1f6b3f] active:bg-[#185a34] rounded-[14px] py-[15px]"
+          style={{ shadowColor: '#1f6b3f', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 }}
+        >
+          <View className="w-[22px] h-[22px] rounded-full bg-white/20 items-center justify-center">
+            <Ionicons name="add" size={16} color="#fff" />
+          </View>
+          <Text className="text-[15px] font-bold text-white tracking-[0.2px]">New punch application</Text>
         </Pressable>
       </SafeAreaView>
 
@@ -206,12 +212,11 @@ export default function PunchApplication({ isSelfPermission = false, isAllPermis
         <PunchFormPopup onClose={() => setIsFormOpen(false)} prefillEmployeeId="" prefillDate="" onSuccess={() => { setIsFormOpen(false); refreshAll() }} />
       </Modal>
 
-      <PunchRequestsPopup
+      <PunchRequestsPopupApplier
         isOpen={isPopupOpen}
         onClose={() => { setIsPopupOpen(false); setSelectedRequestId(null) }}
         selectedRequestId={selectedRequestId}
         initialSelectedRequest={null}
-        userMode="user"
         sourceCollectionName={collectionName}
         onActionSuccess={refreshAll}
       />

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons"
 import React, { useMemo } from "react"
-import { StyleSheet, Text, View } from "react-native"
+import { Text, View } from "react-native"
 
 interface SummaryCardsProps {
   data: Array<{ status?: string; workflowState?: string }>
@@ -18,20 +18,22 @@ type CardItemProps = {
   value: number
   iconName: React.ComponentProps<typeof Ionicons>["name"]
   iconColor: string
-  cardBg: string
-  cardBorder: string
-  accentBg: string
+  cardClass: string
+  accentClass: string
 }
 
-function CardItem({ title, value, iconName, iconColor, cardBg, cardBorder, accentBg }: CardItemProps) {
+function CardItem({ title, value, iconName, iconColor, cardClass, accentClass }: CardItemProps) {
   return (
-    <View style={[s.card, { backgroundColor: cardBg, borderColor: cardBorder }]}>
-      <View style={s.inner}>
-        <View style={s.text}>
-          <Text style={s.title}>{title}</Text>
-          <Text style={s.value}>{value}</Text>
+    <View
+      className={`rounded-xl border p-3.5 ${cardClass}`}
+      style={{ shadowColor: "#000", shadowOpacity: 0.04, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}
+    >
+      <View className="flex-row items-center justify-between">
+        <View className="flex-1">
+          <Text className="text-[11px] text-gray-500 font-medium">{title}</Text>
+          <Text className="text-2xl font-semibold text-gray-900 mt-0.5">{value}</Text>
         </View>
-        <View style={[s.icon, { backgroundColor: accentBg }]}>
+        <View className={`w-10 h-10 rounded-full items-center justify-center ${accentClass}`}>
           <Ionicons name={iconName} size={20} color={iconColor} />
         </View>
       </View>
@@ -56,79 +58,59 @@ export default function ApplicationSummaryCards({ data, countsOverride }: Summar
   }, [data, countsOverride])
 
   return (
-    <View style={s.grid}>
+    <View className="gap-2.5">
       <CardItem
         title="Total Applications"
         value={counts.total}
         iconName="list-outline"
         iconColor="#374151"
-        cardBg="#ffffff"
-        cardBorder="#e5e7eb"
-        accentBg="#f3f4f6"
+        cardClass="bg-white border-gray-200"
+        accentClass="bg-gray-100"
       />
-      <View style={s.row}>
-        <View style={s.half}>
+      <View className="flex-row gap-2.5">
+        <View className="flex-1">
           <CardItem
             title="Pending"
             value={counts.pending}
             iconName="time-outline"
             iconColor="#b45309"
-            cardBg="#fffbeb"
-            cardBorder="#fde68a"
-            accentBg="#fef3c7"
+            cardClass="bg-amber-50 border-amber-200"
+            accentClass="bg-amber-100"
           />
         </View>
-        <View style={s.half}>
+        <View className="flex-1">
           <CardItem
             title="Approved"
             value={counts.approved}
             iconName="checkmark-circle-outline"
             iconColor="#1d4ed8"
-            cardBg="#eff6ff"
-            cardBorder="#bfdbfe"
-            accentBg="#dbeafe"
+            cardClass="bg-blue-50 border-blue-200"
+            accentClass="bg-blue-100"
           />
         </View>
       </View>
-      <View style={s.row}>
-        <View style={s.half}>
+      <View className="flex-row gap-2.5">
+        <View className="flex-1">
           <CardItem
             title="Cancelled"
             value={counts.cancelled}
             iconName="close-circle-outline"
             iconColor="#dc2626"
-            cardBg="#fef2f2"
-            cardBorder="#fecaca"
-            accentBg="#fee2e2"
+            cardClass="bg-red-50 border-red-200"
+            accentClass="bg-red-100"
           />
         </View>
-        <View style={s.half}>
+        <View className="flex-1">
           <CardItem
             title="Rejected"
             value={counts.rejected}
             iconName="close-circle-outline"
             iconColor="#991b1b"
-            cardBg="#fef2f2"
-            cardBorder="#fca5a5"
-            accentBg="#fca5a5"
+            cardClass="bg-red-50 border-red-300"
+            accentClass="bg-red-300"
           />
         </View>
       </View>
     </View>
   )
 }
-
-const s = StyleSheet.create({
-  grid:  { gap: 10 },
-  row:   { flexDirection: "row", gap: 10 },
-  half:  { flex: 1 },
-  card: {
-    borderRadius: 12, borderWidth: 1, padding: 14,
-    shadowColor: "#000", shadowOpacity: 0.04, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 1,
-  },
-  inner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  text:  { flex: 1 },
-  title: { fontSize: 11, color: "#6b7280", fontWeight: "500" },
-  value: { fontSize: 24, fontWeight: "600", color: "#111827", marginTop: 2 },
-  icon:  { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-})

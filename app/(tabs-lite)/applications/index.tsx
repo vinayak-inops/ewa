@@ -30,7 +30,6 @@ const SERVICES: ServiceDef[] = [
   { title: 'Punch Apply', approverTitle: 'Punch Approval', icon: 'finger-print-outline', applierRoute: '/(tabs-lite)/applications/punch-application', approverRoute: '/(tabs-lite)/applications/punch-application' },
   { title: 'Encashment', approverTitle: 'Encashment Approval', icon: 'cash-outline', applierRoute: '/(tabs-lite)/applications/encashment-application', approverRoute: '/(tabs-lite)/applications/encashment-application' },
   { title: 'Comp Off', approverTitle: 'Comp Off Approval', icon: 'swap-horizontal-outline', applierRoute: '/(tabs-lite)/applications/compoff-application', approverRoute: '/(tabs-lite)/applications/compoff-application' },
-  { title: 'Attendance', approverTitle: 'Attendance Approval', icon: 'today-outline', applierRoute: '/(tabs-lite)/attendance', approverRoute: '/(tabs-lite)/attendance' },
 ];
 
 const ACTION_ITEMS = [
@@ -145,8 +144,18 @@ const CHIP_META: Record<string, { icon: React.ComponentProps<typeof Ionicons>['n
   'Edit Punch':  { icon: 'create-outline',    note: '4 days old', textClass: 'text-[#b7791f]' },
   'Shift Change':{ icon: 'time-outline',      note: 'In 6 days',  textClass: 'text-[#b7791f]' },
   'OT Apply':    { icon: 'briefcase-outline', note: '08 Dec',     textClass: 'text-[#1f6b3f]' },
+  'Punch Apply': { icon: 'finger-print-outline', note: 'Punch in/out', textClass: 'text-[#b7791f]' },
 };
 const CHIP_TYPES = Object.keys(CHIP_META);
+
+const CHIP_APPROVER_ROUTE: Record<string, string> = {
+  'Leave':       '/(tabs-lite)/applications/leave-application?application=special&mode=approver',
+  'Edit Punch':  '/(tabs-lite)/applications/edit-punch?mode=approver',
+  'Out Duty':    '/(tabs-lite)/applications/out-duty-application?mode=approver',
+  'OT Apply':    '/(tabs-lite)/applications/ot-application?mode=approver',
+  'Shift Change':'/(tabs-lite)/applications/shift-change?mode=approver',
+  'Punch Apply': '/(tabs-lite)/applications/punch-application?mode=approver',
+};
 
 /* ── Sub-components ── */
 
@@ -299,10 +308,10 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
     : 'ME';
 
   const activeStatus: RequestStatus = decision ?? (status as RequestStatus);
-  const statusCfg: Record<RequestStatus, { bg: string; text: string; label: string }> = {
-    pending:  { bg: '#fdf3e1', text: '#d97706', label: 'Pending' },
-    approved: { bg: '#e8f3ec', text: '#1f6b3f', label: 'Approved' },
-    rejected: { bg: '#fdecec', text: '#c53030', label: 'Rejected' },
+  const statusCfg: Record<RequestStatus, { bgClass: string; textClass: string; label: string }> = {
+    pending:  { bgClass: 'bg-[#fdf3e1]', textClass: 'text-[#d97706]', label: 'Pending' },
+    approved: { bgClass: 'bg-[#e8f3ec]', textClass: 'text-[#1f6b3f]', label: 'Approved' },
+    rejected: { bgClass: 'bg-[#fdecec]', textClass: 'text-[#c53030]', label: 'Rejected' },
   };
   const sc = statusCfg[activeStatus];
 
@@ -330,22 +339,22 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
 
   return (
     <Modal visible={!!target} animationType="slide" presentationStyle="pageSheet" onRequestClose={handleClose}>
-      <View style={{ flex: 1, backgroundColor: '#f3f5f9' }}>
+      <View className="flex-1 bg-[#f3f5f9]">
         <StatusBar barStyle="light-content" backgroundColor="#14213a" />
 
         {/* ── HEADER with person inside (overlap trick) ── */}
-        <SafeAreaView edges={["top"]} style={{ backgroundColor: '#14213a' }}>
-          <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 56 }}>
+        <SafeAreaView edges={["top"]} className="bg-[#14213a]">
+          <View className="px-4 pt-[14px] pb-14">
             {/* Back + title row */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View className="flex-row items-center gap-3">
               <Pressable hitSlop={12} onPress={handleClose}>
                 <Ionicons name="arrow-back" size={22} color="#fff" />
               </Pressable>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 17, fontWeight: '700', color: '#fff' }}>
+              <View className="flex-1">
+                <Text className="text-[17px] font-bold text-white">
                   {isTeam ? 'Review request' : 'Request details'}
                 </Text>
-                <Text style={{ fontSize: 11, color: '#aab4c8', marginTop: 1 }}>
+                <Text className="text-[11px] text-[#aab4c8] mt-[1px]">
                   {title} · Applied {appliedOn}
                 </Text>
               </View>
@@ -353,19 +362,15 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
 
             {/* Person row (team only) */}
             {isTeam && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14 }}>
-                <View style={{
-                  width: 42, height: 42, borderRadius: 21,
-                  backgroundColor: '#e8f3ec', borderWidth: 2, borderColor: 'rgba(255,255,255,0.15)',
-                  alignItems: 'center', justifyContent: 'center',
-                }}>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#1f6b3f' }}>{initials}</Text>
+              <View className="flex-row items-center gap-3 mt-[14px]">
+                <View className="w-[42px] h-[42px] rounded-full bg-[#e8f3ec] border-2 border-white/[0.15] items-center justify-center">
+                  <Text className="text-sm font-bold text-[#1f6b3f]">{initials}</Text>
                 </View>
                 <View>
-                  <Text style={{ fontSize: 16, fontWeight: '700', color: '#fff' }}>{teamData?.name}</Text>
-                  <Text style={{ fontSize: 11, color: '#aab4c8', marginTop: 2 }}>
+                  <Text className="text-base font-bold text-white">{teamData?.name}</Text>
+                  <Text className="text-[11px] text-[#aab4c8] mt-0.5">
                     ID {teamData?.emp} · {teamData?.role ?? 'Employee'}{' '}
-                    <Text style={{ color: '#8fb8ff' }}>· {teamData?.dept ?? ''}</Text>
+                    <Text className="text-[#8fb8ff]">· {teamData?.dept ?? ''}</Text>
                   </Text>
                 </View>
               </View>
@@ -374,120 +379,116 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
         </SafeAreaView>
 
         <ScrollView
-          style={{ flex: 1, marginTop: -40 }}
+          className="flex-1 -mt-10"
           contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 110 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
           {/* ── SUMMARY CARD ── */}
-          <View style={{ backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e7eaf0', padding: 16, marginBottom: 4 }}>
+          <View className="bg-white rounded-[14px] border border-[#e7eaf0] p-4 mb-1">
             {/* Top row: icon + title + status badge */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 40, height: 40, borderRadius: 10, backgroundColor: '#e8f3ec', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <View className="flex-row items-center gap-3">
+              <View className="w-10 h-10 rounded-[10px] bg-[#e8f3ec] items-center justify-center shrink-0">
                 <Ionicons name={icon} size={19} color="#1f6b3f" />
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 15, fontWeight: '700', color: '#1b2333' }}>{title}</Text>
-                <Text style={{ fontSize: 12, color: '#7a8499' }}>{detail}</Text>
+              <View className="flex-1">
+                <Text className="text-[15px] font-bold text-[#1b2333]">{title}</Text>
+                <Text className="text-xs text-[#7a8499]">{detail}</Text>
               </View>
-              <View style={{ backgroundColor: sc.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 }}>
-                <Text style={{ fontSize: 11, fontWeight: '600', color: sc.text }}>{sc.label}</Text>
+              <View className={`px-[10px] py-1 rounded-[20px] ${sc.bgClass}`}>
+                <Text className={`text-[11px] font-semibold ${sc.textClass}`}>{sc.label}</Text>
               </View>
             </View>
 
             {/* Dates grid */}
-            <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#e7eaf0', marginTop: 14, paddingTop: 12 }}>
+            <View className="flex-row border-t border-[#e7eaf0] mt-[14px] pt-3">
               {[{ label: 'From', value: fromDate }, { label: 'To', value: toDate }, { label: 'Total', value: duration }].map((item, i) => (
-                <View key={i} style={{ flex: 1, paddingLeft: i > 0 ? 12 : 0, borderLeftWidth: i > 0 ? 1 : 0, borderLeftColor: '#e7eaf0' }}>
-                  <Text style={{ fontSize: 11, color: '#7a8499', marginBottom: 3 }}>{item.label}</Text>
-                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#1b2333' }}>{item.value}</Text>
+                <View key={i} className={`flex-1 ${i > 0 ? "pl-3 border-l border-[#e7eaf0]" : ""}`}>
+                  <Text className="text-[11px] text-[#7a8499] mb-[3px]">{item.label}</Text>
+                  <Text className="text-sm font-bold text-[#1b2333]">{item.value}</Text>
                 </View>
               ))}
             </View>
 
             {/* Reason */}
             {reason ? (
-              <View style={{ backgroundColor: '#f3f5f9', borderRadius: 10, padding: 10, marginTop: 12 }}>
-                <Text style={{ fontSize: 11, color: '#7a8499', marginBottom: 2 }}>Reason</Text>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#1b2333', lineHeight: 19 }}>{reason}</Text>
+              <View className="bg-[#f3f5f9] rounded-[10px] p-[10px] mt-3">
+                <Text className="text-[11px] text-[#7a8499] mb-0.5">Reason</Text>
+                <Text className="text-[13px] font-semibold text-[#1b2333] leading-[19px]">{reason}</Text>
               </View>
             ) : null}
           </View>
 
           {/* ── BEFORE YOU DECIDE / REQUEST INFO ── */}
-          <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: '#7a8499', textTransform: 'uppercase', marginTop: 22, marginBottom: 10, marginHorizontal: 2 }}>
+          <Text className="text-[11px] font-bold tracking-[0.6] text-[#7a8499] uppercase mt-[22px] mb-[10px] mx-0.5">
             {isTeam ? 'Before you decide' : 'Request info'}
           </Text>
-          <View style={{ backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e7eaf0' }}>
+          <View className="bg-white rounded-[14px] border border-[#e7eaf0]">
             {ctxRows.map((row, i) => (
-              <View key={i} style={{
-                flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-                paddingVertical: 13, paddingHorizontal: 16, gap: 16,
-                borderBottomWidth: i < ctxRows.length - 1 ? 1 : 0, borderBottomColor: '#e7eaf0',
-              }}>
-                <Text style={{ fontSize: 13, color: '#7a8499', flex: 1 }}>{row.label}</Text>
-                <Text style={{ fontSize: 13, fontWeight: '600', color: '#1b2333', textAlign: 'right', flexShrink: 1 }}>{row.value}</Text>
+              <View key={i} className={`flex-row justify-between items-center py-[13px] px-4 gap-4 ${i < ctxRows.length - 1 ? "border-b border-[#e7eaf0]" : ""}`}>
+                <Text className="text-[13px] text-[#7a8499] flex-1">{row.label}</Text>
+                <Text className="text-[13px] font-semibold text-[#1b2333] text-right shrink">{row.value}</Text>
               </View>
             ))}
           </View>
 
           {/* ── STATUS TIMELINE ── */}
-          <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: '#7a8499', textTransform: 'uppercase', marginTop: 22, marginBottom: 10, marginHorizontal: 2 }}>
+          <Text className="text-[11px] font-bold tracking-[0.6] text-[#7a8499] uppercase mt-[22px] mb-[10px] mx-0.5">
             Status
           </Text>
-          <View style={{ backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: '#e7eaf0', padding: 16 }}>
+          <View className="bg-white rounded-[14px] border border-[#e7eaf0] p-4">
             {/* Step 1: Submitted */}
-            <View style={{ flexDirection: 'row', gap: 14 }}>
-              <View style={{ alignItems: 'center', width: 26 }}>
-                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#1f6b3f', alignItems: 'center', justifyContent: 'center' }}>
+            <View className="flex-row gap-[14px]">
+              <View className="items-center w-[26px]">
+                <View className="w-[26px] h-[26px] rounded-full bg-[#1f6b3f] items-center justify-center">
                   <Ionicons name="checkmark" size={15} color="#fff" />
                 </View>
-                <View style={{ width: 2, flex: 1, backgroundColor: decision ? '#1f6b3f' : '#d1fae5', marginTop: 4, minHeight: 28 }} />
+                <View className={`w-0.5 flex-1 mt-1 min-h-[28px] ${decision ? "bg-[#1f6b3f]" : "bg-[#d1fae5]"}`} />
               </View>
-              <View style={{ flex: 1, paddingBottom: 20 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#1b2333' }}>Submitted</Text>
-                <Text style={{ fontSize: 12, color: '#7a8499', marginTop: 2 }}>{appliedOn} · 09:30 AM</Text>
+              <View className="flex-1 pb-5">
+                <Text className="text-sm font-semibold text-[#1b2333]">Submitted</Text>
+                <Text className="text-xs text-[#7a8499] mt-0.5">{appliedOn} · 09:30 AM</Text>
               </View>
             </View>
 
             {/* Step 2: Manager approval */}
-            <View style={{ flexDirection: 'row', gap: 14 }}>
-              <View style={{ alignItems: 'center', width: 26 }}>
+            <View className="flex-row gap-[14px]">
+              <View className="items-center w-[26px]">
                 {decision ? (
-                  <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: decision === 'approved' ? '#1f6b3f' : '#c53030', alignItems: 'center', justifyContent: 'center' }}>
+                  <View className={`w-[26px] h-[26px] rounded-full items-center justify-center ${decision === 'approved' ? "bg-[#1f6b3f]" : "bg-[#c53030]"}`}>
                     <Ionicons name={decision === 'approved' ? 'checkmark' : 'close'} size={15} color="#fff" />
                   </View>
                 ) : (
-                  <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#fdf3e1', borderWidth: 2, borderColor: '#d97706', alignItems: 'center', justifyContent: 'center' }}>
-                    <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#d97706' }} />
+                  <View className="w-[26px] h-[26px] rounded-full bg-[#fdf3e1] border-2 border-[#d97706] items-center justify-center">
+                    <View className="w-[9px] h-[9px] rounded-full bg-[#d97706]" />
                   </View>
                 )}
-                <View style={{ width: 2, flex: 1, backgroundColor: decision ? (decision === 'approved' ? '#1f6b3f' : '#c53030') : '#e7eaf0', marginTop: 4, minHeight: 28 }} />
+                <View className={`w-0.5 flex-1 mt-1 min-h-[28px] ${decision ? (decision === 'approved' ? "bg-[#1f6b3f]" : "bg-[#c53030]") : "bg-[#e7eaf0]"}`} />
               </View>
-              <View style={{ flex: 1, paddingBottom: 20 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#1b2333' }}>Manager approval</Text>
-                <Text style={{ fontSize: 12, color: decision ? (decision === 'approved' ? '#1f6b3f' : '#c53030') : '#d97706', marginTop: 2 }}>
+              <View className="flex-1 pb-5">
+                <Text className="text-sm font-semibold text-[#1b2333]">Manager approval</Text>
+                <Text className={`text-xs mt-0.5 ${decision ? (decision === 'approved' ? "text-[#1f6b3f]" : "text-[#c53030]") : "text-[#d97706]"}`}>
                   {decision === 'approved' ? 'Approved just now' : decision === 'rejected' ? 'Rejected just now' : (isTeam ? 'Waiting for you' : 'Waiting for [Manager name]')}
                 </Text>
               </View>
             </View>
 
             {/* Step 3: Final status */}
-            <View style={{ flexDirection: 'row', gap: 14 }}>
-              <View style={{ alignItems: 'center', width: 26 }}>
+            <View className="flex-row gap-[14px]">
+              <View className="items-center w-[26px]">
                 {decision ? (
-                  <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: decision === 'approved' ? '#1f6b3f' : '#c53030', alignItems: 'center', justifyContent: 'center' }}>
+                  <View className={`w-[26px] h-[26px] rounded-full items-center justify-center ${decision === 'approved' ? "bg-[#1f6b3f]" : "bg-[#c53030]"}`}>
                     <Ionicons name={decision === 'approved' ? 'checkmark' : 'close'} size={15} color="#fff" />
                   </View>
                 ) : (
-                  <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#f3f5f9', borderWidth: 2, borderColor: '#d4d9e2', alignItems: 'center', justifyContent: 'center' }}>
-                    <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#d4d9e2' }} />
+                  <View className="w-[26px] h-[26px] rounded-full bg-[#f3f5f9] border-2 border-[#d4d9e2] items-center justify-center">
+                    <View className="w-[9px] h-[9px] rounded-full bg-[#d4d9e2]" />
                   </View>
                 )}
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: decision ? '#1b2333' : '#9ca3af' }}>Final status</Text>
-                <Text style={{ fontSize: 12, color: decision ? '#7a8499' : '#9ca3af', marginTop: 2 }}>
+              <View className="flex-1">
+                <Text className={`text-sm font-semibold ${decision ? "text-[#1b2333]" : "text-gray-400"}`}>Final status</Text>
+                <Text className={`text-xs mt-0.5 ${decision ? "text-[#7a8499]" : "text-gray-400"}`}>
                   {decision === 'approved' ? 'Request fulfilled' : decision === 'rejected' ? 'Request closed' : 'You will be notified'}
                 </Text>
               </View>
@@ -497,7 +498,7 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
           {/* ── COMMENT (team approver only, before decision) ── */}
           {isTeam && !decision && (
             <View>
-              <Text style={{ fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: '#7a8499', textTransform: 'uppercase', marginTop: 22, marginBottom: 10, marginHorizontal: 2 }}>
+              <Text className="text-[11px] font-bold tracking-[0.6] text-[#7a8499] uppercase mt-[22px] mb-[10px] mx-0.5">
                 Comment
               </Text>
               <TextInput
@@ -506,15 +507,11 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
                 placeholder="Add a comment (needed to reject)"
                 placeholderTextColor="#b0b8c8"
                 multiline
-                style={{
-                  borderWidth: 1, borderColor: commentError ? '#c53030' : '#e7eaf0',
-                  borderRadius: 12, padding: 14, fontSize: 13, color: '#1b2333',
-                  backgroundColor: commentError ? '#fffafa' : '#fff',
-                  textAlignVertical: 'top', minHeight: 76,
-                }}
+                textAlignVertical="top"
+                className={`border rounded-xl p-[14px] text-[13px] text-[#1b2333] min-h-[76px] ${commentError ? "border-[#c53030] bg-[#fffafa]" : "border-[#e7eaf0] bg-white"}`}
               />
               {commentError && (
-                <Text style={{ fontSize: 12, color: '#c53030', marginTop: 6 }}>
+                <Text className="text-xs text-[#c53030] mt-[6px]">
                   Please add a comment before rejecting.
                 </Text>
               )}
@@ -523,17 +520,13 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
 
           {/* ── RESULT BANNER (after decision) ── */}
           {decision && (
-            <View style={{
-              flexDirection: 'row', alignItems: 'center', gap: 10,
-              backgroundColor: decision === 'approved' ? '#e8f3ec' : '#fdecec',
-              borderRadius: 12, padding: 14, marginTop: 16,
-            }}>
+            <View className={`flex-row items-center gap-[10px] rounded-xl p-[14px] mt-4 ${decision === 'approved' ? "bg-[#e8f3ec]" : "bg-[#fdecec]"}`}>
               <Ionicons
                 name={decision === 'approved' ? 'checkmark-circle' : 'close-circle'}
                 size={22}
                 color={decision === 'approved' ? '#1f6b3f' : '#c53030'}
               />
-              <Text style={{ fontSize: 13, fontWeight: '600', color: decision === 'approved' ? '#1f6b3f' : '#c53030', flex: 1 }}>
+              <Text className={`text-[13px] font-semibold flex-1 ${decision === 'approved' ? "text-[#1f6b3f]" : "text-[#c53030]"}`}>
                 {decision === 'approved'
                   ? `You approved ${teamData?.name ?? 'this'}'s ${title.toLowerCase()}.`
                   : `You rejected ${teamData?.name ?? 'this'}'s ${title.toLowerCase()}.`}
@@ -543,24 +536,24 @@ function ReviewRequestModal({ target, onClose, onDecide }: {
         </ScrollView>
 
         {/* ── FOOTER ── */}
-        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#e7eaf0' }}>
-          <View style={{ flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingVertical: 12 }}>
+        <SafeAreaView edges={["bottom"]} className="bg-white border-t border-[#e7eaf0]">
+          <View className="flex-row gap-[10px] px-4 py-3">
             {decision ? (
-              <TouchableOpacity onPress={handleClose} style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: '#14213a', alignItems: 'center' }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#fff' }}>Done</Text>
+              <TouchableOpacity onPress={handleClose} className="flex-1 py-[14px] rounded-xl bg-[#14213a] items-center">
+                <Text className="text-sm font-semibold text-white">Done</Text>
               </TouchableOpacity>
             ) : isTeam ? (
               <>
-                <TouchableOpacity onPress={() => handleDecide(false)} style={{ flex: 1, paddingVertical: 14, borderRadius: 12, borderWidth: 1.5, borderColor: '#f1c0c0', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: '#c53030' }}>Reject</Text>
+                <TouchableOpacity onPress={() => handleDecide(false)} className="flex-1 py-[14px] rounded-xl border-[1.5px] border-[#f1c0c0] items-center">
+                  <Text className="text-sm font-semibold text-[#c53030]">Reject</Text>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={() => handleDecide(true)} style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: '#1f6b3f', alignItems: 'center' }}>
-                  <Text style={{ fontSize: 14, fontWeight: '600', color: '#fff' }}>Approve</Text>
+                <TouchableOpacity onPress={() => handleDecide(true)} className="flex-1 py-[14px] rounded-xl bg-[#1f6b3f] items-center">
+                  <Text className="text-sm font-semibold text-white">Approve</Text>
                 </TouchableOpacity>
               </>
             ) : (
-              <TouchableOpacity onPress={handleClose} style={{ flex: 1, paddingVertical: 14, borderRadius: 12, backgroundColor: '#14213a', alignItems: 'center' }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: '#fff' }}>Close</Text>
+              <TouchableOpacity onPress={handleClose} className="flex-1 py-[14px] rounded-xl bg-[#14213a] items-center">
+                <Text className="text-sm font-semibold text-white">Close</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -614,6 +607,7 @@ function MyRequestsList({ onPress }: { onPress: (item: MyRequestItem) => void })
 }
 
 function TeamApprovalsView({ requests, onDecide, onReview }: { requests: TeamRequest[]; onDecide: (id: number, approve: boolean) => void; onReview: (r: TeamRequest) => void }) {
+  const router = useRouter();
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
@@ -631,19 +625,23 @@ function TeamApprovalsView({ requests, onDecide, onReview }: { requests: TeamReq
 
   return (
     <View>
-      <View className="mt-4 mb-1">
+      <View className="mt-2 mb-1">
         <View className="flex-row justify-between items-center mx-4 mb-2">
           <Text className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">By application</Text>
           <Text className="text-xs text-slate-400">Tap to filter</Text>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
-          {CHIP_TYPES.filter((t) => typeCounts[t]).map((type) => {
+          {CHIP_TYPES.map((type) => {
             const active = selectedType === type;
             const meta = CHIP_META[type];
             return (
               <Pressable
                 key={type}
-                onPress={() => setSelectedType(active ? null : type)}
+                onPress={() => {
+                  const route = CHIP_APPROVER_ROUTE[type];
+                  if (route) router.push(route as any);
+                  else setSelectedType(active ? null : type);
+                }}
                 className={`min-w-[92px] rounded-xl p-[10px] ${active ? "bg-[#e8f3ec] border-2 border-[#1f6b3f]" : "bg-white border border-[#e2e8f0]"}`}
               >
                 <View className="flex-row justify-between items-center mb-2">
@@ -651,7 +649,7 @@ function TeamApprovalsView({ requests, onDecide, onReview }: { requests: TeamReq
                     <Ionicons name={meta.icon} size={16} color="#1f6b3f" />
                   </View>
                   <View className="w-[18px] h-[18px] rounded-[9px] bg-[#d64545] items-center justify-center">
-                    <Text className="text-[10px] font-bold text-white">{typeCounts[type]}</Text>
+                    <Text className="text-[10px] font-bold text-white">{typeCounts[type] || 0}</Text>
                   </View>
                 </View>
                 <Text className={`text-[13px] font-bold mb-0.5 ${active ? "text-[#1f6b3f]" : "text-[#1b2333]"}`}>{type}</Text>
@@ -789,25 +787,10 @@ export default function ApplicationsHubScreen() {
   const a7  = useCanAccess('applicationApplier', 'punch');
   const a8  = useCanAccess('applicationApplier', 'encashment');
   const a9  = useCanAccess('applicationApplier', 'compOff');
-  const a10 = useCanAccess('attendance', 'attendance');
 
-  const b0  = useCanAccess('applicationApprover', 'leave');
-  const b1  = useCanAccess('applicationApprover', 'specialLeave');
-  const b2  = useCanAccess('applicationApprover', 'editPunchApplication');
-  const b3  = useCanAccess('applicationApprover', 'shiftChange');
-  const b4  = useCanAccess('applicationApprover', 'outDuty');
-  const b5  = useCanAccess('applicationApprover', 'overtime');
-  const b6  = useCanAccess('applicationApprover', 'wfh');
-  const b7  = useCanAccess('applicationApprover', 'punch');
-  const b8  = useCanAccess('applicationApprover', 'encashment');
-  const b9  = useCanAccess('applicationApprover', 'compOff');
-  const b10 = useCanAccess('applicationApprover', 'attendance');
+  const applierFlags = [a0 || a1, a2, a3, a4, a5, a6, a7, a8, a9];
 
-  const applierFlags  = [a0 || a1, a2, a3, a4, a5, a6, a7, a8, a9, a10];
-  const approverFlags = [b0 || b1, b2, b3, b4, b5, b6, b7, b8, b9, b10];
-
-  const visibleApplier  = loading ? [] : SERVICES.filter((_, i) => applierFlags[i]);
-  const visibleApprover = loading ? [] : SERVICES.filter((_, i) => approverFlags[i]);
+  const visibleApplier = loading ? [] : SERVICES.filter((_, i) => applierFlags[i]);
 
   const [tab, setTab] = useState<TabId>('mine');
   const [leavePopupVisible, setLeavePopupVisible] = useState(false);
@@ -926,7 +909,7 @@ export default function ApplicationsHubScreen() {
                   <View className="flex-1 bg-[#14213a]" />
                   <View className="flex-1 bg-[#f3f5f9]" />
                 </View>
-                <View className="pt-4 pb-4 px-4">
+                <View className="pt-4 pb-2 px-4">
                   <View className="bg-white rounded-2xl flex-row items-center px-4 py-4 gap-4">
                     <View className="w-12 h-12 rounded-xl bg-[#fdf3e1] items-center justify-center">
                       <Text className="text-[22px] font-bold text-[#d97706]">{teamCount}</Text>
@@ -939,24 +922,6 @@ export default function ApplicationsHubScreen() {
                 </View>
               </View>
               <View className="bg-[#f3f5f9]">
-                {visibleApprover.length > 0 && (
-                  <View className="mt-4 mb-1">
-                    <View className="flex-row justify-between items-center mx-4 mb-2">
-                      <Text className="text-[11px] font-bold tracking-widest text-slate-400 uppercase">Approval services</Text>
-                    </View>
-                    <ServiceGrid
-                      services={visibleApprover}
-                      mode="approver"
-                      getRoute={(svc) => {
-                        if (svc.approverRoute === LEAVE_POPUP_ROUTE) return LEAVE_POPUP_ROUTE;
-                        const sep = svc.approverRoute.includes('?') ? '&' : '?';
-                        return `${svc.approverRoute}${sep}mode=approver`;
-                      }}
-                      onLeavePress={() => { setLeaveMode('approver'); setLeavePopupVisible(true); }}
-                    />
-                    <View className="h-px bg-slate-200 mx-4 mt-5" />
-                  </View>
-                )}
                 <TeamApprovalsView
                   requests={teamRequests}
                   onDecide={handleDecide}

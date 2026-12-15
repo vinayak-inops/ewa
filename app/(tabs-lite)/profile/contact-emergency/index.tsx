@@ -1,13 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
 import { RootState } from '@/store';
-import { DUMMY_PROFILE } from '../_dummyProfile';
 
 function val(v: unknown): string {
   if (v === undefined || v === null || v === '') return '—';
@@ -30,11 +29,18 @@ function SectionLabel({ children, first }: { children: string; first?: boolean }
   );
 }
 
-function DetailRow({ label, value, first }: { label: string; value: string; first?: boolean }) {
+function DetailRow({ label, value, missing, first }: { label: string; value: string; missing?: boolean; first?: boolean }) {
   return (
-    <View className={`flex-row justify-between items-start gap-3 py-[13px] px-4 ${first ? '' : 'border-t border-[#eceef2]'}`}>
+    <View className={`flex-row justify-between items-center gap-3 py-[13px] px-4 ${first ? '' : 'border-t border-[#eceef2]'}`}>
       <Text className="text-sm text-[#6b7385] shrink-0">{label}</Text>
-      <Text className="text-sm font-semibold text-[#1d2433] flex-1 text-right" numberOfLines={3}>{value}</Text>
+      {missing ? (
+        <View className="flex-row items-center justify-end gap-[5px] flex-1">
+          <Ionicons name="alert-circle-outline" size={13} color="#b7791f" />
+          <Text className="text-[12px] font-medium text-[#b7791f]" numberOfLines={1}>Not entered yet</Text>
+        </View>
+      ) : (
+        <Text className="text-sm font-semibold text-[#1d2433] flex-1 text-right" numberOfLines={3}>{value}</Text>
+      )}
     </View>
   );
 }
@@ -71,23 +77,19 @@ export default function ContactEmergencyScreen() {
   const employeeId = useSelector((s: RootState) => s.role.employeeId);
   const tenantCode = useSelector((s: RootState) => s.role.org);
 
-  const [profile, setProfile] = useState<Record<string, any> | null>(DUMMY_PROFILE);
-
-  const { data: rows } = useGetRequest<any[]>({
-    url: 'contract_employee/search',
+  const { data: profile, loading } = useGetRequest<Record<string, any>>({
+    url: 'employeeDetails/contact',
     method: 'POST',
-    data: [
-      ...(tenantCode ? [{ field: 'tenantCode', operator: 'eq', value: tenantCode }] : []),
-      ...(employeeId ? [{ field: 'employeeID', operator: 'eq', value: employeeId }] : []),
-    ],
+    attendance: false,
+    data: {
+      employeeID: employeeId,
+      tenantCode: tenantCode,
+      organizationCode: tenantCode,
+    },
     enabled: !!(tenantCode && employeeId),
     onSuccess: () => {},
     onError: () => {},
   });
-
-  useEffect(() => {
-    if (Array.isArray(rows) && rows.length > 0) setProfile(rows[0]);
-  }, [rows]);
 
   const fullName = useMemo(() => {
     const parts = [profile?.firstName, profile?.middleName, profile?.lastName].filter(Boolean);
@@ -98,7 +100,9 @@ export default function ContactEmergencyScreen() {
 
   const emergencyContacts: { name: string; phone: string }[] = useMemo(() => {
     const raw = profile?.emergencyContacts ?? profile?.emergencyContact;
-    if (Array.isArray(raw) && raw.length > 0) return raw;
+    if (Array.isArray(raw) && raw.length > 0) {
+      return raw.filter((c: any) => c.name || c.phone);
+    }
     const name  = val(profile?.emergencyContactName);
     const phone = val(profile?.emergencyContactNumber ?? profile?.emergencyMobile);
     if (name !== '—' || phone !== '—') return [{ name, phone }];
@@ -149,54 +153,65 @@ export default function ContactEmergencyScreen() {
         </View>
       </SafeAreaView>
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Emergency contacts ── */}
-        <SectionLabel first>Emergency contacts</SectionLabel>
-        <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
-          {emergencyContacts.length > 0 ? (
-            emergencyContacts.map((c, i) => (
-              <EmergencyContactRow key={i} name={c.name} phone={c.phone} first={i === 0} />
-            ))
-          ) : (
-            <View className="py-[18px] px-4 items-center">
-              <Text className="text-[13px] text-[#9aa1ab]">No emergency contacts on file</Text>
+      {/* ── Loading ── */}
+      {loading && (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#0f1c2d" />
+        </View>
+      )}
+
+      {/* ── Content ── */}
+      {!loading && (
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* ── Emergency contacts ── */}
+          <SectionLabel first>Emergency contacts</SectionLabel>
+          <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
+            {emergencyContacts.length > 0 ? (
+              emergencyContacts.map((c, i) => (
+                <EmergencyContactRow key={i} name={c.name || '—'} phone={c.phone || '—'} first={i === 0} />
+              ))
+            ) : (
+              <View className="flex-row items-center gap-[6px] py-[14px] px-4">
+                <Ionicons name="alert-circle-outline" size={13} color="#b7791f" />
+                <Text className="text-[12px] font-medium text-[#b7791f]" numberOfLines={1}>Not entered yet</Text>
+              </View>
+            )}
+          </View>
+
+          {/* ── My contact ── */}
+          <SectionLabel>My contact</SectionLabel>
+          <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
+            <DetailRow label="Mobile"           value={fmtPhone(mobile)}    missing={mobile === '—'}    first />
+            <DetailRow label="Alternate mobile" value={fmtPhone(altMobile)} missing={altMobile === '—'} />
+            <DetailRow label="Email"            value={email}               missing={email === '—'} />
+          </View>
+
+          {/* ── Address ── */}
+          <SectionLabel>Address</SectionLabel>
+          <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
+            <DetailRow label="Current" value={currentAddress} missing={currentAddress === '—'} first />
+          </View>
+
+          {!addressVerified && (
+            <View className="mt-[10px] bg-[#fff8e6] border border-[#f3dfa6] rounded-[10px] py-[10px] px-[14px]">
+              <Text className="text-xs text-[#8a6100]">Address not verified yet.</Text>
             </View>
           )}
-        </View>
 
-        {/* ── My contact ── */}
-        <SectionLabel>My contact</SectionLabel>
-        <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
-          <DetailRow label="Mobile"           value={fmtPhone(mobile)}    first />
-          <DetailRow label="Alternate mobile" value={fmtPhone(altMobile)} />
-          <DetailRow label="Email"            value={email} />
-        </View>
-
-        {/* ── Address ── */}
-        <SectionLabel>Address</SectionLabel>
-        <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
-          <DetailRow label="Current" value={currentAddress} first />
-        </View>
-
-        {!addressVerified && (
-          <View className="mt-[10px] bg-[#fff8e6] border border-[#f3dfa6] rounded-[10px] py-[10px] px-[14px]">
-            <Text className="text-xs text-[#8a6100]">Address not verified yet.</Text>
-          </View>
-        )}
-
-        {/* ── Report button ── */}
-        <Pressable
-          onPress={() => Alert.alert('Report a mistake', 'Please contact your HR department to update your contact details.')}
-          className="flex-row items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-[#1f6b3a] py-[13px] mt-4 bg-white active:bg-[#e3f1e7]"
-        >
-          <Ionicons name="flag-outline" size={16} color="#1f6b3a" />
-          <Text className="text-sm font-semibold text-[#1f6b3a]">Report a mistake to HR</Text>
-        </Pressable>
-      </ScrollView>
+          {/* ── Report button ── */}
+          <Pressable
+            onPress={() => Alert.alert('Report a mistake', 'Please contact your HR department to update your contact details.')}
+            className="flex-row items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-[#1f6b3a] py-[13px] mt-4 bg-white active:bg-[#e3f1e7]"
+          >
+            <Ionicons name="flag-outline" size={16} color="#1f6b3a" />
+            <Text className="text-sm font-semibold text-[#1f6b3a]">Report a mistake to HR</Text>
+          </Pressable>
+        </ScrollView>
+      )}
     </View>
   );
 }

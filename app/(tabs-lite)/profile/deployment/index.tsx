@@ -1,13 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
 import { RootState } from '@/store';
-import { DUMMY_PROFILE } from '../_dummyProfile';
 
 function val(v: unknown): string {
   if (v === undefined || v === null || v === '') return '—';
@@ -45,18 +44,26 @@ function SectionLabel({ children, first }: { children: string; first?: boolean }
   );
 }
 
-function DetailRow({ label, value, valueColor, first }: {
-  label: string; value: string; valueColor?: string; first?: boolean;
+function DetailRow({ label, value, valueColor, missing, first }: {
+  label: string; value: string; valueColor?: string; missing?: boolean; first?: boolean;
 }) {
   return (
     <View className={`flex-row justify-between items-center gap-3 py-[13px] px-4 ${first ? '' : 'border-t border-[#eceef2]'}`}>
       <Text className="text-sm text-[#6b7385] shrink-0">{label}</Text>
-      <Text
-        className={`text-sm font-semibold flex-1 text-right text-[${valueColor ?? '#1d2433'}]`}
-        numberOfLines={2}
-      >
-        {value}
-      </Text>
+      {missing ? (
+        <View className="flex-row items-center justify-end gap-[5px] flex-1">
+          <Ionicons name="remove-circle-outline" size={13} color="#9aa1ab" />
+          <Text className="text-[12px] font-medium text-[#9aa1ab]" numberOfLines={1}>Not assigned</Text>
+        </View>
+      ) : (
+        <Text
+          style={{ color: valueColor ?? '#1d2433' }}
+          className="text-sm font-semibold flex-1 text-right"
+          numberOfLines={2}
+        >
+          {value}
+        </Text>
+      )}
     </View>
   );
 }
@@ -68,23 +75,19 @@ export default function DeploymentScreen() {
   const employeeId = useSelector((s: RootState) => s.role.employeeId);
   const tenantCode = useSelector((s: RootState) => s.role.org);
 
-  const [profile, setProfile] = useState<Record<string, any> | null>(DUMMY_PROFILE);
-
-  const { data: rows } = useGetRequest<any[]>({
-    url: 'contract_employee/search',
+  const { data: profile, loading } = useGetRequest<Record<string, any>>({
+    url: 'employeeDetails/deployment',
     method: 'POST',
-    data: [
-      ...(tenantCode ? [{ field: 'tenantCode', operator: 'eq', value: tenantCode }] : []),
-      ...(employeeId ? [{ field: 'employeeID', operator: 'eq', value: employeeId }] : []),
-    ],
+    attendance: false,
+    data: {
+      employeeID: employeeId,
+      tenantCode: tenantCode,
+      organizationCode: tenantCode,
+    },
     enabled: !!(tenantCode && employeeId),
     onSuccess: () => {},
     onError: () => {},
   });
-
-  useEffect(() => {
-    if (Array.isArray(rows) && rows.length > 0) setProfile(rows[0]);
-  }, [rows]);
 
   const fullName = useMemo(() => {
     const parts = [profile?.firstName, profile?.middleName, profile?.lastName].filter(Boolean);
@@ -94,21 +97,20 @@ export default function DeploymentScreen() {
   const empId = val(profile?.employeeID);
   const dep   = profile?.deployment ?? {};
 
-  const deploymentRows: { label: string; value: string }[] = [
-    { label: 'Contractor',    value: val(dep?.contractor?.contractorName ?? dep?.contractorName) },
-    { label: 'Subsidiary',    value: val(dep?.subsidiary?.subsidiaryName ?? dep?.subsidiaryName ?? dep?.orgUnit?.orgUnitName) },
-    { label: 'Division',      value: val(dep?.division?.divisionName ?? dep?.divisionName) },
-    { label: 'Department',    value: val(dep?.department?.departmentName ?? dep?.departmentName) },
-    { label: 'Section',       value: val(dep?.section?.sectionName ?? dep?.sectionName) },
-    { label: 'Location',      value: val(dep?.location?.locationName ?? dep?.locationName) },
-    { label: 'Shift',         value: val(dep?.shift?.shiftName ?? dep?.shiftName) },
-    { label: 'Reporting to',  value: val(dep?.reportingManager ?? dep?.reportingTo) },
-    { label: 'Category',      value: val(dep?.category?.categoryName ?? dep?.categoryName ?? dep?.employeeCategory) },
-    { label: 'Skill level',   value: val(dep?.skillLevel?.skillLevelName ?? dep?.skillLevelName ?? dep?.skillLevel) },
-    { label: 'Effective from', value: fmtDate(dep?.effectiveFrom ?? profile?.dateOfJoining) },
-  ];
+  const deploymentRows: { label: string; value: string; missing: boolean }[] = [
+    { label: 'Contractor',    value: val(dep?.contractor?.contractorName  ?? dep?.contractorName) },
+    { label: 'Subsidiary',    value: val(dep?.subsidiary?.subsidiaryName  ?? dep?.subsidiaryName) },
+    { label: 'Division',      value: val(dep?.division?.divisionName      ?? dep?.divisionName) },
+    { label: 'Department',    value: val(dep?.department?.departmentName  ?? dep?.departmentName) },
+    { label: 'Section',       value: val(dep?.section?.sectionName        ?? dep?.sectionName) },
+    { label: 'Location',      value: val(dep?.location?.locationName      ?? dep?.locationName) },
+    { label: 'Shift',         value: val(dep?.shift?.shiftName            ?? dep?.shiftName) },
+    { label: 'Reporting to',  value: val(dep?.reportingManager            ?? dep?.reportingTo) },
+    { label: 'Category',      value: val(dep?.category?.categoryName      ?? dep?.categoryName) },
+    { label: 'Skill level',   value: val(dep?.skillLevel?.skillLevelName  ?? dep?.skillLevelName) },
+    { label: 'Effective from', value: fmtDate(dep?.effectiveFrom          ?? profile?.dateOfJoining) },
+  ].map(r => ({ ...r, missing: r.value === '—' }));
 
-  const woNumber   = val(profile?.workOrderNumber ?? profile?.contractNumber);
   const woFrom     = profile?.contractFrom;
   const woTo       = profile?.contractTo;
   const woStatus   = workOrderStatus(woFrom, woTo);
@@ -146,40 +148,49 @@ export default function DeploymentScreen() {
         </View>
       </SafeAreaView>
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Current deployment ── */}
-        <SectionLabel first>Current deployment</SectionLabel>
-        <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
-          {deploymentRows.map((row, i) => (
-            <DetailRow key={row.label} label={row.label} value={row.value} first={i === 0} />
-          ))}
+      {/* ── Loading ── */}
+      {loading && (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#0f1c2d" />
         </View>
+      )}
 
-        {/* ── Work order ── */}
-        <SectionLabel>Work order</SectionLabel>
-        <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
-          <DetailRow label="Number" value={woNumber}        first />
-          <DetailRow label="Valid"  value={woValidStr} />
-          <DetailRow label="Status" value={woStatus.text}   valueColor={woStatus.color} />
-        </View>
-
-        {/* ── Report button ── */}
-        <Pressable
-          onPress={() => Alert.alert('Report a mistake', 'Please contact your HR department to update your deployment details.')}
-          className="flex-row items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-[#1f6b3a] py-[13px] mt-5 bg-white active:bg-[#e3f1e7]"
+      {/* ── Content ── */}
+      {!loading && (
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
+          showsVerticalScrollIndicator={false}
         >
-          <Ionicons name="flag-outline" size={16} color="#1f6b3a" />
-          <Text className="text-sm font-semibold text-[#1f6b3a]">Report a mistake to HR</Text>
-        </Pressable>
+          {/* ── Current deployment ── */}
+          <SectionLabel first>Current deployment</SectionLabel>
+          <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
+            {deploymentRows.map((row, i) => (
+              <DetailRow key={row.label} label={row.label} value={row.value} missing={row.missing} first={i === 0} />
+            ))}
+          </View>
 
-        <Text className="text-xs text-[#5b6475] mt-[10px] px-[2px]">
-          Deployment is assigned by HR.
-        </Text>
-      </ScrollView>
+          {/* ── Work order ── */}
+          <SectionLabel>Work order</SectionLabel>
+          <View className="bg-white rounded-xl overflow-hidden shadow-sm elevation-2 shadow-black/[0.05]">
+            <DetailRow label="Valid"  value={woValidStr}    missing={woValidStr === '—'}  first />
+            <DetailRow label="Status" value={woStatus.text} missing={woStatus.text === '—'} valueColor={woStatus.color} />
+          </View>
+
+          {/* ── Report button ── */}
+          <Pressable
+            onPress={() => Alert.alert('Report a mistake', 'Please contact your HR department to update your deployment details.')}
+            className="flex-row items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-[#1f6b3a] py-[13px] mt-5 bg-white active:bg-[#e3f1e7]"
+          >
+            <Ionicons name="flag-outline" size={16} color="#1f6b3a" />
+            <Text className="text-sm font-semibold text-[#1f6b3a]">Report a mistake to HR</Text>
+          </Pressable>
+
+          <Text className="text-xs text-[#5b6475] mt-[10px] px-[2px]">
+            Deployment is assigned by HR.
+          </Text>
+        </ScrollView>
+      )}
     </View>
   );
 }

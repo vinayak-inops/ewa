@@ -1,3 +1,4 @@
+import PunchSubmitSuccess from "./punch-submit-success"
 import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { usePostRequest } from "@/hooks/api/usePostRequest"
 import { RootState } from "@/store"
@@ -96,9 +97,7 @@ function validate(fields: {
   else {
     const selected = new Date(fields.attendanceDate)
     const today = new Date(); today.setHours(23, 59, 59, 999)
-    const limit = new Date(); limit.setDate(limit.getDate() - 30)
     if (selected > today) e.attendanceDate = "Attendance date cannot be in the future"
-    else if (selected < limit) e.attendanceDate = "Attendance date cannot be more than 30 days old"
   }
   if (!fields.typeOfMovement) e.typeOfMovement = "Type of movement is required"
   if (!fields.punchedTimeStr || !/^\d{2}:\d{2}/.test(fields.punchedTimeStr)) e.punchedTimeStr = "Enter a valid punched time (HH:mm)"
@@ -136,55 +135,191 @@ function DatePickerModal({ visible, onClose, onSelect, minDate, maxDate, title, 
   const next = () => month === 11 ? (setMonth(0), setYear(y => y + 1)) : setMonth(m => m + 1)
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.45)", alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }} onPress={onClose}>
-        <Pressable onPress={e => e.stopPropagation()} style={{ backgroundColor: "#fff", borderRadius: 20, width: "100%", maxWidth: 340, overflow: "hidden" }}>
-          <View style={{ backgroundColor: "#14213a", paddingHorizontal: 14, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text style={{ color: "#fff", fontWeight: "700", fontSize: 13 }}>{title}</Text>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View className="flex-1 bg-slate-900/50 justify-end">
+        <Pressable className="flex-1" onPress={onClose} />
+        <View className="bg-white rounded-t-3xl">
+          {/* Handle */}
+          <View className="w-9 h-1 rounded-sm bg-slate-200 self-center mt-2.5" />
+
+          {/* Header */}
+          <View className="flex-row items-center justify-between px-5 pt-3.5 pb-1">
+            <Text className="text-base font-bold text-[#1b2333]">{title}</Text>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" }}>
-                <X size={13} color="#fff" />
+              <View className="w-7 h-7 rounded-full bg-slate-100 items-center justify-center">
+                <X size={13} color="#64748b" />
               </View>
             </TouchableOpacity>
           </View>
-          <View style={{ padding: 14 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-              <TouchableOpacity onPress={prev} style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
-                <ChevronDown size={14} color="#374151" style={{ transform: [{ rotate: "90deg" }] }} />
+
+          <View className="px-4 pb-7">
+            {/* Month navigation */}
+            <View className="flex-row items-center justify-between py-3.5">
+              <TouchableOpacity onPress={prev} className="w-9 h-9 rounded-xl bg-[#f3f5f9] items-center justify-center">
+                <View className="rotate-90">
+                  <ChevronDown size={16} color="#1b2333" />
+                </View>
               </TouchableOpacity>
-              <Text style={{ fontSize: 13, fontWeight: "700", color: "#0f172a" }}>{MONTHS[month]} {year}</Text>
-              <TouchableOpacity onPress={next} style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
-                <ChevronDown size={14} color="#374151" style={{ transform: [{ rotate: "-90deg" }] }} />
+              <Text className="text-[15px] font-bold text-[#1b2333]">{MONTHS[month]} {year}</Text>
+              <TouchableOpacity onPress={next} className="w-9 h-9 rounded-xl bg-[#f3f5f9] items-center justify-center">
+                <View className="-rotate-90">
+                  <ChevronDown size={16} color="#1b2333" />
+                </View>
               </TouchableOpacity>
             </View>
-            <View style={{ flexDirection: "row", marginBottom: 4 }}>
+
+            {/* Day-of-week headers */}
+            <View className="flex-row mb-1.5">
               {["Su","Mo","Tu","We","Th","Fr","Sa"].map(d => (
-                <View key={d} style={{ flex: 1, alignItems: "center" }}>
-                  <Text style={{ fontSize: 10, fontWeight: "700", color: "#94a3b8" }}>{d}</Text>
+                <View key={d} className="flex-1 items-center">
+                  <Text className="text-[11px] font-semibold text-slate-400">{d}</Text>
                 </View>
               ))}
             </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-              {blanks.map((_, i) => <View key={`b${i}`} style={{ width: "14.285%" }} />)}
+
+            {/* Day grid */}
+            <View className="flex-row flex-wrap">
+              {blanks.map((_, i) => <View key={`b${i}`} className="w-[14.285%]" />)}
               {days.map(({ d, disabled, isToday }) => {
                 const iso = `${year}-${String(month+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`
                 const sel = iso === selected
                 return (
-                  <View key={d} style={{ width: "14.285%", alignItems: "center", paddingVertical: 2 }}>
+                  <View key={d} className="w-[14.285%] items-center py-0.5">
                     <TouchableOpacity
                       disabled={disabled}
                       onPress={() => { onSelect(iso); onClose() }}
-                      style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: sel ? "#14213a" : isToday ? "#e8f3ec" : "transparent", opacity: disabled ? 0.25 : 1 }}
+                      className={`w-9 h-9 rounded-full items-center justify-center ${sel ? "bg-[#1f6b3f]" : isToday ? "bg-[#e8f3ec]" : ""} ${disabled ? "opacity-30" : "opacity-100"}`}
                     >
-                      <Text style={{ fontSize: 11, color: sel ? "#fff" : isToday ? "#1f6b3f" : "#374151", fontWeight: sel ? "700" : "400" }}>{d}</Text>
+                      <Text className={`text-[13px] ${sel ? "font-bold text-white" : isToday ? "font-bold text-[#1f6b3f]" : "font-normal text-[#1b2333]"}`}>
+                        {d}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 )
               })}
             </View>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
+    </Modal>
+  )
+}
+
+// ── Time Picker Modal ─────────────────────────────────────────────────────────
+
+function TimePickerModal({ visible, onClose, onSelect, value }: {
+  visible: boolean; onClose: () => void
+  onSelect: (time: string) => void; value: string
+}) {
+  const hours   = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"))
+  const minutes = ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"]
+
+  const parseValue = (v: string) => {
+    const [hh, mm] = v.split(":")
+    const h24 = parseInt(hh || "0", 10)
+    const rawMin = parseInt(mm || "0", 10)
+    const nearestMin = minutes.reduce((a, b) =>
+      Math.abs(parseInt(b) - rawMin) < Math.abs(parseInt(a) - rawMin) ? b : a
+    )
+    return {
+      h12: String(h24 % 12 || 12).padStart(2, "0"),
+      min: nearestMin,
+      ampm: h24 >= 12 ? "PM" : "AM" as "AM" | "PM",
+    }
+  }
+
+  const init = parseValue(value || "09:00")
+  const [selHour, setSelHour] = useState(init.h12)
+  const [selMin,  setSelMin]  = useState(init.min)
+  const [ampm,    setAmpm]    = useState<"AM"|"PM">(init.ampm)
+
+  useEffect(() => {
+    if (!visible) return
+    const p = parseValue(value || "09:00")
+    setSelHour(p.h12); setSelMin(p.min); setAmpm(p.ampm)
+  }, [visible])
+
+  const handleConfirm = () => {
+    const h = parseInt(selHour, 10)
+    const h24 = ampm === "AM" ? (h === 12 ? 0 : h) : (h === 12 ? 12 : h + 12)
+    onSelect(`${String(h24).padStart(2, "0")}:${selMin}`)
+    onClose()
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View className="flex-1 bg-slate-900/50 justify-end">
+        <View className="bg-white rounded-t-[20px]">
+          <View className="w-9 h-1 rounded-sm bg-slate-200 self-center mt-2.5" />
+
+          {/* Header */}
+          <View className="flex-row items-center justify-between px-4 py-3.5 border-b border-slate-100">
+            <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text className="text-sm text-[#7a8499]">Cancel</Text>
+            </TouchableOpacity>
+            <Text className="text-[15px] font-bold text-[#1b2333]">Select time</Text>
+            <TouchableOpacity onPress={handleConfirm} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text className="text-sm font-bold text-[#1f6b3f]">Done</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* AM / PM toggle */}
+          <View className="flex-row self-center my-2.5 bg-slate-100 rounded-[10px] p-[3px]">
+            {(["AM", "PM"] as const).map(p => (
+              <TouchableOpacity
+                key={p} onPress={() => setAmpm(p)}
+                className={`py-[7px] px-9 rounded-lg items-center ${ampm === p ? "bg-white" : ""}`}
+              >
+                <Text className={`text-[13px] font-bold ${ampm === p ? "text-[#1b2333]" : "text-[#7a8499]"}`}>{p}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Two columns: Hours | Minutes */}
+          <View className="flex-row justify-center px-3 pb-5 gap-1.5">
+            {/* Hour column */}
+            <View className="w-[90px]">
+              <Text className="text-[10px] font-bold text-[#7a8499] uppercase tracking-wide mb-1 px-2.5">Hour</Text>
+              <ScrollView className="max-h-[200px]" showsVerticalScrollIndicator={false}>
+                {hours.map(h => {
+                  const sel = h === selHour
+                  return (
+                    <TouchableOpacity
+                      key={h} onPress={() => setSelHour(h)}
+                      className={`py-[7px] px-2.5 rounded-lg flex-row justify-between items-center ${sel ? "bg-[#e8f3ec]" : ""}`}
+                    >
+                      <Text className={`text-sm ${sel ? "font-bold text-[#1f6b3f]" : "font-normal text-[#1b2333]"}`}>{h}</Text>
+                      {sel && <Ionicons name="checkmark" size={14} color="#1f6b3f" />}
+                    </TouchableOpacity>
+                  )
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Divider */}
+            <View className="w-px bg-[#e7eaf0]" />
+
+            {/* Minute column */}
+            <View className="w-[90px]">
+              <Text className="text-[10px] font-bold text-[#7a8499] uppercase tracking-wide mb-1 px-2.5">Minute</Text>
+              <ScrollView className="max-h-[200px]" showsVerticalScrollIndicator={false}>
+                {minutes.map(m => {
+                  const sel = m === selMin
+                  return (
+                    <TouchableOpacity
+                      key={m} onPress={() => setSelMin(m)}
+                      className={`py-[7px] px-2.5 rounded-lg flex-row justify-between items-center ${sel ? "bg-[#e8f3ec]" : ""}`}
+                    >
+                      <Text className={`text-sm ${sel ? "font-bold text-[#1f6b3f]" : "font-normal text-[#1b2333]"}`}>{m}</Text>
+                      {sel && <Ionicons name="checkmark" size={14} color="#1f6b3f" />}
+                    </TouchableOpacity>
+                  )
+                })}
+              </ScrollView>
+            </View>
+          </View>
+        </View>
+      </View>
     </Modal>
   )
 }
@@ -206,47 +341,70 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(15,23,42,0.45)", justifyContent: "flex-end" }}>
-        <View style={{ backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20, maxHeight: "70%" }}>
-          <View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: "#e2e8f0", alignSelf: "center", marginTop: 10, marginBottom: 4 }} />
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" }}>
-            <Text style={{ fontSize: 14, fontWeight: "700", color: "#0f172a" }}>{title}</Text>
+      <View className="flex-1 bg-slate-900/50 justify-end">
+        <Pressable className="flex-1" onPress={onClose} />
+        <View className="bg-white rounded-t-3xl max-h-[75%]">
+          {/* Handle */}
+          <View className="w-9 h-1 rounded-sm bg-slate-200 self-center mt-2.5" />
+
+          {/* Header */}
+          <View className="flex-row items-center justify-between px-5 pt-3.5 pb-3">
+            <Text className="text-base font-bold text-[#1b2333]">{title}</Text>
             <TouchableOpacity onPress={onClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: "#f1f5f9", alignItems: "center", justifyContent: "center" }}>
+              <View className="w-7 h-7 rounded-full bg-slate-100 items-center justify-center">
                 <X size={13} color="#64748b" />
               </View>
             </TouchableOpacity>
           </View>
-          <View style={{ paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#f1f5f9" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", backgroundColor: "#f8fafc", borderRadius: 8, borderWidth: 1, borderColor: "#e2e8f0", paddingHorizontal: 10, height: 38, gap: 8 }}>
-              <Search size={13} color="#9ca3af" />
-              <TextInput value={search} onChangeText={setSearch} placeholder="Search..." placeholderTextColor="#9ca3af"
-                style={{ flex: 1, fontSize: 13, color: "#0f172a" }} />
+
+          {/* Search */}
+          <View className="px-4 pb-2.5">
+            <View className="flex-row items-center bg-[#f3f5f9] rounded-xl px-3 h-[42px] gap-2">
+              <Search size={14} color="#94a3b8" />
+              <TextInput
+                value={search} onChangeText={setSearch}
+                placeholder="Search..." placeholderTextColor="#94a3b8"
+                className="flex-1 text-sm text-[#1b2333]"
+              />
+              {search.length > 0 && (
+                <TouchableOpacity onPress={() => setSearch("")} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                  <X size={13} color="#94a3b8" />
+                </TouchableOpacity>
+              )}
             </View>
           </View>
+
+          {/* List */}
           {loading ? (
-            <View style={{ paddingVertical: 32, alignItems: "center" }}>
-              <ActivityIndicator size="small" color="#14213a" />
-              <Text style={{ fontSize: 12, color: "#9ca3af", marginTop: 6 }}>Loading...</Text>
+            <View className="py-10 items-center">
+              <ActivityIndicator size="small" color="#1f6b3f" />
+              <Text className="text-xs text-slate-400 mt-2">Loading...</Text>
             </View>
           ) : filtered.length === 0 ? (
-            <View style={{ paddingVertical: 32, alignItems: "center" }}>
-              <Text style={{ fontSize: 12, color: "#9ca3af" }}>No options found</Text>
+            <View className="py-10 items-center">
+              <Text className="text-[13px] text-slate-400">No options found</Text>
             </View>
           ) : (
             <FlatList
               data={filtered}
               keyExtractor={item => item.value}
-              style={{ maxHeight: 300 }}
-              renderItem={({ item }) => {
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{ paddingBottom: 28 }}
+              renderItem={({ item, index }) => {
                 const sel = item.value === selectedValue
                 return (
                   <TouchableOpacity
                     onPress={() => { onSelect(item.value); onClose() }}
-                    style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: "#f8fafc", backgroundColor: sel ? "#f0f4ff" : "transparent" }}
+                    className={`flex-row items-center justify-between px-5 py-3.5 mx-3 rounded-xl ${sel ? "bg-[#e8f3ec]" : ""} ${index === 0 ? "mt-1" : "mt-0"}`}
                   >
-                    <Text style={{ fontSize: 13, color: sel ? "#14213a" : "#374151", fontWeight: sel ? "700" : "400", flex: 1 }}>{item.label}</Text>
-                    {sel && <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: "#14213a", alignItems: "center", justifyContent: "center" }}><Check size={10} color="#fff" /></View>}
+                    <Text className={`text-sm flex-1 ${sel ? "font-semibold text-[#1f6b3f]" : "font-normal text-gray-700"}`}>
+                      {item.label}
+                    </Text>
+                    {sel && (
+                      <View className="w-5 h-5 rounded-full bg-[#1f6b3f] items-center justify-center">
+                        <Check size={11} color="#fff" />
+                      </View>
+                    )}
                   </TouchableOpacity>
                 )
               }}
@@ -262,27 +420,22 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
 
 function FieldLabel({ text, required = true }: { text: string; required?: boolean }) {
   return (
-    <Text style={{ fontSize: 12, fontWeight: "500", color: "#1b2333", marginBottom: 6 }}>
-      {text}{required && <Text style={{ color: "#c53030" }}> *</Text>}
+    <Text className="text-xs font-medium text-[#1b2333] mb-1.5">
+      {text}{required && <Text className="text-[#c53030]"> *</Text>}
     </Text>
   )
 }
 
 function ErrText({ msg }: { msg?: string }) {
   if (!msg) return null
-  return <Text style={{ marginTop: 4, fontSize: 11, color: "#b91c1c" }}>{msg}</Text>
+  return <Text className="mt-1 text-[11px] text-red-700">{msg}</Text>
 }
 
 // ── Input row: icon (green) + content ─────────────────────────────────────────
 
 function InputRow({ icon, children, error }: { icon: React.ReactNode; children: React.ReactNode; error?: boolean }) {
   return (
-    <View style={{
-      flexDirection: "row", alignItems: "center", gap: 8,
-      borderWidth: 1, borderRadius: 10, paddingHorizontal: 12,
-      borderColor: error ? "#fca5a5" : "#e7eaf0",
-      backgroundColor: error ? "#fff5f5" : "#fff",
-    }}>
+    <View className={`flex-row items-center gap-2 border rounded-[10px] px-3 ${error ? "border-red-300 bg-red-50" : "border-[#e7eaf0] bg-white"}`}>
       {icon}
       {children}
     </View>
@@ -297,7 +450,27 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
 
   const employeeID = prefillEmployeeId || jwtEmployeeId
-  const initials = getInitials(employeeID)
+
+  const { data: profile } = useGetRequest<Record<string, any>>({
+    url: "employeeDetails/profile",
+    method: "POST",
+    attendance: false,
+    data: { employeeID, tenantCode, organizationCode: tenantCode },
+    enabled: !!(tenantCode && employeeID),
+    onSuccess: () => {},
+    onError: () => {},
+  })
+
+  const fullName = useMemo(() => {
+    const parts = [profile?.firstName, profile?.middleName, profile?.lastName].filter(Boolean)
+    return parts.join(" ") || employeeID
+  }, [profile, employeeID])
+
+  const designation = profile?.deployment?.designation?.designationName || ""
+  const dept        = profile?.deployment?.department?.departmentName || ""
+  const subLabel    = [designation, dept].filter(Boolean).join(" · ") || tenantCode
+
+  const initials = getInitials(fullName)
 
   const [attendanceDate, setAttendanceDate] = useState(prefillDate || todayStr())
   const [typeOfMovement, setTypeOfMovement] = useState("")
@@ -310,16 +483,17 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
   const [errors, setErrors] = useState<FormErrors>({})
   const [submitted, setSubmitted] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
+  const [submittedId, setSubmittedId] = useState("")
   const [successData, setSuccessData] = useState<{ employeeID: string; attendanceDate: string } | null>(null)
   const [currentTime, setCurrentTime] = useState(nowTimeStr())
 
   const [showAttendancePicker, setShowAttendancePicker] = useState(false)
   const [showPunchedDatePicker, setShowPunchedDatePicker] = useState(false)
   const [showMovementPicker, setShowMovementPicker] = useState(false)
+  const [showTimePicker, setShowTimePicker] = useState(false)
 
   const pulseAnim = useRef(new Animated.Value(0)).current
 
-  // Update clock every 30s for transaction time display
   useEffect(() => {
     const t = setInterval(() => setCurrentTime(nowTimeStr()), 30000)
     return () => clearInterval(t)
@@ -329,7 +503,6 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
     if (prefillDate) { setAttendanceDate(prefillDate); setPunchedDate(prefillDate) }
   }, [prefillDate])
 
-  // ── Fetch recent attendance for "Forgot punch" feature ───────────────────────
   const currentMonth = new Date().getMonth() + 1
   const { data: attendanceData } = useGetRequest<any[]>({
     url: ATTENDANCE_URL, method: "POST",
@@ -339,7 +512,6 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
 
   const handleForgotPunch = () => {
     if (!Array.isArray(attendanceData)) { setShowAttendancePicker(true); return }
-    // Find most recent day with a missing punch
     const today = new Date()
     for (let daysBack = 0; daysBack < 30; daysBack++) {
       const d = new Date(today); d.setDate(d.getDate() - daysBack)
@@ -374,7 +546,6 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
     if (submitted) setErrors(p => ({ ...p, attendanceDate: undefined }))
   }
 
-  // ── Fetch reasonCodes ────────────────────────────────────────────────────────
   const { data: orgData, loading: orgLoading } = useGetRequest<any[]>({
     url: "organization/search", method: "POST",
     data: [{ field: "tenantCode", operator: "eq", value: tenantCode }],
@@ -388,7 +559,6 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
     return codes.map((r: any) => ({ value: r.reasonCode ?? "", label: r.reasonName ?? r.reasonCode ?? "" }))
   }, [orgData])
 
-  // ── Pulse animation ──────────────────────────────────────────────────────────
   useEffect(() => {
     if (!showSuccess) return
     const loop = Animated.loop(Animated.sequence([
@@ -399,10 +569,9 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
     return () => loop.stop()
   }, [showSuccess])
 
-  // ── POST ─────────────────────────────────────────────────────────────────────
   const { post, loading: posting } = usePostRequest<any>({
     url: "forgotPunchApplication",
-    onSuccess: () => setShowSuccess(true),
+    onSuccess: (data: any) => { setSubmittedId(data?._id || data?.id || ""); setShowSuccess(true) },
     onError: (err) => setErrors(p => ({ ...p, remarks: (err as any)?.message || "Submission failed. Please try again." })),
   })
 
@@ -451,118 +620,80 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
   // ── Success screen ───────────────────────────────────────────────────────────
 
   if (showSuccess) {
-    const rippleScale = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.28] })
-    const rippleOpacity = pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [0.18, 0.03] })
     return (
-      <View style={{ flex: 1, backgroundColor: "#f3f5f9" }}>
-        <StatusBar barStyle="light-content" backgroundColor="#14213a" />
-        <SafeAreaView edges={["top"]} style={{ backgroundColor: "#14213a" }}>
-          <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 18 }}>
-            <Pressable hitSlop={10} onPress={() => { setShowSuccess(false); onSuccess?.(); handleClose() }} style={{ marginRight: 12 }}>
-              <Ionicons name="arrow-back" size={22} color="#fff" />
-            </Pressable>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 16, fontWeight: "600", color: "#fff" }}>Punch apply</Text>
-              <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.7)", marginTop: 2 }}>Request submitted successfully</Text>
-            </View>
-          </View>
-        </SafeAreaView>
-        <ScrollView contentContainerStyle={{ padding: 20, alignItems: "center" }} showsVerticalScrollIndicator={false}>
-          <View style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: "#1f6b3f", alignItems: "center", justifyContent: "center", marginBottom: 20, shadowColor: "#1f6b3f", shadowOpacity: 0.22, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6 }}>
-            <Animated.View pointerEvents="none" style={{ position: "absolute", width: 152, height: 152, borderRadius: 76, backgroundColor: "#9cc7ad", opacity: rippleOpacity, transform: [{ scale: rippleScale }] }} />
-            <Ionicons name="checkmark" size={42} color="#fff" />
-          </View>
-          <Text style={{ fontSize: 24, fontWeight: "800", color: "#1b2333", textAlign: "center", marginBottom: 8 }}>Request Submitted</Text>
-          <Text style={{ fontSize: 13, color: "#7a8499", textAlign: "center", lineHeight: 20, paddingHorizontal: 22, marginBottom: 24 }}>
-            Your punch application has been submitted and is now pending approval.
-          </Text>
-          <View style={{ width: "100%", backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#e7eaf0", padding: 16 }}>
-            {[
-              { label: "Employee ID", value: successData?.employeeID || "—" },
-              { label: "Attendance Date", value: successData?.attendanceDate || "—" },
-              { label: "Punched Time", value: punchedTimeStr },
-              { label: "In / Out", value: inOut === "I" ? "In (I)" : "Out (O)" },
-            ].map((row, i, arr) => (
-              <View key={row.label} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: i < arr.length - 1 ? 1 : 0, borderBottomColor: "#f1f5f9" }}>
-                <Text style={{ fontSize: 12, color: "#7a8499" }}>{row.label}</Text>
-                <Text style={{ fontSize: 13, fontWeight: "700", color: "#14213a" }}>{row.value}</Text>
-              </View>
-            ))}
-          </View>
-          <TouchableOpacity
-            style={{ marginTop: 20, width: "100%", backgroundColor: "#1f6b3f", borderRadius: 12, paddingVertical: 15, alignItems: "center" }}
-            onPress={() => { setShowSuccess(false); onSuccess?.(); handleClose() }}
-          >
-            <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Back to applications</Text>
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
+      <PunchSubmitSuccess
+        attendanceDate={successData?.attendanceDate}
+        punchedTime={punchedTimeStr}
+        inOut={inOut}
+        onDone={() => { setShowSuccess(false); onSuccess?.(); handleClose() }}
+      />
     )
   }
 
   // ── Form ─────────────────────────────────────────────────────────────────────
 
   return (
-    <View style={{ flex: 1, backgroundColor: "#f3f5f9" }}>
+    <View className="flex-1 bg-[#f3f5f9]">
       <StatusBar barStyle="light-content" backgroundColor="#14213a" />
 
-      {/* ── Header — same pattern as index.tsx ── */}
-      <SafeAreaView edges={["top"]} style={{ backgroundColor: "#14213a" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 14, paddingBottom: 18 }}>
-          <Pressable hitSlop={10} onPress={handleClose} style={{ marginRight: 12 }}>
+      {/* Header */}
+      <SafeAreaView edges={["top"]} className="bg-[#14213a]">
+        <View className="flex-row items-center px-4 pt-3.5 pb-[18px]">
+          <Pressable hitSlop={10} onPress={handleClose} className="mr-3">
             <Ionicons name="arrow-back" size={22} color="#fff" />
           </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: "600", color: "#fff" }}>Punch apply</Text>
-            <Text style={{ fontSize: 12, color: "rgba(255,255,255,0.7)", marginTop: 2 }}>Fix a missed or wrong punch</Text>
+          <View className="flex-1">
+            <Text className="text-base font-semibold text-white">Punch apply</Text>
+            <Text className="text-xs text-white/70 mt-0.5">Fix a missed or wrong punch</Text>
           </View>
           <TouchableOpacity
             onPress={handleForgotPunch}
-            style={{ backgroundColor: "#2a3a5c", paddingHorizontal: 11, paddingVertical: 7, borderRadius: 20 }}
+            className="bg-[#2a3a5c] px-[11px] py-[7px] rounded-2xl"
           >
-            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "600" }}>Forgot punch</Text>
+            <Text className="text-white text-[11px] font-semibold">Forgot punch</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
 
       <ScrollView
-        style={{ flex: 1 }}
+        className="flex-1"
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 20) + 80 }}
       >
-        {/* ── Employee card ── */}
-        <View style={{
-          marginTop: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: "#e7eaf0",
-          borderRadius: 14, flexDirection: "row", alignItems: "center", gap: 12, padding: 14,
-          shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1,
-        }}>
-          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: "#e8f3ec", alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: "#1f6b3f", fontWeight: "700", fontSize: 13 }}>{initials}</Text>
+        {/* Employee card */}
+        <View
+          className="mt-4 bg-white border border-[#e7eaf0] rounded-2xl flex-row items-center gap-3 p-3.5"
+          style={{ shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}
+        >
+          <View className="w-10 h-10 rounded-full bg-[#e8f3ec] items-center justify-center">
+            <Text className="text-[#1f6b3f] font-bold text-[13px]">{initials}</Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 15, fontWeight: "700", color: "#1b2333" }}>{employeeID || "—"}</Text>
-            <Text style={{ fontSize: 12, color: "#7a8499", marginTop: 1 }}>{tenantCode || "—"}</Text>
+          <View className="flex-1">
+            <Text className="text-[15px] font-bold text-[#1b2333]">{fullName}</Text>
+            <Text className="text-xs text-[#7a8499] mt-px">{employeeID}{subLabel ? `  ·  ${subLabel}` : ""}</Text>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: "#e7eaf0", borderRadius: 20, paddingHorizontal: 8, paddingVertical: 4 }}>
+          <View className="flex-row items-center gap-1 border border-[#e7eaf0] rounded-2xl px-2 py-1">
             <Ionicons name="lock-closed-outline" size={11} color="#7a8499" />
-            <Text style={{ fontSize: 11, fontWeight: "500", color: "#7a8499" }}>Auto</Text>
+            <Text className="text-[11px] font-medium text-[#7a8499]">Auto</Text>
           </View>
         </View>
 
-        {/* ── Punch details section ── */}
-        <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.6, color: "#7a8499", textTransform: "uppercase", marginTop: 20, marginBottom: 10 }}>
+        {/* Punch details section label */}
+        <Text className="text-[11px] font-bold tracking-[0.6px] text-[#7a8499] uppercase mt-5 mb-2.5">
           Punch details
         </Text>
 
-        <View style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: "#e7eaf0", borderRadius: 14, padding: 14, shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
-
+        <View
+          className="bg-white border border-[#e7eaf0] rounded-2xl p-3.5"
+          style={{ shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}
+        >
           {/* Attendance date */}
-          <View style={{ marginBottom: 14 }}>
+          <View className="mb-3.5">
             <FieldLabel text="Attendance date" />
             <TouchableOpacity onPress={() => setShowAttendancePicker(true)} activeOpacity={0.75}>
               <InputRow icon={<Ionicons name="calendar-outline" size={16} color="#1f6b3f" />} error={!!errors.attendanceDate}>
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: attendanceDate ? "#1b2333" : "#9ca3af", paddingVertical: 12 }}>
+                <Text className={`flex-1 text-sm font-semibold py-3 ${attendanceDate ? "text-[#1b2333]" : "text-gray-400"}`}>
                   {attendanceDate ? formatDayLabel(attendanceDate) : "Select date"}
                 </Text>
                 <ChevronDown size={14} color="#9ca3af" />
@@ -572,14 +703,14 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
           </View>
 
           {/* Type of movement */}
-          <View style={{ marginBottom: 14 }}>
+          <View className="mb-3.5">
             <FieldLabel text="Type of movement" />
             <TouchableOpacity
               onPress={() => { if (reasonCodes.length > 0) setShowMovementPicker(true) }}
               activeOpacity={0.75}
             >
               <InputRow icon={<Ionicons name="pricetag-outline" size={16} color="#1f6b3f" />} error={!!errors.typeOfMovement}>
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: movementLabel ? "#1b2333" : "#9ca3af", paddingVertical: 12 }} numberOfLines={1}>
+                <Text className={`flex-1 text-sm font-semibold py-3 ${movementLabel ? "text-[#1b2333]" : "text-gray-400"}`} numberOfLines={1}>
                   {orgLoading ? "Loading..." : movementLabel || (reasonCodes.length === 0 ? "No reasons configured" : "Select reason")}
                 </Text>
                 {orgLoading ? <ActivityIndicator size="small" color="#14213a" /> : <ChevronDown size={14} color="#9ca3af" />}
@@ -589,45 +720,44 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
           </View>
 
           {/* Punched date + time — 2 columns */}
-          <View style={{ flexDirection: "row", gap: 10, marginBottom: 0 }}>
-            <View style={{ flex: 1 }}>
+          <View className="flex-row gap-2.5 mb-0">
+            <View className="flex-1">
               <FieldLabel text="Punched date" />
               <TouchableOpacity onPress={() => setShowPunchedDatePicker(true)} activeOpacity={0.75}>
                 <InputRow icon={<Ionicons name="calendar-outline" size={16} color="#1f6b3f" />}>
-                  <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: punchedDate ? "#1b2333" : "#9ca3af", paddingVertical: 12 }}>
+                  <Text className={`flex-1 text-sm font-semibold py-3 ${punchedDate ? "text-[#1b2333]" : "text-gray-400"}`}>
                     {punchedDate ? formatDayLabel(punchedDate) : "Select date"}
                   </Text>
                   <ChevronDown size={14} color="#9ca3af" />
                 </InputRow>
               </TouchableOpacity>
             </View>
-            <View style={{ flex: 1 }}>
+            <View className="flex-1">
               <FieldLabel text="Punched time" />
-              <InputRow icon={<Ionicons name="time-outline" size={16} color="#1f6b3f" />} error={!!errors.punchedTimeStr}>
-                <TextInput
-                  value={punchedTimeStr}
-                  onChangeText={v => {
-                    setPunchedTimeStr(v)
-                    if (submitted) setErrors(p => ({ ...p, punchedTimeStr: /^\d{2}:\d{2}/.test(v) ? undefined : "Enter valid time" }))
-                  }}
-                  placeholder="18:00"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="numbers-and-punctuation"
-                  style={{ flex: 1, fontSize: 14, fontWeight: "600", color: "#1b2333", paddingVertical: 12 }}
-                />
-              </InputRow>
+              <TouchableOpacity onPress={() => setShowTimePicker(true)} activeOpacity={0.75}>
+                <InputRow icon={<Ionicons name="time-outline" size={16} color="#1f6b3f" />} error={!!errors.punchedTimeStr}>
+                  <Text className={`flex-1 text-sm font-semibold py-3 ${punchedTimeStr ? "text-[#1b2333]" : "text-gray-400"}`}>
+                    {punchedTimeStr ? (() => {
+                      const [hh, mm] = punchedTimeStr.split(":")
+                      const h = parseInt(hh || "0", 10)
+                      return `${String(h % 12 || 12).padStart(2, "0")}:${(mm || "00").padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`
+                    })() : "Select time"}
+                  </Text>
+                  <ChevronDown size={14} color="#9ca3af" />
+                </InputRow>
+              </TouchableOpacity>
               <ErrText msg={errors.punchedTimeStr} />
             </View>
           </View>
 
           {/* Date help text */}
-          <Text style={{ fontSize: 11, color: dateHelp.warn ? "#b7791f" : "#7a8499", marginTop: 6, marginBottom: 14 }}>
+          <Text className={`text-[11px] mt-1.5 mb-3.5 ${dateHelp.warn ? "text-[#b7791f]" : "text-[#7a8499]"}`}>
             {dateHelp.text}
           </Text>
 
           {/* In / Out toggle */}
           <FieldLabel text="In / Out" />
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <View className="flex-row gap-2.5">
             {(["I", "O"] as const).map(v => {
               const active = inOut === v
               const isIn = v === "I"
@@ -636,15 +766,10 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
                   key={v}
                   onPress={() => { setInOut(v); setMissingHint(null) }}
                   activeOpacity={0.75}
-                  style={{
-                    flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-                    paddingVertical: 12, borderRadius: 10, borderWidth: 1,
-                    borderColor: active ? "#1f6b3f" : "#e7eaf0",
-                    backgroundColor: active ? "#e8f3ec" : "#fff",
-                  }}
+                  className={`flex-1 flex-row items-center justify-center gap-2 py-3 rounded-[10px] border ${active ? "border-[#1f6b3f] bg-[#e8f3ec]" : "border-[#e7eaf0] bg-white"}`}
                 >
                   <Ionicons name={isIn ? "enter-outline" : "exit-outline"} size={16} color={active ? "#1f6b3f" : "#7a8499"} />
-                  <Text style={{ fontSize: 14, fontWeight: "600", color: active ? "#1f6b3f" : "#1b2333" }}>
+                  <Text className={`text-sm font-semibold ${active ? "text-[#1f6b3f]" : "text-[#1b2333]"}`}>
                     {isIn ? "In (I)" : "Out (O)"}
                   </Text>
                 </TouchableOpacity>
@@ -654,32 +779,35 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
 
           {/* "Picked for you" hint */}
           {missingHint && (
-            <Text style={{ fontSize: 11, fontWeight: "600", color: "#1f6b3f", marginTop: 8 }}>
-              Picked for you: your punch <Text style={{ color: "#c53030" }}>{missingHint.dir === "I" ? "in" : "out"}</Text> is{" "}
-              <Text style={{ color: "#c53030" }}>missing</Text> on{" "}
-              <Text style={{ color: "#3b5bdb" }}>{missingHint.dayLabel}</Text>
+            <Text className="text-[11px] font-semibold text-[#1f6b3f] mt-2">
+              Picked for you: your punch <Text className="text-[#c53030]">{missingHint.dir === "I" ? "in" : "out"}</Text> is{" "}
+              <Text className="text-[#c53030]">missing</Text> on{" "}
+              <Text className="text-[#3b5bdb]">{missingHint.dayLabel}</Text>
             </Text>
           )}
 
           {/* Transaction time — display only */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: "#e7eaf0", marginTop: 14, paddingTop: 12 }}>
+          <View className="flex-row items-center gap-2.5 border-t border-[#e7eaf0] mt-3.5 pt-3">
             <Ionicons name="time-outline" size={18} color="#1f6b3f" />
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 13, fontWeight: "700", color: "#1b2333" }}>Transaction time</Text>
-              <Text style={{ fontSize: 11, color: "#7a8499" }}>
-                Set automatically <Text style={{ color: "#3b5bdb", fontStyle: "normal" }}>when you submit</Text>
+            <View className="flex-1">
+              <Text className="text-[13px] font-bold text-[#1b2333]">Transaction time</Text>
+              <Text className="text-[11px] text-[#7a8499]">
+                Set automatically <Text className="text-[#3b5bdb]">when you submit</Text>
               </Text>
             </View>
-            <Text style={{ fontSize: 13, fontWeight: "700", color: "#1b2333" }}>Today, {currentTime}</Text>
+            <Text className="text-[13px] font-bold text-[#1b2333]">Today, {currentTime}</Text>
           </View>
         </View>
 
-        {/* ── Remarks section ── */}
-        <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.6, color: "#7a8499", textTransform: "uppercase", marginTop: 20, marginBottom: 10 }}>
+        {/* Remarks section label */}
+        <Text className="text-[11px] font-bold tracking-[0.6px] text-[#7a8499] uppercase mt-5 mb-2.5">
           Remarks
         </Text>
 
-        <View style={{ backgroundColor: "#fff", borderWidth: 1, borderColor: "#e7eaf0", borderRadius: 14, padding: 14, shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
+        <View
+          className="bg-white border border-[#e7eaf0] rounded-2xl p-3.5"
+          style={{ shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}
+        >
           <FieldLabel text="Remarks" />
           <TextInput
             value={remarks}
@@ -699,16 +827,11 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
             numberOfLines={4}
             textAlignVertical="top"
             maxLength={500}
-            style={{
-              minHeight: 90, borderWidth: 1, borderRadius: 10, padding: 12,
-              borderColor: errors.remarks ? "#fca5a5" : "#e7eaf0",
-              backgroundColor: errors.remarks ? "#fff5f5" : "#f3f5f9",
-              fontSize: 13, color: "#1b2333",
-            }}
+            className={`min-h-[90px] border rounded-[10px] p-3 text-[13px] text-[#1b2333] ${errors.remarks ? "border-red-300 bg-red-50" : "border-[#e7eaf0] bg-[#f3f5f9]"}`}
           />
-          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 6 }}>
+          <View className="flex-row justify-between mt-1.5">
             <ErrText msg={errors.remarks} />
-            <Text style={{ fontSize: 11, color: remarks.length > 500 ? "#ef4444" : "#9ca3af", marginLeft: "auto" }}>
+            <Text className={`text-[11px] ml-auto ${remarks.length > 500 ? "text-red-500" : "text-gray-400"}`}>
               {remarks.length} characters
             </Text>
           </View>
@@ -716,25 +839,25 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
 
         {/* Error summary */}
         {hasErrors && (
-          <View style={{ marginTop: 12, backgroundColor: "#fff5f5", borderWidth: 1, borderColor: "#fecaca", borderRadius: 10, padding: 12 }}>
+          <View className="mt-3 bg-red-50 border border-red-200 rounded-[10px] p-3">
             {Object.entries(errors).filter(([, v]) => Boolean(v)).map(([k, v]) => (
-              <Text key={k} style={{ fontSize: 11, color: "#b91c1c", marginBottom: 2 }}>• {v}</Text>
+              <Text key={k} className="text-[11px] text-red-700 mb-0.5">• {v}</Text>
             ))}
           </View>
         )}
       </ScrollView>
 
-      {/* ── Fixed submit footer ── */}
-      <SafeAreaView edges={["bottom"]} style={{ backgroundColor: "#fff", borderTopWidth: 1, borderTopColor: "#e7eaf0" }}>
-        <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 18 }}>
+      {/* Fixed submit footer */}
+      <SafeAreaView edges={["bottom"]} className="bg-white border-t border-[#e7eaf0]">
+        <View className="px-4 pt-3 pb-[18px]">
           <TouchableOpacity
-            style={{ backgroundColor: "#1f6b3f", borderRadius: 12, paddingVertical: 15, alignItems: "center", justifyContent: "center", flexDirection: "row", opacity: posting ? 0.7 : 1 }}
+            className={`bg-[#1f6b3f] rounded-xl py-[15px] items-center justify-center flex-row ${posting ? "opacity-70" : "opacity-100"}`}
             onPress={handleSubmit}
             disabled={posting}
           >
             {posting
-              ? <><ActivityIndicator size="small" color="#fff" style={{ marginRight: 8 }} /><Text style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Submitting...</Text></>
-              : <Text style={{ color: "#fff", fontSize: 15, fontWeight: "600" }}>Submit request</Text>
+              ? <><ActivityIndicator size="small" color="#fff" /><Text className="text-white text-[15px] font-semibold ml-2">Submitting...</Text></>
+              : <Text className="text-white text-[15px] font-semibold">Submit request</Text>
             }
           </TouchableOpacity>
         </View>
@@ -744,13 +867,13 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
       <DatePickerModal
         visible={showAttendancePicker} onClose={() => setShowAttendancePicker(false)}
         title="Attendance Date" selected={attendanceDate}
-        minDate={thirtyDaysAgoStr()} maxDate={todayStr()}
+        maxDate={todayStr()}
         onSelect={handleAttendanceChange}
       />
       <DatePickerModal
         visible={showPunchedDatePicker} onClose={() => setShowPunchedDatePicker(false)}
         title="Punched Date" selected={punchedDate}
-        minDate={thirtyDaysAgoStr()} maxDate={todayStr()}
+        maxDate={todayStr()}
         onSelect={v => setPunchedDate(v)}
       />
       <PickerModal
@@ -758,6 +881,14 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
         title="Type of Movement"
         options={reasonCodes} selectedValue={typeOfMovement} loading={orgLoading}
         onSelect={v => { setTypeOfMovement(v); if (submitted) setErrors(p => ({ ...p, typeOfMovement: undefined })) }}
+      />
+      <TimePickerModal
+        visible={showTimePicker} onClose={() => setShowTimePicker(false)}
+        value={punchedTimeStr}
+        onSelect={v => {
+          setPunchedTimeStr(v)
+          if (submitted) setErrors(p => ({ ...p, punchedTimeStr: undefined }))
+        }}
       />
     </View>
   )

@@ -1,13 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
 import { RootState } from '@/store';
-import { DUMMY_PROFILE } from '../_dummyProfile';
 
 function val(v: unknown): string {
   if (v === undefined || v === null || v === '') return '—';
@@ -43,23 +42,15 @@ export default function PersonalDetailsScreen() {
   const employeeId = useSelector((s: RootState) => s.role.employeeId);
   const tenantCode = useSelector((s: RootState) => s.role.org);
 
-  const [profile, setProfile] = useState<Record<string, any> | null>(DUMMY_PROFILE);
-
-  const { data: rows } = useGetRequest<any[]>({
-    url: 'contract_employee/search',
+  const { data: profile, loading } = useGetRequest<Record<string, any>>({
+    url: 'employeeDetails/profile',
     method: 'POST',
-    data: [
-      ...(tenantCode ? [{ field: 'tenantCode', operator: 'eq', value: tenantCode }] : []),
-      ...(employeeId ? [{ field: 'employeeID', operator: 'eq', value: employeeId }] : []),
-    ],
+    attendance: false,
+    data: { employeeID: employeeId, tenantCode, organizationCode: tenantCode },
     enabled: !!(tenantCode && employeeId),
     onSuccess: () => {},
     onError: () => {},
   });
-
-  useEffect(() => {
-    if (Array.isArray(rows) && rows.length > 0) setProfile(rows[0]);
-  }, [rows]);
 
   const fullName = useMemo(() => {
     const parts = [profile?.firstName, profile?.middleName, profile?.lastName].filter(Boolean);
@@ -75,6 +66,7 @@ export default function PersonalDetailsScreen() {
     { label: 'Date of birth',    value: fmtDateFull(profile?.birthDate) },
     { label: 'Blood group',      value: val(profile?.bloodGroup) },
     { label: 'Marital status',   value: capitalize(val(profile?.maritalStatus)) },
+    { label: 'Date of joining',  value: fmtDateFull(profile?.dateOfJoining) },
   ];
 
   return (
@@ -109,37 +101,43 @@ export default function PersonalDetailsScreen() {
         </View>
       </SafeAreaView>
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: insets.bottom + 24, gap: 16 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ── Section label ── */}
-        <Text className="text-[11px] font-semibold text-[#6b7280] uppercase tracking-[0.8px] mb-1">
-          About you
-        </Text>
-
-        {/* ── Details card ── */}
-        <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
-          {details.map((row, i) => (
-            <DetailRow key={row.label} label={row.label} value={row.value} first={i === 0} />
-          ))}
+      {loading ? (
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#1f6b3a" />
         </View>
-
-        {/* ── Report button ── */}
-        <Pressable
-          onPress={() => Alert.alert('Report a mistake', 'Please contact your HR department to update your personal details.')}
-          className="flex-row items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#1e7a4c] py-[14px] bg-white active:bg-[#f0faf4]"
+      ) : (
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: insets.bottom + 24, gap: 16 }}
+          showsVerticalScrollIndicator={false}
         >
-          <Ionicons name="flag-outline" size={16} color="#1e7a4c" />
-          <Text className="text-sm font-semibold text-[#1e7a4c]">Report a mistake to HR</Text>
-        </Pressable>
+          {/* ── Section label ── */}
+          <Text className="text-[11px] font-semibold text-[#6b7280] uppercase tracking-[0.8px] mb-1">
+            About you
+          </Text>
 
-        {/* ── Note ── */}
-        <Text className="text-[12px] text-[#9aa1ab] text-center -mt-1">
-          These details are managed by HR.
-        </Text>
-      </ScrollView>
+          {/* ── Details card ── */}
+          <View className="bg-white rounded-[14px] border border-[#e7e9ee] overflow-hidden">
+            {details.map((row, i) => (
+              <DetailRow key={row.label} label={row.label} value={row.value} first={i === 0} />
+            ))}
+          </View>
+
+          {/* ── Report button ── */}
+          <Pressable
+            onPress={() => Alert.alert('Report a mistake', 'Please contact your HR department to update your personal details.')}
+            className="flex-row items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#1e7a4c] py-[14px] bg-white active:bg-[#f0faf4]"
+          >
+            <Ionicons name="flag-outline" size={16} color="#1e7a4c" />
+            <Text className="text-sm font-semibold text-[#1e7a4c]">Report a mistake to HR</Text>
+          </Pressable>
+
+          {/* ── Note ── */}
+          <Text className="text-[12px] text-[#9aa1ab] text-center -mt-1">
+            These details are managed by HR.
+          </Text>
+        </ScrollView>
+      )}
     </View>
   );
 }
