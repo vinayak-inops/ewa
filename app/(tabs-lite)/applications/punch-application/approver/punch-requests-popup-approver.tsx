@@ -8,7 +8,7 @@ import { useAppSelector } from "@/hooks/useAppSelector"
 import { Ionicons } from "@expo/vector-icons"
 import React, { useEffect, useMemo, useState } from "react"
 import {
-  ActivityIndicator, Modal, Pressable,
+  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable,
   ScrollView, Text, TextInput, TouchableOpacity, View,
 } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
@@ -47,7 +47,7 @@ interface Props {
 
 function mapBackend(item: any): PunchRequest {
   return {
-    id: item._id,
+    id: String(item._id?.$oid ?? item._id ?? item.id ?? item.applicationId ?? ""),
     uploadedBy: item.uploadedBy || "",
     employeeID: item.employeeID || "",
     attendanceDate: item.attendanceDate || "",
@@ -100,9 +100,20 @@ function fmtTime(v?: string) {
   return /^\d{1,2}:\d{2}/.test(v) ? v.slice(0, 5) : v
 }
 
+function parseAnyDate(v: any): Date | null {
+  if (v == null || v === "") return null
+  if (typeof v === "object") v = v.$date ?? v
+  if (typeof v === "number") { const d = new Date(v); return isNaN(d.getTime()) ? null : d }
+  const t = String(v).trim()
+  const dmy = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/)
+  const d = dmy ? new Date(+dmy[3], +dmy[2] - 1, +dmy[1], +(dmy[4] ?? 0), +(dmy[5] ?? 0)) : new Date(t)
+  return isNaN(d.getTime()) ? null : d
+}
+
 function timeAgo(v?: string) {
-  if (!v) return ""
-  const diff = Date.now() - new Date(v).getTime()
+  const when = parseAnyDate(v)
+  if (!when) return ""
+  const diff = Date.now() - when.getTime()
   const mins = Math.floor(diff / 60000)
   if (mins < 1) return "just now"
   if (mins < 60) return `${mins}m ago`
@@ -134,15 +145,17 @@ export default function PunchRequestsPopupApprover({
   const [comment, setComment] = useState("")
   const [commentError, setCommentError] = useState("")
   const [statusLoading, setStatusLoading] = useState(false)
-  const [actionPending, setActionPending] = useState<"approve" | "reject" | null>(null)
-  const [submitSuccess, setSubmitSuccess] = useState<"approve" | "reject" | null>(null)
+  const [actionPending, setActionPending] = useState<"approve" | "reject" | "cancel" | null>(null)
+  const [submitSuccess, setSubmitSuccess] = useState<"approve" | "reject" | "cancel" | null>(null)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [sheetAction, setSheetAction] = useState<"approve" | "reject" | "cancel">("approve")
 
   const tenantCode = useAppSelector(s => s.role.org) ?? ""
 
   const reset = () => {
     setSelectedRequest(initialSelectedRequest || null)
     setComment(""); setCommentError(""); setStatusLoading(false)
-    setActionPending(null); setSubmitSuccess(null)
+    setActionPending(null); setSubmitSuccess(null); setSheetOpen(false)
   }
   useEffect(() => { if (!isOpen) reset() }, [isOpen])
   useEffect(() => { setSelectedRequest(initialSelectedRequest || null) }, [initialSelectedRequest])
@@ -173,7 +186,7 @@ export default function PunchRequestsPopupApprover({
     onSuccess: () => {
       refetch(); onActionSuccess?.()
       setSubmitSuccess(actionPending); setStatusLoading(false)
-      setComment(""); setCommentError(""); setActionPending(null)
+      setComment(""); setCommentError(""); setActionPending(null); setSheetOpen(false)
     },
     onError: () => { setStatusLoading(false); setCommentError("Failed to update. Please try again.") },
   })
@@ -220,17 +233,23 @@ export default function PunchRequestsPopupApprover({
   const approverPerms = useScreenPermissions("applicationApprover", "punch")
   const canApprove = !permsLoading && !!approverPerms?.approve
   const canReject  = !permsLoading && !!approverPerms?.reject
+  const canCancel  = !permsLoading && !!approverPerms?.cancel
 
   const ws = selectedRequest?.workflowState?.toUpperCase() || ""
-  const isProcessed = ws === "APPROVED" || ws === "REJECTED" || ws === "CANCELLED" || ws === "FAILED"
-  const showActionControls = collectionName !== "forgotPunchApplicationTransaction" && !isProcessed && (canApprove || canReject)
+  const isProcessed = ["APPROVED", "REJECT", "CANCEL", "FAIL"].some(k => ws.includes(k))
+  const showActionControls = collectionName !== "forgotPunchApplicationTransaction" && !isProcessed && (canApprove || canReject || canCancel)
 
-  const handleDecide = (action: "approve" | "reject") => {
-    if (action === "reject" && !comment.trim()) {
-      setCommentError("Please add a comment before rejecting."); return
+  const openSheet = (action: "approve" | "reject" | "cancel") => {
+    setSheetAction(action); setComment(""); setCommentError(""); setSheetOpen(true)
+  }
+  const closeSheet = () => { setSheetOpen(false); setComment(""); setCommentError("") }
+
+  const handleDecide = (action: "approve" | "reject" | "cancel") => {
+    if ((action === "reject" || action === "cancel") && !comment.trim()) {
+      setCommentError(`Please enter a reason to ${action === "cancel" ? "cancel" : "reject"}.`); return
     }
     setActionPending(action); setStatusLoading(true); setCommentError("")
-    const stateEvent = action === "approve" ? "NEXT" : "REJECT"
+    const stateEvent = action === "approve" ? "NEXT" : action === "cancel" ? "CANCEL" : "REJECT"
     const pad = (n: number) => n < 10 ? `0${n}` : `${n}`
     const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
     const createdOnIST = `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.${String(ist.getMilliseconds()).padStart(3, "0")}+05:30`
@@ -251,12 +270,18 @@ export default function PunchRequestsPopupApprover({
     }
     if (action === "approve" && approverId) data.approvedBy = approverId
     else if (action === "reject" && approverId) data.rejectedBy = approverId
+    else if (action === "cancel" && approverId) data.cancelledBy = approverId
     postAction({ tenant: selectedRequest?.tenantCode || "", action: "insert", id: selectedRequest?.id, event: "application", collectionName, data })
   }
 
   const st = statusConfig(selectedRequest?.workflowState)
-  const reqId = selectedRequest?.id ? `[${selectedRequest.id.slice(-8).toUpperCase()}]` : "[Request ID]"
-  const appliedAgo = selectedRequest?.createdOn ? `Applied ${timeAgo(selectedRequest.createdOn)}` : "Applied —"
+  const headerId = selectedRequest?.id || selectedRequestId || ""
+  const reqId = headerId ? `[${headerId.slice(-8).toUpperCase()}]` : "[—]"
+  const appliedDate = parseAnyDate(selectedRequest?.createdOn ?? selectedRequest?.appliedDate)
+  const daysAgo = appliedDate ? Math.max(0, Math.floor((Date.now() - appliedDate.getTime()) / 86400000)) : null
+  const appliedAgo = appliedDate
+    ? `Applied ${appliedDate.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} · ${daysAgo === 0 ? "today" : daysAgo === 1 ? "1 day ago" : `${daysAgo} days ago`}`
+    : "Applied —"
   const initials = fullName ? getInitials(fullName) : "?"
   const inOutLabel = selectedRequest?.inOut === "I" ? "In punch" : selectedRequest?.inOut === "O" ? "Out punch" : "Punch request"
 
@@ -270,15 +295,17 @@ export default function PunchRequestsPopupApprover({
       { label: "Date",       value: fmtDate(selectedRequest?.attendanceDate),  kind: "text"   as const },
       { label: "Punch time", value: fmtTime(selectedRequest?.punchedTime),     kind: "text"   as const },
       { label: "Employee",   value: fullName || selectedRequest?.employeeID || "—", kind: "text" as const },
-      { label: "Status",     value: isApprove ? "Approved" : "Rejected",      kind: "status" as const },
+      { label: "Status",     value: isApprove ? "Approved" : submitSuccess === "cancel" ? "Cancelled" : "Rejected",      kind: "status" as const },
     ]
     return (
       <PunchSubmitSuccess
         variant={isApprove ? "success" : "cancel"}
-        title={isApprove ? "Request Approved" : "Request Rejected"}
+        title={isApprove ? "Request Approved" : submitSuccess === "cancel" ? "Request Cancelled" : "Request Rejected"}
         subtitle={isApprove
           ? `You approved ${fullName || "this employee"}'s punch request.`
-          : `You rejected ${fullName || "this employee"}'s punch request.`}
+          : submitSuccess === "cancel"
+            ? `You cancelled ${fullName || "this employee"}'s punch request.`
+            : `You rejected ${fullName || "this employee"}'s punch request.`}
         rows={successRows}
         primaryLabel="Done"
         showSecondary={false}
@@ -300,7 +327,7 @@ export default function PunchRequestsPopupApprover({
               </Pressable>
               <View className="flex-1">
                 <Text className="text-[17px] font-bold text-white">Review request</Text>
-                <Text className="text-[11px] text-[#aab4c8] mt-0.5">{reqId} · {appliedAgo}</Text>
+                <Text className="text-[11px] text-[#aab4c8] mt-0.5">Punch application · {appliedAgo}</Text>
               </View>
             </View>
 
@@ -412,23 +439,6 @@ export default function PunchRequestsPopupApprover({
                   onClose={onClose}
                 />
               </View>
-
-              {/* Comment */}
-              <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-2.5">
-                Comment
-              </Text>
-              <TextInput
-                value={comment}
-                onChangeText={(t) => { setComment(t); if (t.trim()) setCommentError("") }}
-                placeholder="Add a comment (needed to reject)"
-                placeholderTextColor="#b0b8c8"
-                multiline
-                textAlignVertical="top"
-                className={`bg-white border rounded-xl px-3.5 py-3 text-sm text-[#1b2333] min-h-[72px] ${commentError ? "border-[#c53030] mb-1.5" : "border-[#e7eaf0]"}`}
-              />
-              {!!commentError && (
-                <Text className="text-xs text-[#c53030] mt-1.5">{commentError}</Text>
-              )}
             </ScrollView>
 
             {/* Bottom action bar */}
@@ -437,34 +447,87 @@ export default function PunchRequestsPopupApprover({
                 className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#e7eaf0] flex-row px-4 pt-3.5 gap-3"
                 style={{ paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 16 }}
               >
+                {canCancel && (
+                  <TouchableOpacity
+                    onPress={() => openSheet("cancel")}
+                    disabled={statusLoading}
+                    className={`flex-1 py-[15px] rounded-[14px] border-[1.5px] border-[#d1d5db] bg-white items-center justify-center ${statusLoading ? "opacity-60" : "opacity-100"}`}
+                  >
+                    <Text className="text-[15px] font-semibold text-[#1b2333]">Cancel</Text>
+                  </TouchableOpacity>
+                )}
                 {canReject && (
                   <TouchableOpacity
-                    onPress={() => handleDecide("reject")}
+                    onPress={() => openSheet("reject")}
                     disabled={statusLoading}
                     className={`flex-1 py-[15px] rounded-[14px] border-[1.5px] border-[#f1c0c0] bg-white items-center justify-center ${statusLoading ? "opacity-60" : "opacity-100"}`}
                   >
-                    {statusLoading && actionPending === "reject"
-                      ? <ActivityIndicator size="small" color="#c53030" />
-                      : <Text className="text-[15px] font-semibold text-[#c53030]">Reject</Text>
-                    }
+                    <Text className="text-[15px] font-semibold text-[#c53030]">Reject</Text>
                   </TouchableOpacity>
                 )}
                 {canApprove && (
                   <TouchableOpacity
-                    onPress={() => handleDecide("approve")}
+                    onPress={() => openSheet("approve")}
                     disabled={statusLoading}
                     className={`flex-1 py-[15px] rounded-[14px] bg-[#1f6b3f] items-center justify-center ${statusLoading ? "opacity-70" : "opacity-100"}`}
                   >
-                    {statusLoading && actionPending === "approve"
-                      ? <ActivityIndicator size="small" color="#fff" />
-                      : <Text className="text-[15px] font-bold text-white">Approve</Text>
-                    }
+                    <Text className="text-[15px] font-bold text-white">Approve</Text>
                   </TouchableOpacity>
                 )}
               </View>
             )}
           </>
         )}
+        {/* Confirm sheet — approve / reject / cancel */}
+        <Modal visible={sheetOpen} transparent animationType="fade" onRequestClose={closeSheet}>
+          <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+            <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }} onPress={closeSheet}>
+              <Pressable onPress={() => {}}>
+                <View className="bg-white rounded-tl-[18px] rounded-tr-[18px] px-4 pt-[22px]" style={{ paddingBottom: insets.bottom + 18 }}>
+                  <Text className="text-[17px] font-bold text-[#1b2333]">
+                    {sheetAction === "approve" ? "Approve this request?" : sheetAction === "cancel" ? "Cancel this request?" : "Reject this request?"}
+                  </Text>
+                  <Text className="text-[13px] text-[#7a8499] mt-1.5 mb-5 leading-5">
+                    {sheetAction === "approve"
+                      ? `${fullName || "The employee"}'s punch request for ${fmtDate(selectedRequest?.attendanceDate)} will be approved.`
+                      : sheetAction === "cancel"
+                        ? `${fullName || "The employee"}'s punch request for ${fmtDate(selectedRequest?.attendanceDate)} will be withdrawn.`
+                        : `${fullName || "The employee"}'s punch request for ${fmtDate(selectedRequest?.attendanceDate)} will be rejected and the employee notified.`}
+                  </Text>
+                  <TextInput
+                    value={comment}
+                    onChangeText={(v) => { setComment(v); if (v.trim()) setCommentError("") }}
+                    placeholder={sheetAction === "approve" ? "Comment (optional)" : sheetAction === "cancel" ? "Reason for cancellation" : "Reason for rejection (shared with the employee)"}
+                    placeholderTextColor="#7a8499"
+                    multiline
+                    className="bg-[#f3f5f9] rounded-xl px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                    style={{ minHeight: 60, textAlignVertical: "top", borderWidth: commentError ? 1 : 0, borderColor: "#c53030" }}
+                  />
+                  {!!commentError && <Text className="text-xs text-[#c53030] mb-3">{commentError}</Text>}
+                  <View className="flex-row gap-[10px] mt-1">
+                    <Pressable onPress={closeSheet} className="flex-1 py-[14px] rounded-xl items-center bg-[#f3f5f9]">
+                      <Text className="text-sm font-semibold text-[#1b2333]">
+                        {sheetAction === "cancel" ? "Keep it" : sheetAction === "approve" ? "Not now" : "Go back"}
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleDecide(sheetAction)}
+                      disabled={statusLoading}
+                      className={`flex-1 py-[14px] rounded-xl items-center ${sheetAction === "approve" ? "bg-[#1f6b3f]" : "bg-[#c53030]"}`}
+                      style={{ opacity: statusLoading ? 0.5 : 1 }}
+                    >
+                      {statusLoading
+                        ? <ActivityIndicator size="small" color="#fff" />
+                        : <Text className="text-sm font-semibold text-white">
+                            {sheetAction === "approve" ? "Yes, approve" : sheetAction === "cancel" ? "Yes, cancel" : "Yes, reject"}
+                          </Text>}
+                    </Pressable>
+                  </View>
+                </View>
+              </Pressable>
+            </Pressable>
+          </KeyboardAvoidingView>
+        </Modal>
       </View>}
     </Modal>
   )

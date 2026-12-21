@@ -1,4 +1,6 @@
 import { useGetRequest } from "@/hooks/api/useGetRequest"
+import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useRolePermissions } from "@/hooks/api/useRolePermissions"
 import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
 import { useAppSelector } from "@/hooks/useAppSelector"
 import { Ionicons } from "@expo/vector-icons"
@@ -8,8 +10,9 @@ import {
   Modal, Platform, Pressable, RefreshControl,
   Text, TextInput, View,
 } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { SpecialLeaveTabKey } from "./application-table"
+import { mapBackendToSpecialLeaveRequest } from '../applier/special-leave-requests-popup-applier'
 import SpecialLeaveRequestsPopupApprover from "./special-leave-requests-popup-approver"
 
 const TABS: { key: SpecialLeaveTabKey; label: string }[] = [
@@ -17,6 +20,8 @@ const TABS: { key: SpecialLeaveTabKey; label: string }[] = [
   { key: 'approved', label: 'Approved' },
   { key: 'rejected', label: 'Rejected' },
 ]
+
+type ActionKey = 'approve' | 'reject' | 'cancel'
 
 type SpecialLeaveRecord = {
   _id: string
@@ -32,6 +37,7 @@ type SpecialLeaveRecord = {
   workflowState: string
   remarks: string
   noOfDays?: number | string
+  raw?: any
 }
 
 function initials(name: string) {
@@ -103,10 +109,18 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
   const [selectedId, setSelectedId]     = useState<string | null>(null)
   const [selectMode, setSelectMode]     = useState(false)
   const [selected, setSelected]         = useState<Set<string>>(new Set())
-  const [rejectTargets, setRejectTargets] = useState<SpecialLeaveRecord[]>([])
-  const [rejectReason, setRejectReason]   = useState('')
-  const [rejectError, setRejectError]     = useState('')
-  const sheetAnim = useRef(new Animated.Value(400)).current
+  const [sheetVisible, setSheetVisible]   = useState(false)
+  const [sheetAction, setSheetAction]     = useState<ActionKey>('reject')
+  const [sheetTarget, setSheetTarget]     = useState<SpecialLeaveRecord | null>(null)
+  const [reason, setReason]               = useState('')
+  const [sheetError, setSheetError]       = useState('')
+  const [hiddenIds, setHiddenIds]         = useState<string[]>([])
+  const [refreshKey, setRefreshKey]       = useState(0)
+  const lastActionRef   = useRef<ActionKey>('reject')
+  const lastTargetIdRef = useRef<string | undefined>(undefined)
+  const refreshTimer    = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const insets          = useSafeAreaInsets()
+  const { loading: rolesLoading } = useRolePermissions()
   const [toastMsg, setToastMsg]           = useState('')
   const [toastVisible, setToastVisible]   = useState(false)
   const toastAnim = useRef(new Animated.Value(0)).current
@@ -117,6 +131,8 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
   const perms      = useScreenPermissions('applicationApprover', 'specialLeave')
   const canApprove = !!perms?.approve
   const canReject  = !!perms?.reject
+  const canCancel  = !!perms?.cancel
+  const permsReady = !rolesLoading
 
   const isPending = activeTab === 'pending'
 
@@ -148,7 +164,7 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
       const rows: SpecialLeaveRecord[] = (Array.isArray(d) ? d : [])
         .filter((i: any) => i && typeof i === 'object' && Object.keys(i).length > 0)
         .map((i: any) => ({
-          _id:          i._id          || '',
+          _id:          String(i._id?.$oid ?? i._id ?? i.id ?? i.applicationId ?? ''),
           uploadedBy:   i.uploadedBy   || '',
           createdOn:    i.createdOn    || '',
           employeeID:   i.employeeID   || '',
@@ -161,6 +177,7 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
           workflowState: i.workflowState || 'INITIATED',
           remarks:      i.remarks      || '',
           noOfDays:     i.noOfDays,
+          raw:          i,
         }))
       setRecords(prev => page === 1 ? rows : [...prev, ...rows])
       setLoading(false); setRefreshing(false)
@@ -184,6 +201,7 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
   }, [fetchList, fetchCount])
 
   useEffect(() => { reload() }, [activeTab, employeeId])
+  useEffect(() => { if (refreshKey > 0) { fetchList(); fetchCount() } }, [refreshKey])
   useEffect(() => { if (page > 1) fetchList() }, [page])
   useEffect(() => { setPage(1); setRecords([]) }, [search])
 
@@ -196,25 +214,89 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
     ]).start(() => setToastVisible(false))
   }, [toastAnim])
 
-  const openRejectSheet = useCallback((items: SpecialLeaveRecord[]) => {
-    setRejectTargets(items); setRejectReason(''); setRejectError('')
-    Animated.timing(sheetAnim, { toValue: 0, duration: 300, useNativeDriver: true }).start()
-  }, [sheetAnim])
+  // Refetch now, and once more shortly after — the approval workflow runs
+  // asynchronously on the server, so the first refetch can still see the old state.
+  const refreshAfterAction = useCallback((id?: string) => {
+    if (id) setHiddenIds(prev => (prev.includes(id) ? prev : [...prev, id]))
+    setPage(1)
+    setRefreshKey(k => k + 1)
+    if (refreshTimer.current) clearTimeout(refreshTimer.current)
+    refreshTimer.current = setTimeout(() => setRefreshKey(k => k + 1), 2000)
+  }, [])
+  useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current) }, [])
 
-  const closeRejectSheet = useCallback(() => {
-    Animated.timing(sheetAnim, { toValue: 400, duration: 260, useNativeDriver: true })
-      .start(() => { setRejectTargets([]); setRejectReason('') })
-  }, [sheetAnim])
+  const closeSheet = useCallback(() => {
+    setSheetVisible(false); setReason(''); setSheetError('')
+  }, [])
 
-  const handleConfirmReject = useCallback(() => {
-    if (!rejectReason.trim()) { setRejectError('Please add a reason.'); return }
-    if (rejectTargets.length === 1) {
-      setSelectedId(rejectTargets[0]!._id); closeRejectSheet(); setPopupOpen(true)
-    } else {
-      closeRejectSheet(); showToast(`${rejectTargets.length} requests rejected`)
-      exitSelectMode(); reload()
+  const { post: postAction, loading: posting } = usePostRequest<any>({
+    url: 'specialLeaveApplication',
+    onSuccess: () => {
+      const a = lastActionRef.current
+      closeSheet()
+      showToast(`Request ${a === 'approve' ? 'approved' : a === 'cancel' ? 'cancelled' : 'rejected'}`)
+      refreshAfterAction(lastTargetIdRef.current)
+    },
+    onError: () => setSheetError('Action failed. Please try again.'),
+  })
+
+  // Same request the details popup sends.
+  const submitAction = useCallback((target: SpecialLeaveRecord, action: ActionKey, comment: string) => {
+    lastActionRef.current = action
+    lastTargetIdRef.current = target._id
+    const raw = target.raw ?? {}
+    const pad = (n: number) => n < 10 ? `0${n}` : `${n}`
+    const ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }))
+    const createdOn = `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.${pad(ist.getMilliseconds())}+05:30`
+    const uploadTime = `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}`
+    const approverId = raw.approverID || raw.approvedBy || raw.rejectedBy || raw.cancelledBy || ''
+    const data: any = {
+      _id: target._id,
+      tenantCode: raw.tenantCode || '',
+      workflowName: raw.workflowName || 'specialLeave Application',
+      stateEvent: action === 'approve' ? 'NEXT' : action === 'cancel' ? 'CANCEL' : 'REJECT',
+      leaveCode: raw.leaveCode || '',
+      leaveTitle: raw.leaveTitle || '',
+      typeOfAbsence: raw.typeOfAbsence || '',
+      organizationCode: raw.organizationCode || '',
+      isDeleted: raw.isDeleted || false,
+      employeeID: target.employeeID,
+      fromDate: target.fromDate,
+      toDate: target.toDate,
+      lastDayOfWork: raw.lastDayOfWork || '',
+      noOfDays: raw.noOfDays,
+      DOBOfChild: raw.DOBOfChild || '',
+      AdoptionPlacementDate: raw.AdoptionPlacementDate || '',
+      leaves: Array.isArray(raw.leaves) ? raw.leaves : [],
+      appliedDate: raw.appliedDate,
+      uploadTime: raw.uploadTime || uploadTime,
+      uploadedBy: raw.uploadedBy || 'user',
+      createdOn: raw.createdOn || createdOn,
+      workflowState: target.workflowState,
+      remarks: raw.remarks || '',
+      action,
+      comment,
+      approverID: approverId,
     }
-  }, [rejectReason, rejectTargets, closeRejectSheet, showToast, reload])
+    if (action === 'approve' && approverId) data.approvedBy = approverId
+    else if (action === 'reject' && approverId) data.rejectedBy = approverId
+    else if (action === 'cancel' && approverId) data.cancelledBy = approverId
+    postAction({ tenant: data.tenantCode, action: 'insert', id: target._id, event: 'application', collectionName: 'specialLeaveApplication', data })
+  }, [postAction])
+
+  const openActionSheet = useCallback((item: SpecialLeaveRecord, action: ActionKey) => {
+    setSheetTarget(item); setSheetAction(action); setReason(''); setSheetError('')
+    setSheetVisible(true)
+  }, [])
+
+  const handleConfirm = useCallback(() => {
+    if (!sheetTarget || posting) return
+    if (sheetAction !== 'approve' && !reason.trim()) {
+      setSheetError(`Please enter a reason to ${sheetAction === 'cancel' ? 'cancel' : 'reject'}.`); return
+    }
+    setSheetError('')
+    submitAction(sheetTarget, sheetAction, reason)
+  }, [sheetTarget, sheetAction, reason, posting, submitAction])
 
   const toggleSelect = useCallback((id: string) => {
     setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
@@ -232,11 +314,13 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
     const days       = startsInDays(item.fromDate)
     const isSoon     = days !== null && days <= 1
     const leaveLabel = item.leaveTitle || item.leaveCode || 'Special Leave'
+    const wfs        = String(item.workflowState || '').toUpperCase()
+    const isProcessed = ['APPROVED', 'REJECT', 'CANCEL', 'FAIL'].some(k => wfs.includes(k))
+    const showActions = permsReady && isPending && !isProcessed && (canApprove || canReject || canCancel)
 
     return (
       <Pressable
         onPress={() => { if (selectMode) { toggleSelect(item._id); return } setSelectedId(item._id); setPopupOpen(true) }}
-        onLongPress={() => { if (!selectMode && isPending) { setSelectMode(true); setSelected(new Set([item._id])) } }}
         style={({ pressed }) => ({
           marginHorizontal: 16, marginBottom: 12,
           backgroundColor: '#fff',
@@ -306,7 +390,7 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
         </View>
 
         {/* reason + details */}
-        <View className={`flex-row items-center px-[14px] pt-[10px] gap-[6px] ${isPending && !selectMode ? '' : 'pb-[14px]'}`}>
+        <View className={`flex-row items-center px-[14px] pt-[10px] gap-[6px] ${showActions ? '' : 'pb-[14px]'}`}>
           <Text className="text-[17px] text-[#b3bacb] leading-5 -mt-[2px]">"</Text>
           <Text className="flex-1 text-[12px] text-[#7a8499] leading-4" numberOfLines={2}>
             {item.remarks || '[Reason given]'}
@@ -317,31 +401,40 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
         </View>
 
         {/* action buttons */}
-        {isPending && !selectMode && (canReject || canApprove) && (
-          <View className="flex-row gap-[10px] p-[14px] pt-[12px]">
+        {showActions && (
+          <View className="flex-row gap-[8px] px-[14px] pb-[14px] pt-[12px]">
+            {canCancel && (
+              <Pressable
+                onPress={() => openActionSheet(item, 'cancel')}
+                className="flex-1 flex-row items-center justify-center gap-[5px] border-[1.5px] border-[#d1d5db] rounded-[10px] py-[11px] bg-white"
+              >
+                <Ionicons name="ban-outline" size={14} color="#1b2333" />
+                <Text className="text-sm font-semibold text-[#1b2333]">Cancel</Text>
+              </Pressable>
+            )}
             {canReject && (
               <Pressable
-                onPress={() => openRejectSheet([item])}
-                className="flex-1 flex-row items-center justify-center gap-[6px] border-[1.5px] border-[#f1c0c0] rounded-[10px] py-[12px] bg-white active:bg-[#fdecec]"
+                onPress={() => openActionSheet(item, 'reject')}
+                className="flex-1 flex-row items-center justify-center gap-[5px] border-[1.5px] border-[#f1c0c0] rounded-[10px] py-[11px] bg-white"
               >
-                <Ionicons name="close" size={15} color="#c53030" />
-                <Text className="text-[14px] font-semibold text-[#c53030]">Reject</Text>
+                <Ionicons name="close" size={14} color="#dc2626" />
+                <Text className="text-sm font-semibold text-[#dc2626]">Reject</Text>
               </Pressable>
             )}
             {canApprove && (
               <Pressable
-                onPress={() => { setSelectedId(item._id); setPopupOpen(true) }}
-                className="flex-1 flex-row items-center justify-center gap-[6px] bg-[#1f6b3f] active:bg-[#185a34] rounded-[10px] py-[12px]"
+                onPress={() => openActionSheet(item, 'approve')}
+                className="flex-1 flex-row items-center justify-center gap-[5px] bg-[#1f6b3f] rounded-[10px] py-[11px]"
               >
-                <Ionicons name="checkmark" size={15} color="#fff" />
-                <Text className="text-[14px] font-bold text-white">Approve</Text>
+                <Ionicons name="checkmark" size={14} color="#fff" />
+                <Text className="text-sm font-semibold text-white">Approve</Text>
               </Pressable>
             )}
           </View>
         )}
       </Pressable>
     )
-  }, [activeTab, selectMode, selected, toggleSelect, openRejectSheet, isPending, canApprove, canReject])
+  }, [activeTab, selectMode, selected, toggleSelect, openActionSheet, isPending, canApprove, canReject, canCancel, permsReady])
 
   const ListEmpty = useCallback(() => {
     if (loading) return (
@@ -365,21 +458,11 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
   return (
     <View className="flex-1 bg-[#f3f5f9]">
 
-      {/* pending count + select toggle */}
+      {/* pending count */}
       <View className="flex-row items-center px-4 pt-[14px] pb-1">
         <Text className="flex-1 text-[13px] text-[#7a8499]">
           {(tabCounts.pending || 0) > 0 ? `${tabCounts.pending} waiting for you` : 'All caught up'}
         </Text>
-        {activeTab === 'pending' && (tabCounts.pending || 0) > 0 && (
-          <Pressable
-            onPress={() => { if (selectMode) exitSelectMode(); else setSelectMode(true) }}
-            className={`px-[14px] py-[7px] rounded-[20px] border ${selectMode ? 'border-[#14213a] bg-[#14213a]' : 'border-[#c9d0dc] bg-transparent'}`}
-          >
-            <Text className={`text-[12px] font-semibold ${selectMode ? 'text-white' : 'text-[#14213a]'}`}>
-              {selectMode ? 'Cancel' : 'Select'}
-            </Text>
-          </Pressable>
-        )}
       </View>
 
       {/* search */}
@@ -424,7 +507,7 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
 
       {/* list */}
       <FlatList
-        data={records}
+        data={isPending ? records.filter(r => !hiddenIds.includes(r._id)) : records}
         keyExtractor={i => i._id}
         renderItem={renderCard}
         ListEmptyComponent={ListEmpty}
@@ -435,81 +518,54 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
         showsVerticalScrollIndicator={false}
       />
 
-      {/* bulk bar */}
-      {selectMode && (
-        <SafeAreaView edges={['bottom']} className="absolute bottom-0 left-0 right-0">
-          <View
-            className="flex-row gap-[10px] px-4 pt-3 pb-2 bg-white border-t border-[#e7eaf0]"
-            style={{ shadowColor: '#000', shadowOffset: { width: 0, height: -2 }, shadowOpacity: 0.07, shadowRadius: 6, elevation: 8 }}
-          >
-            <Pressable
-              disabled={selected.size === 0}
-              onPress={() => openRejectSheet(records.filter(r => selected.has(r._id)))}
-              className="flex-1 flex-row items-center justify-center gap-[6px] border-[1.5px] border-[#f1c0c0] rounded-[10px] py-[13px]"
-              style={{ opacity: selected.size === 0 ? 0.4 : 1 }}
-            >
-              <Text className="text-[14px] font-semibold text-[#c53030]">
-                {selected.size > 0 ? `Reject ${selected.size}` : 'Reject'}
-              </Text>
-            </Pressable>
-            <Pressable
-              disabled={selected.size === 0}
-              onPress={() => { exitSelectMode(); showToast(`${selected.size} request(s) approved`); reload() }}
-              className="flex-1 flex-row items-center justify-center gap-[6px] bg-[#1f6b3f] rounded-[10px] py-[13px]"
-              style={{ opacity: selected.size === 0 ? 0.4 : 1 }}
-            >
-              <Text className="text-[14px] font-bold text-white">
-                {selected.size > 0 ? `Approve ${selected.size}` : 'Approve'}
-              </Text>
-            </Pressable>
-          </View>
-        </SafeAreaView>
-      )}
-
-      {/* reject sheet */}
-      <Modal visible={rejectTargets.length > 0} transparent animationType="none" onRequestClose={closeRejectSheet}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1">
-          <Pressable className="flex-1 bg-[#14213a]/50" onPress={closeRejectSheet}>
-            <Animated.View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, transform: [{ translateY: sheetAnim }] }}>
-              <Pressable onPress={e => e.stopPropagation()}>
-                <View className={`p-5 ${Platform.OS === 'ios' ? 'pb-8' : 'pb-5'}`}>
-                  <View className="w-9 h-1 rounded-sm bg-[#e7eaf0] self-center mb-4" />
-                  <Text className="text-[17px] font-bold text-[#1b2333] mb-1">
-                    {rejectTargets.length === 1
-                      ? `Reject ${rejectTargets[0]?.employeeName ?? ''}'s leave?`
-                      : `Reject ${rejectTargets.length} requests?`}
-                  </Text>
-                  <Text className="text-[13px] text-[#7a8499] mb-[14px]">
-                    {rejectTargets.length === 1
-                      ? `${rejectTargets[0]?.leaveTitle || 'Special Leave'} · ${fmtShortDate(rejectTargets[0]?.fromDate)}`
-                      : 'The same reason will be sent to each employee.'}
-                  </Text>
-                  <TextInput
-                    value={rejectReason}
-                    onChangeText={v => { setRejectReason(v); if (v.trim()) setRejectError('') }}
-                    placeholder="Reason for rejecting (shared with the employee)"
-                    placeholderTextColor="#a3abbb"
-                    multiline numberOfLines={4} textAlignVertical="top"
-                    style={{
-                      borderWidth: 1,
-                      borderColor: rejectError ? '#c53030' : '#e7eaf0',
-                      borderRadius: 10, padding: 12, fontSize: 13, color: '#1b2333',
-                      minHeight: 84,
-                      backgroundColor: rejectError ? '#fff' : '#f3f5f9',
-                    }}
-                  />
-                  {!!rejectError && <Text className="text-[12px] text-[#c53030] mt-[6px]">{rejectError}</Text>}
-                  <View className="flex-row gap-[10px] mt-[14px]">
-                    <Pressable onPress={closeRejectSheet} className="flex-1 items-center py-[13px] rounded-[10px] bg-[#f3f5f9] active:bg-[#e7eaf0]">
-                      <Text className="text-[14px] font-semibold text-[#1b2333]">Cancel</Text>
-                    </Pressable>
-                    <Pressable onPress={handleConfirmReject} className="flex-1 items-center py-[13px] rounded-[10px] bg-[#c53030] active:bg-[#a52828]">
-                      <Text className="text-[14px] font-bold text-white">Reject</Text>
-                    </Pressable>
-                  </View>
+      {/* Confirm sheet — approve / reject / cancel */}
+      <Modal visible={sheetVisible} transparent animationType="fade" onRequestClose={closeSheet}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+          <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' }} onPress={closeSheet}>
+            <Pressable onPress={() => {}}>
+              <View className="bg-white rounded-tl-[18px] rounded-tr-[18px] px-4 pt-[22px]" style={{ paddingBottom: insets.bottom + 18 }}>
+                <Text className="text-[17px] font-bold text-[#1b2333]">
+                  {sheetAction === 'approve' ? 'Approve this request?' : sheetAction === 'cancel' ? 'Cancel this request?' : 'Reject this request?'}
+                </Text>
+                <Text className="text-[13px] text-[#7a8499] mt-1.5 mb-5 leading-5">
+                  {(() => {
+                    const who = `${sheetTarget?.employeeName || sheetTarget?.employeeID || 'The employee'}'s ${sheetTarget?.leaveTitle || 'special leave'} request for ${fmtDate(sheetTarget?.fromDate)} – ${fmtDate(sheetTarget?.toDate)}`
+                    return sheetAction === 'approve' ? `${who} will be approved.`
+                      : sheetAction === 'cancel' ? `${who} will be withdrawn.`
+                      : `${who} will be rejected and the employee notified.`
+                  })()}
+                </Text>
+                <TextInput
+                  value={reason}
+                  onChangeText={v => { setReason(v); if (v.trim()) setSheetError('') }}
+                  placeholder={sheetAction === 'approve' ? 'Comment (optional)' : sheetAction === 'cancel' ? 'Reason for cancellation' : 'Reason for rejection (shared with the employee)'}
+                  placeholderTextColor="#7a8499"
+                  multiline
+                  className="bg-[#f3f5f9] rounded-xl px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                  style={{ minHeight: 60, textAlignVertical: 'top', borderWidth: sheetError ? 1 : 0, borderColor: '#c53030' }}
+                />
+                {!!sheetError && <Text className="text-xs text-[#c53030] mb-3">{sheetError}</Text>}
+                <View className="flex-row gap-[10px] mt-1">
+                  <Pressable onPress={closeSheet} className="flex-1 py-[14px] rounded-xl items-center bg-[#f3f5f9]">
+                    <Text className="text-sm font-semibold text-[#1b2333]">
+                      {sheetAction === 'cancel' ? 'Keep it' : sheetAction === 'approve' ? 'Not now' : 'Go back'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleConfirm}
+                    disabled={posting}
+                    className={`flex-1 py-[14px] rounded-xl items-center ${sheetAction === 'approve' ? 'bg-[#1f6b3f]' : 'bg-[#c53030]'}`}
+                    style={{ opacity: posting ? 0.5 : 1 }}
+                  >
+                    {posting
+                      ? <ActivityIndicator size="small" color="#fff" />
+                      : <Text className="text-sm font-semibold text-white">
+                          {sheetAction === 'approve' ? 'Yes, approve' : sheetAction === 'cancel' ? 'Yes, cancel' : 'Yes, reject'}
+                        </Text>}
+                  </Pressable>
                 </View>
-              </Pressable>
-            </Animated.View>
+              </View>
+            </Pressable>
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
@@ -533,9 +589,9 @@ export default function SpecialLeaveApplicationApprover({ isApprovalPermission: 
         isOpen={popupOpen}
         onClose={() => { setPopupOpen(false); setSelectedId(null) }}
         selectedRequestId={selectedId}
-        initialSelectedRequest={null}
+        initialSelectedRequest={(() => { const raw = records.find(r => r._id === selectedId)?.raw; return raw ? (mapBackendToSpecialLeaveRequest(raw) as any) : null })()}
         sourceCollectionName={collectionName}
-        onActionSuccess={() => { reload(); showToast('Action completed') }}
+        onActionSuccess={() => { refreshAfterAction(selectedId ?? undefined); showToast('Action completed') }}
       />
     </View>
   )

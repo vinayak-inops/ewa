@@ -1,4 +1,6 @@
 ﻿import { useGetRequest } from "@/hooks/api/useGetRequest"
+import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useRolePermissions } from "@/hooks/api/useRolePermissions"
 import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
 import { useAppSelector } from "@/hooks/useAppSelector"
 import { Ionicons } from "@expo/vector-icons"
@@ -8,9 +10,12 @@ import {
   Modal, Platform, Pressable, RefreshControl,
   ScrollView, Text, TextInput, View,
 } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import EncashmentRequestsPopupApprover from "./encashment-requests-popup-approver"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+type ActionKey = "approve" | "reject" | "cancel"
 
 type TabKey = "all" | "pending" | "approved" | "rejected"
 
@@ -24,6 +29,7 @@ type EncashmentRecord = {
   createdOn: string
   remarks: string
   workflowState: string
+  raw?: any
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -56,7 +62,7 @@ const PREFETCH_AT = 0.8
 
 function mapRecord(i: any): EncashmentRecord {
   return {
-    _id:           i._id || "",
+    _id:           String(i._id?.$oid ?? i._id ?? i.id ?? i.applicationId ?? ""),
     employeeID:    i.employeeID || "",
     employeeName:  i.employeeName || "",
     leaveCode:     i.leaveCode || "",
@@ -65,6 +71,7 @@ function mapRecord(i: any): EncashmentRecord {
     createdOn:     i.createdOn || "",
     remarks:       i.remarks || "",
     workflowState: i.workflowState || "INITIATED",
+    raw:           i,
   }
 }
 
@@ -114,13 +121,17 @@ interface TabDataProps {
   onRefresh: () => void
   refreshKey: number
   onOpenDetails: (item: EncashmentRecord, collection: string) => void
-  onOpenRejectSheet: (items: EncashmentRecord[]) => void
+  hiddenIds: string[]
+  onOpenActionSheet: (item: EncashmentRecord, action: ActionKey) => void
+  canApprove: boolean
+  canReject: boolean
+  canCancel: boolean
 }
 
 const EncashmentApproverTabData = ({
   tab, baseBody, headers, searchTerm, isActive, loadMoreRef,
   isRefreshing, onRefresh, refreshKey,
-  onOpenDetails, onOpenRejectSheet,
+  onOpenDetails, hiddenIds, onOpenActionSheet, canApprove, canReject, canCancel,
 }: TabDataProps) => {
   const [items,           setItems]           = useState<EncashmentRecord[]>([])
   const [total,           setTotal]           = useState(0)
@@ -195,6 +206,11 @@ const EncashmentApproverTabData = ({
 
   useEffect(() => { if (refreshKey > 0) handleRefetch() }, [refreshKey, handleRefetch])
 
+  const visibleItems = useMemo(
+    () => (isPending ? items.filter(i => !hiddenIds.includes(i._id)) : items),
+    [items, hiddenIds, isPending],
+  )
+
   const keyExtractor = useCallback((item: EncashmentRecord, index: number) => item._id || String(index), [])
 
   const renderItem = useCallback(({ item }: { item: EncashmentRecord }) => {
@@ -203,6 +219,9 @@ const EncashmentApproverTabData = ({
     const state      = item.workflowState?.toLowerCase() || ""
     const isApproved = state.includes("approved")
     const isRejected = state.includes("rejected")
+    const wfs        = String(item.workflowState || "").toUpperCase()
+    const isProcessed = ["APPROVED", "REJECT", "CANCEL", "FAIL"].some(k => wfs.includes(k))
+    const showActions = isPending && !isProcessed && (canApprove || canReject || canCancel)
 
     return (
       <Pressable
@@ -256,7 +275,7 @@ const EncashmentApproverTabData = ({
         </View>
 
         {/* remarks + details link */}
-        <View className={`flex-row items-center px-[14px] pt-[10px] gap-[6px] ${isPending ? "pb-0.5" : "pb-[14px]"}`}>
+        <View className={`flex-row items-center px-[14px] pt-[10px] gap-[6px] ${showActions ? "pb-0.5" : "pb-[14px]"}`}>
           <Text className="text-[15px] text-[#b3bacb] leading-[17px]">"</Text>
           <Text className="flex-1 text-xs text-[#7a8499]" numberOfLines={2}>
             {item.remarks || "[No remarks]"}
@@ -266,28 +285,41 @@ const EncashmentApproverTabData = ({
           </Pressable>
         </View>
 
-        {/* action buttons — pending only */}
-        {isPending && (
-          <View className="flex-row gap-[10px] px-[14px] pb-[14px] pt-2">
-            <Pressable
-              onPress={() => onOpenRejectSheet([item])}
-              className="flex-1 flex-row items-center justify-center gap-[6px] border-[1.5px] border-[#f1c0c0] rounded-[10px] py-[11px] bg-white"
-            >
-              <Ionicons name="close" size={14} color="#dc2626" />
-              <Text className="text-sm font-semibold text-[#dc2626]">Reject</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => onOpenDetails(item, TAB_COLLECTIONS[tab][0]!)}
-              className="flex-1 flex-row items-center justify-center gap-[6px] bg-[#1f6b3f] rounded-[10px] py-[11px]"
-            >
-              <Ionicons name="checkmark" size={14} color="#fff" />
-              <Text className="text-sm font-semibold text-white">Approve</Text>
-            </Pressable>
+        {/* action buttons — only while not finished, per permission */}
+        {showActions && (
+          <View className="flex-row gap-[8px] px-[14px] pb-[14px] pt-2">
+            {canCancel && (
+              <Pressable
+                onPress={() => onOpenActionSheet(item, "cancel")}
+                className="flex-1 flex-row items-center justify-center gap-[5px] border-[1.5px] border-[#d1d5db] rounded-[10px] py-[11px] bg-white"
+              >
+                <Ionicons name="ban-outline" size={14} color="#1b2333" />
+                <Text className="text-sm font-semibold text-[#1b2333]">Cancel</Text>
+              </Pressable>
+            )}
+            {canReject && (
+              <Pressable
+                onPress={() => onOpenActionSheet(item, "reject")}
+                className="flex-1 flex-row items-center justify-center gap-[5px] border-[1.5px] border-[#f1c0c0] rounded-[10px] py-[11px] bg-white"
+              >
+                <Ionicons name="close" size={14} color="#dc2626" />
+                <Text className="text-sm font-semibold text-[#dc2626]">Reject</Text>
+              </Pressable>
+            )}
+            {canApprove && (
+              <Pressable
+                onPress={() => onOpenActionSheet(item, "approve")}
+                className="flex-1 flex-row items-center justify-center gap-[5px] bg-[#1f6b3f] rounded-[10px] py-[11px]"
+              >
+                <Ionicons name="checkmark" size={14} color="#fff" />
+                <Text className="text-sm font-semibold text-white">Approve</Text>
+              </Pressable>
+            )}
           </View>
         )}
       </Pressable>
     )
-  }, [tab, isPending, onOpenDetails, onOpenRejectSheet])
+  }, [tab, isPending, onOpenDetails, onOpenActionSheet, canApprove, canReject, canCancel])
 
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
     if (!viewableItems.length) return
@@ -307,7 +339,7 @@ const EncashmentApproverTabData = ({
 
   return (
     <FlatList
-      data={items}
+      data={visibleItems}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
       contentContainerStyle={{ paddingBottom: 24, paddingTop: 2 }}
@@ -351,11 +383,17 @@ export default function EncashmentApplicationApprover({ isApprovalPermission: _p
   const [debouncedSearch,    setDebouncedSearch]    = useState("")
   const [refreshKey,         setRefreshKey]         = useState(0)
 
-  const [rejectSheetVisible, setRejectSheetVisible] = useState(false)
-  const [rejectTargets,      setRejectTargets]      = useState<EncashmentRecord[]>([])
-  const [rejectReason,       setRejectReason]       = useState("")
-  const [rejectError,        setRejectError]        = useState("")
-  const sheetAnim = useRef(new Animated.Value(400)).current
+  const [sheetVisible, setSheetVisible] = useState(false)
+  const [sheetAction,  setSheetAction]  = useState<ActionKey>("reject")
+  const [sheetTarget,  setSheetTarget]  = useState<EncashmentRecord | null>(null)
+  const [reason,       setReason]       = useState("")
+  const [sheetError,   setSheetError]   = useState("")
+  const [hiddenIds,    setHiddenIds]    = useState<string[]>([])
+  const lastActionRef   = useRef<ActionKey>("reject")
+  const lastTargetIdRef = useRef<string | undefined>(undefined)
+  const refreshTimer    = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const insets          = useSafeAreaInsets()
+  const { loading: permsLoading } = useRolePermissions()
 
   const [toastMsg,     setToastMsg]     = useState("")
   const [toastVisible, setToastVisible] = useState(false)
@@ -376,7 +414,10 @@ export default function EncashmentApplicationApprover({ isApprovalPermission: _p
   const employeeId = useAppSelector(s => s.role.employeeId) ?? ""
   const tenantCode = useAppSelector(s => s.role.org) ?? ""
 
-  useScreenPermissions("applicationApprover", "encashment")
+  const perms      = useScreenPermissions("applicationApprover", "encashment")
+  const canApprove = !permsLoading && !!perms?.approve
+  const canReject  = !permsLoading && !!perms?.reject
+  const canCancel  = !permsLoading && !!perms?.cancel
 
   const baseBody = useMemo(() => ({
     tenantCode,
@@ -390,9 +431,9 @@ export default function EncashmentApplicationApprover({ isApprovalPermission: _p
   }), [tenantCode, employeeId])
 
   // Tab counts
-  useGetRequest({ url: "applications/approver/forApproval",        attendance: false, method: "POST", data: { ...baseBody, collections: ["leaveEncashmentApplication"]            }, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => setPendingCount(res?.totalCount  ?? 0) })
-  useGetRequest({ url: "applications/approver/approvedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["leaveEncashmentApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => setApprovedCount(res?.totalCount ?? 0) })
-  useGetRequest({ url: "applications/approver/rejectedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["leaveEncashmentApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => setRejectedCount(res?.totalCount  ?? 0) })
+  useGetRequest({ url: "applications/approver/forApproval",        attendance: false, method: "POST", data: { ...baseBody, collections: ["leaveEncashmentApplication"]            }, headers, params: { offset: 0, limit: 1 }, dependencies: [refreshKey], onSuccess: (res: any) => setPendingCount(res?.totalCount  ?? 0) })
+  useGetRequest({ url: "applications/approver/approvedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["leaveEncashmentApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, dependencies: [refreshKey], onSuccess: (res: any) => setApprovedCount(res?.totalCount ?? 0) })
+  useGetRequest({ url: "applications/approver/rejectedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["leaveEncashmentApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, dependencies: [refreshKey], onSuccess: (res: any) => setRejectedCount(res?.totalCount  ?? 0) })
 
   const tabCounts = useMemo<Record<TabKey, number>>(() => ({
     all:      pendingCount,
@@ -411,30 +452,74 @@ export default function EncashmentApplicationApprover({ isApprovalPermission: _p
     ]).start(() => setToastVisible(false))
   }, [toastAnim])
 
-  // ── Reject sheet ──────────────────────────────────────────────────────────
-  const openRejectSheet = useCallback((items: EncashmentRecord[]) => {
-    setRejectTargets(items); setRejectReason(""); setRejectError("")
-    setRejectSheetVisible(true)
-    Animated.timing(sheetAnim, { toValue: 0, duration: 300, useNativeDriver: true }).start()
-  }, [sheetAnim])
+  // Refetch now, and once more shortly after — the approval workflow runs
+  // asynchronously on the server, so the first refetch can still see the old state.
+  const refreshAfterAction = useCallback((id?: string) => {
+    if (id) setHiddenIds(prev => (prev.includes(id) ? prev : [...prev, id]))
+    setRefreshKey(k => k + 1)
+    if (refreshTimer.current) clearTimeout(refreshTimer.current)
+    refreshTimer.current = setTimeout(() => setRefreshKey(k => k + 1), 2000)
+  }, [])
+  useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current) }, [])
 
-  const closeRejectSheet = useCallback(() => {
-    Animated.timing(sheetAnim, { toValue: 400, duration: 260, useNativeDriver: true }).start(() => setRejectSheetVisible(false))
-  }, [sheetAnim])
+  // ── Confirm sheet (approve / reject / cancel) ─────────────────────────────
+  const closeSheet = useCallback(() => {
+    setSheetVisible(false); setReason(""); setSheetError("")
+  }, [])
 
-  const handleConfirmReject = useCallback(() => {
-    if (!rejectReason.trim()) { setRejectError("Please add a reason."); return }
-    if (rejectTargets.length === 1) {
-      setSelectedRequest(rejectTargets[0]!)
-      setSelectedCollection(TAB_COLLECTIONS.pending[0]!)
-      closeRejectSheet()
-      setIsPopupOpen(true)
-    } else {
-      closeRejectSheet()
-      showToast(`${rejectTargets.length} requests rejected`)
-      setRefreshKey(k => k + 1)
+  const { post: postAction, loading: posting } = usePostRequest<any>({
+    url: "leaveEncashmentApplication",
+    onSuccess: () => {
+      const a = lastActionRef.current
+      closeSheet()
+      showToast(`Request ${a === "approve" ? "approved" : a === "cancel" ? "cancelled" : "rejected"}`)
+      refreshAfterAction(lastTargetIdRef.current)
+    },
+    onError: () => setSheetError("Action failed. Please try again."),
+  })
+
+  // Same request the details popup sends.
+  const submitAction = useCallback((target: EncashmentRecord, action: ActionKey, comment: string) => {
+    lastActionRef.current = action
+    lastTargetIdRef.current = target._id
+    const r = target.raw ?? {}
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, "0")
+    const yyyy = now.getFullYear(), mm = pad(now.getMonth() + 1), dd = pad(now.getDate())
+    const hh = pad(now.getHours()), mi = pad(now.getMinutes()), ss = pad(now.getSeconds())
+    const ms = String(now.getMilliseconds()).padStart(3, "0")
+    const c = comment.trim()
+    postAction({
+      tenant: "", action: "update", id: target._id, event: "application",
+      collectionName: "leaveEncashmentApplication",
+      data: {
+        employeeID: r.employeeID, leaveCode: r.leaveCode, balance: r.balance,
+        appliedDate: r.appliedDate,
+        remarks: action === "approve" ? (r.remarks || "") : c,
+        ...(c ? { comment: c } : {}),
+        workflowName: "leaveEncashment Application", tenantCode: "",
+        uploadedBy: r.uploadedBy, createdBy: r.uploadedBy,
+        createdOn: r.createdOn || `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}.${ms}+05:30`,
+        uploadTime: `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}`,
+        organizationCode: "", stateEvent: action === "approve" ? "APPROVE" : action === "cancel" ? "CANCEL" : "REJECT",
+        workflowState: r.workflowState,
+      },
+    })
+  }, [postAction])
+
+  const openActionSheet = useCallback((item: EncashmentRecord, action: ActionKey) => {
+    setSheetTarget(item); setSheetAction(action); setReason(""); setSheetError("")
+    setSheetVisible(true)
+  }, [])
+
+  const handleConfirm = useCallback(() => {
+    if (!sheetTarget || posting) return
+    if (sheetAction !== "approve" && !reason.trim()) {
+      setSheetError(`Please enter a reason to ${sheetAction === "cancel" ? "cancel" : "reject"}.`); return
     }
-  }, [rejectReason, rejectTargets, closeRejectSheet, showToast])
+    setSheetError("")
+    submitAction(sheetTarget, sheetAction, reason)
+  }, [sheetTarget, sheetAction, reason, posting, submitAction])
 
   // ── Open details ──────────────────────────────────────────────────────────
   const handleOpenDetails = useCallback((item: EncashmentRecord, collection: string) => {
@@ -512,53 +597,63 @@ export default function EncashmentApplicationApprover({ isApprovalPermission: _p
             onRefresh={handlePullRefreshDone}
             refreshKey={refreshKey}
             onOpenDetails={handleOpenDetails}
-            onOpenRejectSheet={openRejectSheet}
+            hiddenIds={hiddenIds}
+            onOpenActionSheet={openActionSheet}
+            canApprove={canApprove}
+            canReject={canReject}
+            canCancel={canCancel}
           />
         </View>
       ))}
 
-      {/* reject sheet */}
-      <Modal visible={rejectSheetVisible} transparent animationType="none" onRequestClose={closeRejectSheet}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-          <Pressable className="flex-1 bg-[#14213a]/50" onPress={closeRejectSheet}>
-            <Animated.View style={{
-              position: "absolute", bottom: 0, left: 0, right: 0,
-              backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20,
-              transform: [{ translateY: sheetAnim }],
-            }}>
-              <Pressable onPress={e => e.stopPropagation()}>
-                <View className={`p-5 ${Platform.OS === "ios" ? "pb-8" : "pb-5"}`}>
-                  <View className="w-9 h-1 rounded-sm bg-[#e2e8f0] self-center mb-4" />
-                  <Text className="text-[17px] font-bold text-[#1b2333] mb-1">
-                    {rejectTargets.length === 1
-                      ? `Reject ${rejectTargets[0]?.employeeName || "this"}'s request?`
-                      : `Reject ${rejectTargets.length} requests?`}
-                  </Text>
-                  <Text className="text-[13px] text-[#7a8499] mb-[14px]">
-                    {rejectTargets.length === 1
-                      ? `Encashment · ${rejectTargets[0]?.leaveCode || "—"} · ${fmtDate(rejectTargets[0]?.appliedDate)}`
-                      : "The same reason will be sent to each employee."}
-                  </Text>
-                  <TextInput
-                    value={rejectReason}
-                    onChangeText={v => { setRejectReason(v); if (v.trim()) setRejectError("") }}
-                    placeholder="Reason for rejecting (shared with the employee)"
-                    placeholderTextColor="#a3abbb"
-                    multiline numberOfLines={4} textAlignVertical="top"
-                    className={`border rounded-[10px] p-3 text-[13px] text-[#1b2333] min-h-[84px] ${rejectError ? "border-[#c53030] bg-white" : "border-[#e7eaf0] bg-[#f3f5f9]"}`}
-                  />
-                  {!!rejectError && <Text className="text-xs text-[#c53030] mt-[6px]">{rejectError}</Text>}
-                  <View className="flex-row gap-[10px] mt-[14px]">
-                    <Pressable onPress={closeRejectSheet} className="flex-1 items-center py-[13px] rounded-[10px] bg-[#f3f5f9]">
-                      <Text className="text-sm font-semibold text-[#1b2333]">Cancel</Text>
-                    </Pressable>
-                    <Pressable onPress={handleConfirmReject} className="flex-1 items-center py-[13px] rounded-[10px] bg-[#c53030]">
-                      <Text className="text-sm font-bold text-white">Reject</Text>
-                    </Pressable>
-                  </View>
+      {/* Confirm sheet — approve / reject / cancel */}
+      <Modal visible={sheetVisible} transparent animationType="fade" onRequestClose={closeSheet}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+          <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }} onPress={closeSheet}>
+            <Pressable onPress={() => {}}>
+              <View className="bg-white rounded-tl-[18px] rounded-tr-[18px] px-4 pt-[22px]" style={{ paddingBottom: insets.bottom + 18 }}>
+                <Text className="text-[17px] font-bold text-[#1b2333]">
+                  {sheetAction === "approve" ? "Approve this request?" : sheetAction === "cancel" ? "Cancel this request?" : "Reject this request?"}
+                </Text>
+                <Text className="text-[13px] text-[#7a8499] mt-1.5 mb-5 leading-5">
+                  {(() => {
+                    const who = `${sheetTarget?.employeeName || sheetTarget?.employeeID || "The employee"}'s encashment request (${sheetTarget?.leaveCode || "—"}) applied ${fmtDate(sheetTarget?.appliedDate)}`
+                    return sheetAction === "approve" ? `${who} will be approved.`
+                      : sheetAction === "cancel" ? `${who} will be withdrawn.`
+                      : `${who} will be rejected and the employee notified.`
+                  })()}
+                </Text>
+                <TextInput
+                  value={reason}
+                  onChangeText={v => { setReason(v); if (v.trim()) setSheetError("") }}
+                  placeholder={sheetAction === "approve" ? "Comment (optional)" : sheetAction === "cancel" ? "Reason for cancellation" : "Reason for rejection (shared with the employee)"}
+                  placeholderTextColor="#7a8499"
+                  multiline
+                  className="bg-[#f3f5f9] rounded-xl px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                  style={{ minHeight: 60, textAlignVertical: "top", borderWidth: sheetError ? 1 : 0, borderColor: "#c53030" }}
+                />
+                {!!sheetError && <Text className="text-xs text-[#c53030] mb-3">{sheetError}</Text>}
+                <View className="flex-row gap-[10px] mt-1">
+                  <Pressable onPress={closeSheet} className="flex-1 py-[14px] rounded-xl items-center bg-[#f3f5f9]">
+                    <Text className="text-sm font-semibold text-[#1b2333]">
+                      {sheetAction === "cancel" ? "Keep it" : sheetAction === "approve" ? "Not now" : "Go back"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleConfirm}
+                    disabled={posting}
+                    className={`flex-1 py-[14px] rounded-xl items-center ${sheetAction === "approve" ? "bg-[#1f6b3f]" : "bg-[#c53030]"}`}
+                    style={{ opacity: posting ? 0.5 : 1 }}
+                  >
+                    {posting
+                      ? <ActivityIndicator size="small" color="#fff" />
+                      : <Text className="text-sm font-semibold text-white">
+                          {sheetAction === "approve" ? "Yes, approve" : sheetAction === "cancel" ? "Yes, cancel" : "Yes, reject"}
+                        </Text>}
+                  </Pressable>
                 </View>
-              </Pressable>
-            </Animated.View>
+              </View>
+            </Pressable>
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
@@ -581,9 +676,9 @@ export default function EncashmentApplicationApprover({ isApprovalPermission: _p
         isOpen={isPopupOpen}
         onClose={() => { setIsPopupOpen(false); setSelectedRequest(null) }}
         selectedRequestId={selectedRequest?._id ?? null}
-        initialSelectedRequest={selectedRequest as any}
+        initialSelectedRequest={selectedRequest?.raw ?? null}
         sourceCollectionName={selectedCollection}
-        onActionSuccess={() => { setRefreshKey(k => k + 1); showToast("Action completed") }}
+        onActionSuccess={() => { refreshAfterAction(selectedRequest?._id); showToast("Action completed") }}
       />
     </View>
   )

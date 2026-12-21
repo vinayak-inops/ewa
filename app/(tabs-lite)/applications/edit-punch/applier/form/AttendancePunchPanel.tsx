@@ -1,5 +1,5 @@
 ﻿import { Ionicons } from "@expo/vector-icons"
-import { memo, useMemo, useRef, useState } from "react"
+import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { useGetRequest } from "@/hooks/api/useGetRequest"
@@ -7,8 +7,12 @@ import { RootState } from "@/store"
 import { useSelector } from "react-redux"
 import EditPunchFormModal from "./EditPunchFormModal"
 
-const ATTENDANCE_SEARCH_URL = process.env.EXPO_PUBLIC_ATTENDANCE_SEARCH_URL ?? "muster/muster/search"
+// POST /api/query/attendance/details  { tenantCode, organizationCode, employeeID, fromDate, toDate }
+const ATTENDANCE_DETAILS_URL = "details"
 const MONTH_NAMES = ["January","February","March","April","May","June","July","August","September","October","November","December"]
+const PAGE_DAYS = 30        // days fetched per request
+const PREFETCH_AT = 0.8     // load older days once 80% of the loaded strip has been scrolled
+const MAX_BACK_DAYS = 365   // oldest history the strip will load
 const DOW_SHORT   = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
@@ -24,6 +28,8 @@ type AttendanceDetail = {
 }
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
+function addDays(d: Date, n: number) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n) }
+function fromKey(k: string) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d) }
 function toKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}` }
 
 function isRecord(v: unknown): v is Record<string, unknown> { return typeof v === "object" && v !== null }
@@ -67,7 +73,12 @@ function attendanceDateKey(record: AttendanceRow) {
   const r = new Date(year, month - 1, day)
   return isNaN(r.getTime()) ? "" : toKey(r)
 }
-function normalizeRows(data: unknown): AttendanceRow[] {
+function normalizeRows(raw: unknown): AttendanceRow[] {
+  let data: unknown = raw
+  if (isRecord(data) && !Array.isArray(data)) {
+    const inner = data.attendanceDetails ?? data.data ?? data.details ?? data.content
+    data = Array.isArray(inner) ? inner : [data]
+  }
   if (!Array.isArray(data)) return []
   return data.flatMap(item => {
     if (!isRecord(item)) return []
@@ -90,8 +101,8 @@ function buildDetail(record: AttendanceRow): AttendanceDetail {
   return {
     attendanceID: str(record, ["attendanceID","attendanceId","attendanceid","attendanceCode","attendanceStatus","status"]) || "-",
     leaveCode:    str(record, ["leaveCode","leave_code","leave","leaveId"]) || "-",
-    inPunchCount: inP.length,
-    outPunchCount: outP.length,
+    inPunchCount: inP.length || (str(record, ["firstIn"]) ? 1 : 0),
+    outPunchCount: outP.length || (str(record, ["lastOut"]) ? 1 : 0),
   }
 }
 function extractPunches(record: AttendanceRow): PunchRow[] {
@@ -101,6 +112,12 @@ function extractPunches(record: AttendanceRow): PunchRow[] {
     ...(Array.isArray(pd?.outPunches)     ? pd!.outPunches     : []),
     ...(Array.isArray(pd?.defaultPunches) ? pd!.defaultPunches : []),
   ]
+  if (buckets.length === 0) {
+    const firstIn = str(record, ["firstIn"]), lastOut = str(record, ["lastOut"])
+    const emp = str(record, ["employeeID"]) || "-"
+    if (firstIn) buckets.push({ id: `firstIn-${firstIn}`, employeeID: emp, inOut: "I", typeOfMovement: "P", punchedTime: firstIn })
+    if (lastOut) buckets.push({ id: `lastOut-${lastOut}`, employeeID: emp, inOut: "O", typeOfMovement: "P", punchedTime: lastOut })
+  }
   return buckets.filter(isRecord).map((item: any, idx) => ({
     id: str(item, ["_id","id"]) || `${item.punchedTime || "row"}-${idx}`,
     employeeID: str(item, ["employeeID"]) || str(record, ["employeeID"]) || "-",
@@ -206,13 +223,15 @@ export default function AttendancePunchPanel({ onClose, onSuccess }: Props) {
 
   const todayKey = toKey(today)
 
+  // Oldest day currently shown; moves back PAGE_DAYS at a time as the user scrolls left
+  const [rangeStart, setRangeStart] = useState<Date>(() => addDays(today, -(PAGE_DAYS - 1)))
+
   const allDays = useMemo(() => {
-    const start = new Date(today.getFullYear(), today.getMonth() - 12, 1)
     const days: Date[] = []
-    const cur = new Date(start)
+    const cur = new Date(rangeStart)
     while (cur <= today) { days.push(new Date(cur)); cur.setDate(cur.getDate() + 1) }
     return days
-  }, [today])
+  }, [today, rangeStart])
 
   const allDayKeys = useMemo(() => allDays.map(d => toKey(d)), [allDays])
 
@@ -250,36 +269,59 @@ export default function AttendancePunchPanel({ onClose, onSuccess }: Props) {
 
   const handleStripScroll = (e: any) => {
     const x = e.nativeEvent.contentOffset.x
+    scrollXRef.current = x
+    // near the old (left) end of the loaded days → fetch the previous 30 days
+    if (x <= e.nativeEvent.contentSize.width * (1 - PREFETCH_AT)) loadOlder()
     const leftIdx = Math.max(0, Math.floor(x / (DAY_W + DAY_GAP)))
     if (allDays[leftIdx]) setLeftLabel(monthShort(allDays[leftIdx]))
   }
 
-  const currentMonth = today.getMonth() + 1
-  const prevMonth = today.getMonth() === 0 ? 12 : today.getMonth()
+  // Day-wise attendance, fetched in 30-day windows (latest first, older on scroll)
+  const [allRows, setAllRows] = useState<AttendanceRow[]>([])
+  const [dataLoaded, setDataLoaded] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [fetchWin, setFetchWin] = useState(() => ({ from: toKey(addDays(today, -(PAGE_DAYS - 1))), to: todayKey }))
+  const fetchingRef = useRef(true)
+  const exhaustedRef = useRef(false)
+  const scrollXRef = useRef(0)
+  const pendingShiftRef = useRef(0)
 
-  const [currentRows, setCurrentRows] = useState<AttendanceRow[]>([])
-  const [prevRows, setPrevRows]       = useState<AttendanceRow[]>([])
-  const [currentLoaded, setCurrentLoaded] = useState(false)
-  const [prevLoaded, setPrevLoaded]       = useState(false)
+  const finishFetch = () => { fetchingRef.current = false; setLoadingMore(false); setDataLoaded(true) }
 
-  useGetRequest<any[]>({
-    url: ATTENDANCE_SEARCH_URL, method: "POST",
-    data: [{ field: "month", value: currentMonth, operator: "eq" }],
-    enabled: true,
-    onSuccess: d => { setCurrentRows(normalizeRows(d)); setCurrentLoaded(true) },
-    onError: ()  => setCurrentLoaded(true),
+  useGetRequest<any>({
+    url: ATTENDANCE_DETAILS_URL, method: "POST",
+    data: { tenantCode, organizationCode: tenantCode, employeeID: employeeId, fromDate: fetchWin.from, toDate: fetchWin.to },
+    enabled: !!(tenantCode && employeeId),
+    onSuccess: d => {
+      setAllRows(prev => [...prev, ...normalizeRows(d)])
+      const winStart = fromKey(fetchWin.from)
+      if (winStart < rangeStart) {
+        pendingShiftRef.current = Math.round((rangeStart.getTime() - winStart.getTime()) / 86400000)
+        setRangeStart(winStart)
+      }
+      finishFetch()
+    },
+    onError: () => { exhaustedRef.current = true; finishFetch() }, // stop retrying on failure
   })
 
-  useGetRequest<any[]>({
-    url: ATTENDANCE_SEARCH_URL, method: "POST",
-    data: [{ field: "month", value: prevMonth, operator: "eq" }],
-    enabled: true,
-    onSuccess: d => { setPrevRows(normalizeRows(d)); setPrevLoaded(true) },
-    onError: ()  => setPrevLoaded(true),
-  })
+  const loadOlder = () => {
+    if (fetchingRef.current || exhaustedRef.current) return
+    const backDays = Math.round((today.getTime() - rangeStart.getTime()) / 86400000)
+    if (backDays >= MAX_BACK_DAYS) { exhaustedRef.current = true; return }
+    fetchingRef.current = true
+    setLoadingMore(true)
+    setFetchWin({ from: toKey(addDays(rangeStart, -PAGE_DAYS)), to: toKey(addDays(rangeStart, -1)) })
+  }
 
-  const dataLoading = !currentLoaded || !prevLoaded
-  const allRows = useMemo(() => [...currentRows, ...prevRows], [currentRows, prevRows])
+  // After older days are prepended, keep the user's current day under their finger
+  useEffect(() => {
+    const shift = pendingShiftRef.current
+    if (!shift) return
+    pendingShiftRef.current = 0
+    requestAnimationFrame(() => stripRef.current?.scrollTo({ x: scrollXRef.current + shift * (DAY_W + DAY_GAP), animated: false }))
+  }, [rangeStart])
+
+  const dataLoading = !dataLoaded
 
   // O(1) lookup by date key — rebuilt only when allRows changes
   const rowMap = useMemo(() => {
@@ -340,6 +382,7 @@ export default function AttendancePunchPanel({ onClose, onSuccess }: Props) {
           {/* ── SELECT DATE label ── */}
           <View className="flex-row justify-center items-center mt-[18px] mb-[10px]">
             <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-[0.06em]">Select date</Text>
+            {loadingMore && <ActivityIndicator size="small" color="#1f6b3f" style={{ position: "absolute", left: 0 }} />}
             {!!leftLabel && (
               <View className="absolute right-0 bg-[#e8f3ec] rounded-full px-2.5 py-[3px]">
                 <Text className="text-[11px] font-bold text-[#1f6b3f]">{leftLabel}</Text>

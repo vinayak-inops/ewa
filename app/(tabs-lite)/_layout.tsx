@@ -94,7 +94,10 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
         iconActive="document-text"
         focused={state.index === applicationsIndex}
         disabled={!visible.applications}
-        onPress={() => nav(state.routes[applicationsIndex].name)}
+        onPress={() =>
+          // Always land on the applications home, never on a page left open inside it.
+          (navigation as any).navigate(state.routes[applicationsIndex].name, { screen: 'index' })
+        }
       />
 
       <TabItem

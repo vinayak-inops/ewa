@@ -1,4 +1,6 @@
 import { useGetRequest } from "@/hooks/api/useGetRequest"
+import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useRolePermissions } from "@/hooks/api/useRolePermissions"
 import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
 import { useAppSelector } from "@/hooks/useAppSelector"
 import { Ionicons } from "@expo/vector-icons"
@@ -8,11 +10,14 @@ import {
   Modal, Platform, Pressable, RefreshControl,
   ScrollView, Text, TextInput, View,
 } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { mapBackendToOutDutyRequest } from "../applier/out-duty-requests-popup-applier"
 import OutDutyRequestsPopupApprover from "./out-duty-requests-popup-approver"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type TabKey = "all" | "pending" | "approved" | "rejected"
+type ActionKey = "approve" | "reject" | "cancel"
 
 type OutDutyRecord = {
   _id: string
@@ -27,6 +32,7 @@ type OutDutyRecord = {
   OutDutyAddress: string
   remarks: string
   workflowState: string
+  raw?: any
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -59,7 +65,7 @@ const PREFETCH_AT = 0.8
 
 function mapRecord(i: any): OutDutyRecord {
   return {
-    _id:            i._id || "",
+    _id:            String(i._id?.$oid ?? i._id ?? i.id ?? i.applicationId ?? ""),
     employeeID:     i.employeeID || "",
     employeeName:   i.employeeName || i.uploadedBy || "",
     appliedDate:    i.appliedDate || i.createdOn || "",
@@ -71,6 +77,7 @@ function mapRecord(i: any): OutDutyRecord {
     OutDutyAddress: i.OutDutyAddress || "",
     remarks:        i.remarks || "",
     workflowState:  i.workflowState || "INITIATED",
+    raw:            i,
   }
 }
 
@@ -140,13 +147,17 @@ interface TabDataProps {
   onRefresh: () => void
   refreshKey: number
   onOpenDetails: (item: OutDutyRecord, collection: string) => void
-  onOpenRejectSheet: (items: OutDutyRecord[]) => void
+  hiddenIds: string[]
+  onOpenActionSheet: (item: OutDutyRecord, action: ActionKey) => void
+  canApprove: boolean
+  canReject: boolean
+  canCancel: boolean
 }
 
 const OutDutyApproverTabData = ({
   tab, baseBody, headers, searchTerm, isActive, loadMoreRef,
   isRefreshing, onRefresh, refreshKey,
-  onOpenDetails, onOpenRejectSheet,
+  hiddenIds, onOpenDetails, onOpenActionSheet, canApprove, canReject, canCancel,
 }: TabDataProps) => {
   const [items,           setItems]           = useState<OutDutyRecord[]>([])
   const [total,           setTotal]           = useState(0)
@@ -220,6 +231,13 @@ const OutDutyApproverTabData = ({
 
   useEffect(() => { if (refreshKey > 0) handleRefetch() }, [refreshKey, handleRefetch])
 
+  // acted-on requests disappear from the pending list right away, even if the
+  // backend workflow is still processing and the server still returns them
+  const visibleItems = useMemo(
+    () => (isPending && hiddenIds.length ? items.filter(i => !hiddenIds.includes(i._id)) : items),
+    [items, isPending, hiddenIds],
+  )
+
   const keyExtractor = useCallback((item: OutDutyRecord, index: number) => item._id || String(index), [])
 
   const renderItem = useCallback(({ item }: { item: OutDutyRecord }) => {
@@ -229,6 +247,10 @@ const OutDutyApproverTabData = ({
     const isApproved = state.includes("approved")
     const isRejected = state.includes("rejected")
     const startLabel = isPending ? startsInLabel(item.fromDate) : null
+    // buttons only while the request is still open, and each only if the user has that permission
+    const wfs = (item.workflowState || "").toUpperCase()
+    const isProcessed = ["APPROVED", "REJECT", "CANCEL", "FAIL"].some(k => wfs.includes(k))
+    const showActions = !isProcessed && (canApprove || canReject || canCancel)
 
     return (
       <Pressable
@@ -289,7 +311,7 @@ const OutDutyApproverTabData = ({
         </View>
 
         {/* reason + details link */}
-        <View className={`flex-row items-center px-[14px] pt-[10px] gap-[6px] ${isPending ? "pb-0.5" : "pb-[14px]"}`}>
+        <View className={`flex-row items-center px-[14px] pt-[10px] gap-[6px] ${showActions ? "pb-0.5" : "pb-[14px]"}`}>
           <Text className="text-[15px] text-[#b3bacb] leading-[17px]">"</Text>
           <Text className="flex-1 text-xs text-[#7a8499]" numberOfLines={2}>
             {item.Reason || item.remarks || "[No reason]"}
@@ -299,28 +321,41 @@ const OutDutyApproverTabData = ({
           </Pressable>
         </View>
 
-        {/* action buttons — pending only */}
-        {isPending && (
-          <View className="flex-row gap-[10px] px-[14px] pb-[14px] pt-2">
-            <Pressable
-              onPress={() => onOpenRejectSheet([item])}
-              className="flex-1 flex-row items-center justify-center gap-[6px] border-[1.5px] border-[#f1c0c0] rounded-[10px] py-[11px] bg-white"
-            >
-              <Ionicons name="close" size={14} color="#dc2626" />
-              <Text className="text-sm font-semibold text-[#dc2626]">Reject</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => onOpenDetails(item, TAB_COLLECTIONS[tab][0]!)}
-              className="flex-1 flex-row items-center justify-center gap-[6px] bg-[#1a3a8f] rounded-[10px] py-[11px]"
-            >
-              <Ionicons name="checkmark" size={14} color="#fff" />
-              <Text className="text-sm font-semibold text-white">Approve</Text>
-            </Pressable>
+        {/* action buttons — each opens the confirm sheet */}
+        {showActions && (
+          <View className="flex-row gap-[8px] px-[14px] pb-[14px] pt-2">
+            {canCancel && (
+              <Pressable
+                onPress={() => onOpenActionSheet(item, "cancel")}
+                className="flex-1 flex-row items-center justify-center gap-[5px] border-[1.5px] border-[#d1d5db] rounded-[10px] py-[11px] bg-white"
+              >
+                <Ionicons name="ban-outline" size={14} color="#1b2333" />
+                <Text className="text-sm font-semibold text-[#1b2333]">Cancel</Text>
+              </Pressable>
+            )}
+            {canReject && (
+              <Pressable
+                onPress={() => onOpenActionSheet(item, "reject")}
+                className="flex-1 flex-row items-center justify-center gap-[5px] border-[1.5px] border-[#f1c0c0] rounded-[10px] py-[11px] bg-white"
+              >
+                <Ionicons name="close" size={14} color="#dc2626" />
+                <Text className="text-sm font-semibold text-[#dc2626]">Reject</Text>
+              </Pressable>
+            )}
+            {canApprove && (
+              <Pressable
+                onPress={() => onOpenActionSheet(item, "approve")}
+                className="flex-1 flex-row items-center justify-center gap-[5px] bg-[#1f6b3f] rounded-[10px] py-[11px]"
+              >
+                <Ionicons name="checkmark" size={14} color="#fff" />
+                <Text className="text-sm font-semibold text-white">Approve</Text>
+              </Pressable>
+            )}
           </View>
         )}
       </Pressable>
     )
-  }, [tab, isPending, onOpenDetails, onOpenRejectSheet])
+  }, [tab, isPending, onOpenDetails, onOpenActionSheet, canApprove, canReject, canCancel])
 
   const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
     if (!viewableItems.length) return
@@ -340,7 +375,7 @@ const OutDutyApproverTabData = ({
 
   return (
     <FlatList
-      data={items}
+      data={visibleItems}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
       contentContainerStyle={{ paddingBottom: 24, paddingTop: 2 }}
@@ -384,11 +419,16 @@ export default function OutDutyApplicationApprover({ isApprovalPermission: _p = 
   const [debouncedSearch,    setDebouncedSearch]    = useState("")
   const [refreshKey,         setRefreshKey]         = useState(0)
 
-  const [rejectSheetVisible, setRejectSheetVisible] = useState(false)
-  const [rejectTargets,      setRejectTargets]      = useState<OutDutyRecord[]>([])
-  const [rejectReason,       setRejectReason]       = useState("")
-  const [rejectError,        setRejectError]        = useState("")
-  const sheetAnim = useRef(new Animated.Value(400)).current
+  const insets = useSafeAreaInsets()
+  const [sheetVisible, setSheetVisible] = useState(false)
+  const [sheetAction,  setSheetAction]  = useState<ActionKey>("approve")
+  const [sheetTarget,  setSheetTarget]  = useState<OutDutyRecord | null>(null)
+  const [reason,       setReason]       = useState("")
+  const [sheetError,   setSheetError]   = useState("")
+  const [hiddenIds,    setHiddenIds]    = useState<string[]>([])
+  const lastActionRef   = useRef<ActionKey>("approve")
+  const lastTargetIdRef = useRef("")
+  const refreshTimer    = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [toastMsg,     setToastMsg]     = useState("")
   const [toastVisible, setToastVisible] = useState(false)
@@ -409,7 +449,11 @@ export default function OutDutyApplicationApprover({ isApprovalPermission: _p = 
   const employeeId = useAppSelector(s => s.role.employeeId) ?? ""
   const tenantCode = useAppSelector(s => s.role.org) ?? ""
 
-  useScreenPermissions("applicationApprover", "outDuty")
+  const { loading: permsLoading } = useRolePermissions()
+  const approverPerms = useScreenPermissions("applicationApprover", "outDuty")
+  const canApprove = !permsLoading && !!approverPerms?.approve
+  const canReject  = !permsLoading && !!approverPerms?.reject
+  const canCancel  = !permsLoading && !!approverPerms?.cancel
 
   const baseBody = useMemo(() => ({
     tenantCode,
@@ -423,9 +467,9 @@ export default function OutDutyApplicationApprover({ isApprovalPermission: _p = 
   }), [tenantCode, employeeId])
 
   // Tab counts
-  useGetRequest({ url: "applications/approver/forApproval",        attendance: false, method: "POST", data: { ...baseBody, collections: ["outDutyApplication"]            }, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => setPendingCount(res?.totalCount  ?? 0) })
-  useGetRequest({ url: "applications/approver/approvedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["outDutyApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => setApprovedCount(res?.totalCount ?? 0) })
-  useGetRequest({ url: "applications/approver/rejectedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["outDutyApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => setRejectedCount(res?.totalCount  ?? 0) })
+  useGetRequest({ url: "applications/approver/forApproval",        attendance: false, method: "POST", data: { ...baseBody, collections: ["outDutyApplication"]            }, headers, params: { offset: 0, limit: 1 }, dependencies: [refreshKey], onSuccess: (res: any) => setPendingCount(res?.totalCount  ?? 0) })
+  useGetRequest({ url: "applications/approver/approvedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["outDutyApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, dependencies: [refreshKey], onSuccess: (res: any) => setApprovedCount(res?.totalCount ?? 0) })
+  useGetRequest({ url: "applications/approver/rejectedByApprover", attendance: false, method: "POST", data: { ...baseBody, collections: ["outDutyApplicationTransaction"] }, headers, params: { offset: 0, limit: 1 }, dependencies: [refreshKey], onSuccess: (res: any) => setRejectedCount(res?.totalCount  ?? 0) })
 
   const tabCounts = useMemo<Record<TabKey, number>>(() => ({
     all:      pendingCount,
@@ -444,30 +488,83 @@ export default function OutDutyApplicationApprover({ isApprovalPermission: _p = 
     ]).start(() => setToastVisible(false))
   }, [toastAnim])
 
-  // ── Reject sheet ──────────────────────────────────────────────────────────
-  const openRejectSheet = useCallback((items: OutDutyRecord[]) => {
-    setRejectTargets(items); setRejectReason(""); setRejectError("")
-    setRejectSheetVisible(true)
-    Animated.timing(sheetAnim, { toValue: 0, duration: 300, useNativeDriver: true }).start()
-  }, [sheetAnim])
+  // Refetch now, and once more shortly after — the approval workflow runs
+  // asynchronously on the server, so the first refetch can still see the old state.
+  const refreshAfterAction = useCallback((id?: string) => {
+    if (id) setHiddenIds(prev => (prev.includes(id) ? prev : [...prev, id]))
+    setRefreshKey(k => k + 1)
+    if (refreshTimer.current) clearTimeout(refreshTimer.current)
+    refreshTimer.current = setTimeout(() => setRefreshKey(k => k + 1), 2000)
+  }, [])
+  useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current) }, [])
 
-  const closeRejectSheet = useCallback(() => {
-    Animated.timing(sheetAnim, { toValue: 400, duration: 260, useNativeDriver: true }).start(() => setRejectSheetVisible(false))
-  }, [sheetAnim])
+  // ── Confirm sheet (approve / reject / cancel) ─────────────────────────────
+  const closeSheet = useCallback(() => {
+    setSheetVisible(false); setReason(""); setSheetError("")
+  }, [])
 
-  const handleConfirmReject = useCallback(() => {
-    if (!rejectReason.trim()) { setRejectError("Please add a reason."); return }
-    if (rejectTargets.length === 1) {
-      setSelectedRequest(rejectTargets[0]!)
-      setSelectedCollection(TAB_COLLECTIONS.pending[0]!)
-      closeRejectSheet()
-      setIsPopupOpen(true)
-    } else {
-      closeRejectSheet()
-      showToast(`${rejectTargets.length} requests rejected`)
-      setRefreshKey(k => k + 1)
+  const { post: postAction, loading: posting } = usePostRequest<any>({
+    url: "outDutyApplication",
+    onSuccess: () => {
+      const a = lastActionRef.current
+      closeSheet()
+      showToast(`Request ${a === "approve" ? "approved" : a === "cancel" ? "cancelled" : "rejected"}`)
+      refreshAfterAction(lastTargetIdRef.current)
+    },
+    onError: () => setSheetError("Action failed. Please try again."),
+  })
+
+  // Same request the details popup sends.
+  const submitAction = useCallback((target: OutDutyRecord, action: ActionKey, comment: string) => {
+    lastActionRef.current = action
+    lastTargetIdRef.current = target._id
+    const raw = target.raw ?? {}
+    const pad = (n: number) => n < 10 ? `0${n}` : `${n}`
+    const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
+    const createdOn = `${ist.getFullYear()}-${pad(ist.getMonth() + 1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.000+05:30`
+    const approverId = raw.approverID || raw.approvedBy || raw.rejectedBy || raw.cancelledBy || ""
+    const data: any = {
+      _id: target._id,
+      tenantCode: raw.tenantCode || "",
+      workflowName: raw.workflowName || "outDuty Application",
+      stateEvent: action === "approve" ? "NEXT" : action === "cancel" ? "CANCEL" : "REJECT",
+      organizationCode: raw.organizationCode || "",
+      isDeleted: raw.isDeleted || false,
+      employeeID: target.employeeID,
+      fromDate: target.fromDate,
+      toDate: target.toDate,
+      fromDuration: target.fromDuration,
+      toDuration: target.toDuration,
+      Reason: target.Reason,
+      OutDutyAddress: target.OutDutyAddress,
+      remarks: target.remarks,
+      appliedDate: raw.appliedDate,
+      uploadedBy: raw.uploadedBy || "user",
+      createdOn: raw.createdOn || createdOn,
+      workflowState: target.workflowState,
+      action,
+      comment,
+      approverID: approverId,
     }
-  }, [rejectReason, rejectTargets, closeRejectSheet, showToast])
+    if (action === "approve" && approverId) data.approvedBy = approverId
+    else if (action === "reject" && approverId) data.rejectedBy = approverId
+    else if (action === "cancel" && approverId) data.cancelledBy = approverId
+    postAction({ tenant: data.tenantCode, action: "insert", id: target._id, event: "application", collectionName: "outDutyApplication", data })
+  }, [postAction])
+
+  const openActionSheet = useCallback((item: OutDutyRecord, action: ActionKey) => {
+    setSheetTarget(item); setSheetAction(action); setReason(""); setSheetError("")
+    setSheetVisible(true)
+  }, [])
+
+  const handleConfirm = useCallback(() => {
+    if (!sheetTarget || posting) return
+    if (sheetAction !== "approve" && !reason.trim()) {
+      setSheetError(`Please enter a reason to ${sheetAction === "cancel" ? "cancel" : "reject"}.`); return
+    }
+    setSheetError("")
+    submitAction(sheetTarget, sheetAction, reason)
+  }, [sheetTarget, sheetAction, reason, posting, submitAction])
 
   // ── Open details ──────────────────────────────────────────────────────────
   const handleOpenDetails = useCallback((item: OutDutyRecord, collection: string) => {
@@ -544,54 +641,64 @@ export default function OutDutyApplicationApprover({ isApprovalPermission: _p = 
             isRefreshing={isRefreshing}
             onRefresh={handlePullRefreshDone}
             refreshKey={refreshKey}
+            hiddenIds={hiddenIds}
             onOpenDetails={handleOpenDetails}
-            onOpenRejectSheet={openRejectSheet}
+            onOpenActionSheet={openActionSheet}
+            canApprove={canApprove}
+            canReject={canReject}
+            canCancel={canCancel}
           />
         </View>
       ))}
 
-      {/* reject sheet */}
-      <Modal visible={rejectSheetVisible} transparent animationType="none" onRequestClose={closeRejectSheet}>
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-          <Pressable className="flex-1 bg-[#14213a]/50" onPress={closeRejectSheet}>
-            <Animated.View style={{
-              position: "absolute", bottom: 0, left: 0, right: 0,
-              backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20,
-              transform: [{ translateY: sheetAnim }],
-            }}>
-              <Pressable onPress={e => e.stopPropagation()}>
-                <View className={`p-5 ${Platform.OS === "ios" ? "pb-8" : "pb-5"}`}>
-                  <View className="w-9 h-1 rounded-sm bg-[#e2e8f0] self-center mb-4" />
-                  <Text className="text-[17px] font-bold text-[#1b2333] mb-1">
-                    {rejectTargets.length === 1
-                      ? `Reject ${rejectTargets[0]?.employeeName || "this"}'s request?`
-                      : `Reject ${rejectTargets.length} requests?`}
-                  </Text>
-                  <Text className="text-[13px] text-[#7a8499] mb-[14px]">
-                    {rejectTargets.length === 1
-                      ? `Out Duty · ${fmtDate(rejectTargets[0]?.fromDate)} – ${fmtDate(rejectTargets[0]?.toDate)}`
-                      : "The same reason will be sent to each employee."}
-                  </Text>
-                  <TextInput
-                    value={rejectReason}
-                    onChangeText={v => { setRejectReason(v); if (v.trim()) setRejectError("") }}
-                    placeholder="Reason for rejecting (shared with the employee)"
-                    placeholderTextColor="#a3abbb"
-                    multiline numberOfLines={4} textAlignVertical="top"
-                    className={`border rounded-[10px] p-3 text-[13px] text-[#1b2333] min-h-[84px] ${rejectError ? "border-[#c53030] bg-white" : "border-[#e7eaf0] bg-[#f3f5f9]"}`}
-                  />
-                  {!!rejectError && <Text className="text-xs text-[#c53030] mt-[6px]">{rejectError}</Text>}
-                  <View className="flex-row gap-[10px] mt-[14px]">
-                    <Pressable onPress={closeRejectSheet} className="flex-1 items-center py-[13px] rounded-[10px] bg-[#f3f5f9]">
-                      <Text className="text-sm font-semibold text-[#1b2333]">Cancel</Text>
-                    </Pressable>
-                    <Pressable onPress={handleConfirmReject} className="flex-1 items-center py-[13px] rounded-[10px] bg-[#c53030]">
-                      <Text className="text-sm font-bold text-white">Reject</Text>
-                    </Pressable>
-                  </View>
+      {/* Confirm sheet — approve / reject / cancel */}
+      <Modal visible={sheetVisible} transparent animationType="fade" onRequestClose={closeSheet}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+          <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }} onPress={closeSheet}>
+            <Pressable onPress={() => {}}>
+              <View className="bg-white rounded-tl-[18px] rounded-tr-[18px] px-4 pt-[22px]" style={{ paddingBottom: insets.bottom + 18 }}>
+                <Text className="text-[17px] font-bold text-[#1b2333]">
+                  {sheetAction === "approve" ? "Approve this request?" : sheetAction === "cancel" ? "Cancel this request?" : "Reject this request?"}
+                </Text>
+                <Text className="text-[13px] text-[#7a8499] mt-1.5 mb-5 leading-5">
+                  {(() => {
+                    const who = `${sheetTarget?.employeeName || sheetTarget?.employeeID || "The employee"}'s out duty request for ${fmtDate(sheetTarget?.fromDate)} – ${fmtDate(sheetTarget?.toDate)}`
+                    return sheetAction === "approve" ? `${who} will be approved.`
+                      : sheetAction === "cancel" ? `${who} will be withdrawn.`
+                      : `${who} will be rejected and the employee notified.`
+                  })()}
+                </Text>
+                <TextInput
+                  value={reason}
+                  onChangeText={v => { setReason(v); if (v.trim()) setSheetError("") }}
+                  placeholder={sheetAction === "approve" ? "Comment (optional)" : sheetAction === "cancel" ? "Reason for cancellation" : "Reason for rejection (shared with the employee)"}
+                  placeholderTextColor="#7a8499"
+                  multiline
+                  className="bg-[#f3f5f9] rounded-xl px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                  style={{ minHeight: 60, textAlignVertical: "top", borderWidth: sheetError ? 1 : 0, borderColor: "#c53030" }}
+                />
+                {!!sheetError && <Text className="text-xs text-[#c53030] mb-3">{sheetError}</Text>}
+                <View className="flex-row gap-[10px] mt-1">
+                  <Pressable onPress={closeSheet} className="flex-1 py-[14px] rounded-xl items-center bg-[#f3f5f9]">
+                    <Text className="text-sm font-semibold text-[#1b2333]">
+                      {sheetAction === "cancel" ? "Keep it" : sheetAction === "approve" ? "Not now" : "Go back"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleConfirm}
+                    disabled={posting}
+                    className={`flex-1 py-[14px] rounded-xl items-center ${sheetAction === "approve" ? "bg-[#1f6b3f]" : "bg-[#c53030]"}`}
+                    style={{ opacity: posting ? 0.5 : 1 }}
+                  >
+                    {posting
+                      ? <ActivityIndicator size="small" color="#fff" />
+                      : <Text className="text-sm font-semibold text-white">
+                          {sheetAction === "approve" ? "Yes, approve" : sheetAction === "cancel" ? "Yes, cancel" : "Yes, reject"}
+                        </Text>}
+                  </Pressable>
                 </View>
-              </Pressable>
-            </Animated.View>
+              </View>
+            </Pressable>
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
@@ -614,9 +721,9 @@ export default function OutDutyApplicationApprover({ isApprovalPermission: _p = 
         isOpen={isPopupOpen}
         onClose={() => { setIsPopupOpen(false); setSelectedRequest(null) }}
         selectedRequestId={selectedRequest?._id ?? null}
-        initialSelectedRequest={selectedRequest as any}
+        initialSelectedRequest={selectedRequest?.raw ? (mapBackendToOutDutyRequest(selectedRequest.raw) as any) : null}
         sourceCollectionName={selectedCollection}
-        onActionSuccess={() => { setRefreshKey(k => k + 1); showToast("Action completed") }}
+        onActionSuccess={() => { refreshAfterAction(selectedRequest?._id); showToast("Action completed") }}
       />
     </View>
   )

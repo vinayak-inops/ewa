@@ -8,10 +8,10 @@ import { formatDateTime } from "@/utils/time/time-control"
 import { Ionicons } from "@expo/vector-icons"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import {
-  ActivityIndicator, Animated, Image, KeyboardAvoidingView,
+  ActivityIndicator, Image, KeyboardAvoidingView,
   Linking, Modal, Platform, Pressable, ScrollView, Text, TextInput, View,
 } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import LeaveSubmitSuccess from "../leave-submit-success"
 
 interface LeaveRequest {
@@ -78,6 +78,17 @@ function statusConfig(state: string) {
   return { bgClass: "bg-[#e3f2fd]", textClass: "text-[#1565c0]", label: "Pending" }
 }
 
+function appliedLabel(v?: string): string {
+  if (!v) return "Applied —"
+  const t = String(v).trim()
+  const dmy = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/)
+  const d = dmy ? new Date(+dmy[3], +dmy[2] - 1, +dmy[1], +(dmy[4] ?? 0), +(dmy[5] ?? 0)) : new Date(t)
+  if (isNaN(d.getTime())) return "Applied —"
+  const days = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000))
+  const when = days === 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`
+  return `Applied ${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} · ${when}`
+}
+
 function initials(name: string) {
   const p = name.trim().split(/\s+/)
   if (p.length === 1) return p[0]!.slice(0, 2).toUpperCase()
@@ -86,7 +97,7 @@ function initials(name: string) {
 
 function mapBackend(item: any): LeaveRequest {
   return {
-    id: item._id,
+    id: String(item._id?.$oid ?? item._id ?? item.id ?? item.applicationId ?? ""),
     uploadedBy: item.uploadedBy || "",
     employeeID: item.employeeID || "",
     employeeName: item.employeeName || "",
@@ -113,20 +124,22 @@ function mapBackend(item: any): LeaveRequest {
 export default function LeaveRequestsPopupApprover({
   isOpen, onClose, initialSelectedRequest, selectedRequestId, sourceCollectionName, onActionSuccess,
 }: LeaveRequestsApproverProps) {
+  const insets = useSafeAreaInsets()
   const [req, setReq]                 = useState<LeaveRequest | null>(initialSelectedRequest || null)
-  const [action, setAction]           = useState<"approve" | "reject" | null>(null)
+  const [action, setAction]           = useState<"approve" | "reject" | "cancel" | null>(null)
   const [comment, setComment]         = useState("")
   const [commentError, setCommentError] = useState("")
-  const [submitSuccess, setSubmitSuccess] = useState<"approve" | "reject" | null>(null)
+  const [submitSuccess, setSubmitSuccess] = useState<"approve" | "reject" | "cancel" | null>(null)
   const [rejectSheet, setRejectSheet] = useState(false)
   const [docPreviewIdx, setDocPreviewIdx] = useState<number | null>(null)
   const [docPreviewUrl, setDocPreviewUrl] = useState("")
-  const sheetAnim = useRef(new Animated.Value(400)).current
+  const [sheetAction, setSheetAction] = useState<"approve" | "reject" | "cancel">("approve")
 
   const { loading: permsLoading } = useRolePermissions()
   const approverPerms = useScreenPermissions("applicationApprover", "leave")
   const canApprove = !permsLoading && !!approverPerms?.approve
   const canReject  = !permsLoading && !!approverPerms?.reject
+  const canCancel  = !permsLoading && !!approverPerms?.cancel
 
   const { fetchByteArray, loading: docLoading, error: docError } = useByteToBase64()
 
@@ -138,8 +151,8 @@ export default function LeaveRequestsPopupApprover({
   }, [req?.workflowState, sourceCollectionName])
 
   const ws          = req?.workflowState?.toUpperCase() || ""
-  const isProcessed = ws === "APPROVED" || ws === "REJECTED" || ws === "CANCELLED" || ws === "FAILED"
-  const showActions = !isProcessed && (canApprove || canReject) && collectionName !== "leaveApplicationTransaction"
+  const isProcessed = ["APPROVED", "REJECT", "CANCEL", "FAIL"].some(k => ws.includes(k))
+  const showActions = !isProcessed && (canApprove || canReject || canCancel) && collectionName !== "leaveApplicationTransaction"
 
   const buildRequestData = useMemo(() => {
     const d: any[] = []
@@ -169,13 +182,10 @@ export default function LeaveRequestsPopupApprover({
     if (!isOpen) { setAction(null); setComment(""); setCommentError(""); setSubmitSuccess(null); setRejectSheet(false); setDocPreviewIdx(null); setDocPreviewUrl("") }
   }, [isOpen])
 
-  const openRejectSheet = () => {
-    setComment(""); setCommentError(""); setRejectSheet(true)
-    Animated.timing(sheetAnim, { toValue: 0, duration: 300, useNativeDriver: true }).start()
+  const openSheet = (act: "approve" | "reject" | "cancel") => {
+    setSheetAction(act); setComment(""); setCommentError(""); setRejectSheet(true)
   }
-  const closeRejectSheet = () => {
-    Animated.timing(sheetAnim, { toValue: 400, duration: 260, useNativeDriver: true }).start(() => setRejectSheet(false))
-  }
+  const closeRejectSheet = () => { setRejectSheet(false); setComment(""); setCommentError("") }
 
   const { post: postAction, loading: posting } = usePostRequest({
     url: collectionName,
@@ -189,11 +199,13 @@ export default function LeaveRequestsPopupApprover({
     onError: () => setCommentError("Action failed. Please try again."),
   })
 
-  const handleAction = (act: "approve" | "reject") => {
+  const handleAction = (act: "approve" | "reject" | "cancel") => {
     if (!req) return
-    if (act === "reject" && !comment.trim()) { setCommentError("Please add a reason."); return }
+    if ((act === "reject" || act === "cancel") && !comment.trim()) {
+      setCommentError(`Please enter a reason to ${act === "cancel" ? "cancel" : "reject"}.`); return
+    }
     setAction(act)
-    const stateEvent = act === "approve" ? "NEXT" : "REJECT"
+    const stateEvent = act === "approve" ? "NEXT" : act === "cancel" ? "CANCEL" : "REJECT"
     const pad = (n: number) => n < 10 ? `0${n}` : `${n}`
     const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
     const createdOn = `${ist.getFullYear()}-${pad(ist.getMonth()+1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.${pad(ist.getMilliseconds())}+05:30`
@@ -223,24 +235,46 @@ export default function LeaveRequestsPopupApprover({
     const approverId = req.approverID || ""
     if (act === "approve" && approverId) data.approvedBy = approverId
     else if (act === "reject" && approverId) data.rejectedBy = approverId
+    else if (act === "cancel" && approverId) data.cancelledBy = approverId
     postAction({ tenant: req.tenantCode || "", action: "insert", id: req.id, event: "application", collectionName, data })
   }
 
-  const empName = req?.employeeName || req?.uploadedBy || req?.employeeID || "Employee"
+  const { data: profile } = useGetRequest<any>({
+    url: "employeeDetails/profile",
+    method: "POST",
+    attendance: false,
+    data: useMemo(() => ({
+      employeeID: req?.employeeID || "",
+      tenantCode: req?.tenantCode || "",
+      organizationCode: req?.organizationCode || req?.tenantCode || "",
+    }), [req?.employeeID, req?.tenantCode, req?.organizationCode]),
+    enabled: !!(req?.employeeID && req?.tenantCode),
+    onSuccess: () => {},
+    onError: () => {},
+  })
+  const profileName = [profile?.firstName, profile?.middleName, profile?.lastName].filter(Boolean).join(" ")
+  const empSubtitle = [
+    req?.employeeID ? `ID ${req.employeeID}` : null,
+    profile?.deployment?.designation?.designationName,
+    profile?.deployment?.department?.departmentName,
+  ].filter(Boolean).join(" · ")
+
+  const empName = profileName || req?.employeeName || req?.uploadedBy || req?.employeeID || "Employee"
   const ini     = initials(empName)
+  const leavePeriod = `${formatDDMMYYYY(req?.fromDate)}${req?.toDate && req.toDate !== req.fromDate ? ` – ${formatDDMMYYYY(req.toDate)}` : ""}`
 
   const successRows = req ? [
     { label: "Employee",  value: empName },
     { label: "From Date", value: formatDDMMYYYY(req.fromDate) },
     { label: "To Date",   value: formatDDMMYYYY(req.toDate) },
-    { label: "Status",    value: submitSuccess === "approve" ? "Approved" : "Rejected" },
+    { label: "Status",    value: submitSuccess === "approve" ? "Approved" : submitSuccess === "cancel" ? "Cancelled" : "Rejected" },
   ] : undefined
 
   return (
     <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {submitSuccess ? (
         <LeaveSubmitSuccess
-          variant={submitSuccess === "approve" ? "success" : "reject"}
+          variant={submitSuccess === "approve" ? "success" : submitSuccess}
           rows={successRows}
           onDone={onClose}
         />
@@ -249,65 +283,94 @@ export default function LeaveRequestsPopupApprover({
 
           {/* Header */}
           <SafeAreaView edges={["top"]} className="bg-[#14213a]">
-            <View className="flex-row items-center px-4 pt-2 pb-4 gap-3">
-              <Pressable onPress={onClose} className="w-8 h-8 rounded-full bg-white/10 items-center justify-center active:bg-white/20" hitSlop={8}>
-                <Ionicons name="chevron-down" size={18} color="#fff" />
-              </Pressable>
-              <View className="flex-1">
-                <Text className="text-[18px] font-bold text-white">Leave Review</Text>
-                <Text className="text-[12px] text-white/60 mt-0.5">Approve or reject this request</Text>
-              </View>
-              {req && (
-                <View className={`rounded-2xl px-3 py-1 ${statusConfig(req.workflowState || "").bgClass}`}>
-                  <Text className={`text-[11px] font-semibold ${statusConfig(req.workflowState || "").textClass}`}>
-                    {statusConfig(req.workflowState || "").label}
-                  </Text>
+            <View className="px-4 pt-3.5 pb-14">
+              <View className="flex-row items-center gap-3 mb-[18px]">
+                <Pressable hitSlop={12} onPress={onClose}>
+                  <Ionicons name="arrow-back" size={22} color="#fff" />
+                </Pressable>
+                <View className="flex-1">
+                  <Text className="text-[17px] font-bold text-white">Review request</Text>
+                  <Text className="text-[11px] text-[#aab4c8] mt-0.5">Leave application · {appliedLabel(req?.createdOn ?? req?.appliedDate)}</Text>
                 </View>
-              )}
+              </View>
+              {req ? (
+                <View className="flex-row items-center gap-3">
+                  <View className="w-11 h-11 rounded-full bg-[#2a7a52] items-center justify-center">
+                    <Text className="text-[15px] font-bold text-white">{ini}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-white" numberOfLines={1}>{empName}</Text>
+                    <Text className="text-xs text-[#aab4c8] mt-0.5" numberOfLines={1}>{empSubtitle}</Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
           </SafeAreaView>
 
-          <ScrollView className="-mt-10" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-            <View className="bg-[#14213a] h-10" />
-
+          <ScrollView
+            className="flex-1 -mt-10"
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 110 }}
+          >
             {req ? (
-              <View className="px-4">
+              <View>
 
-                {/* employee card */}
+                {/* Summary card */}
                 <View
-                  className="bg-white rounded-2xl p-4 mb-3 -mt-4"
-                  style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3 }}
+                  className="bg-white rounded-2xl border border-[#e7eaf0] p-4 mb-5"
+                  style={{ shadowColor: "#14213a", shadowOpacity: 0.07, shadowRadius: 8, elevation: 3 }}
                 >
                   <View className="flex-row items-center gap-3">
-                    <View className="w-12 h-12 rounded-full bg-[#e8f3ec] items-center justify-center">
-                      <Text className="text-[15px] font-bold text-[#1f6b3f]">{ini}</Text>
+                    <View className="w-9 h-9 rounded-[10px] bg-[#e8f3ec] items-center justify-center">
+                      <Ionicons name="calendar-outline" size={18} color="#1f6b3f" />
                     </View>
                     <View className="flex-1">
-                      <Text className="text-[15px] font-bold text-[#1b2333]" numberOfLines={1}>{empName}</Text>
-                      <Text className="text-[12px] text-[#7a8499] mt-0.5">{req.employeeID}</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">Leave application</Text>
+                      <Text className="text-xs text-[#7a8499] mt-px">{req.leaveCode || "Leave request"}</Text>
                     </View>
-                    <View className="items-end">
-                      <Text className="text-[11px] text-[#7a8499]">Leave Request</Text>
+                    <View className={`rounded-2xl px-2.5 py-1 ${statusConfig(req.workflowState || "").bgClass}`}>
+                      <Text className={`text-xs font-semibold ${statusConfig(req.workflowState || "").textClass}`}>
+                        {statusConfig(req.workflowState || "").label}
+                      </Text>
                     </View>
                   </View>
+
+                  <View className="flex-row mt-4 pt-3.5 border-t border-[#e7eaf0]">
+                    <View className="flex-1">
+                      <Text className="text-[11px] text-[#7a8499] mb-1">From</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">{formatDDMMYYYY(req.fromDate)}</Text>
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-[11px] text-[#7a8499] mb-1">To</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">{formatDDMMYYYY(req.toDate)}</Text>
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-[11px] text-[#7a8499] mb-1">Days</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">{Array.isArray(req.leaves) && req.leaves.length > 0 ? String(req.leaves.length) : "—"}</Text>
+                    </View>
+                  </View>
+
+                  {req.remarks ? (
+                    <View className="mt-3.5 pt-3 border-t border-[#e7eaf0]">
+                      <Text className="text-[11px] text-[#7a8499] mb-1.5">Reason</Text>
+                      <Text className="text-sm font-semibold text-[#1b2333] leading-5">{req.remarks}</Text>
+                    </View>
+                  ) : null}
                 </View>
 
-                {/* details */}
-                <View
-                  className="bg-white rounded-2xl p-4 mb-3"
-                  style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}
-                >
-                  <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-widest mb-3">Leave Details</Text>
+                {/* Details */}
+                <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-2.5">Details</Text>
+                <View className="bg-white rounded-2xl border border-[#e7eaf0] mb-5 overflow-hidden">
                   {[
-                    { label: "Period",        value: `${formatDDMMYYYY(req.fromDate)}${req.toDate ? ` – ${formatDDMMYYYY(req.toDate)}` : ""}` },
-                    ...(req.uploadTime  ? [{ label: "Upload Time",  value: formatDateTime(req.uploadTime) }] : []),
-                    ...(req.appliedDate ? [{ label: "Applied Date", value: formatDDMMYYYY(req.appliedDate) }] : []),
-                    ...(req.remarks     ? [{ label: "Remarks",      value: req.remarks }] : []),
+                    ...(req.uploadTime  ? [{ label: "Upload time",  value: formatDateTime(req.uploadTime) }] : []),
+                    ...(req.appliedDate ? [{ label: "Applied date", value: formatDDMMYYYY(req.appliedDate) }] : []),
                     ...(req.comment     ? [{ label: "Comment",      value: req.comment }] : []),
-                  ].map((row, i, arr) => (
-                    <View key={row.label} className={`flex-row items-start justify-between py-[11px] ${i < arr.length - 1 ? "border-b border-[#f0f2f5]" : ""}`}>
-                      <Text className="text-[13px] text-[#7a8499] w-28 flex-shrink-0">{row.label}</Text>
-                      <Text className="text-[13px] font-semibold text-[#1b2333] flex-1 text-right">{row.value}</Text>
+                    { label: "Employee ID", value: req.employeeID || "—" },
+                  ].map((row, i) => (
+                    <View key={row.label} className={`flex-row justify-between items-center py-3.5 px-4 gap-4 ${i === 0 ? "" : "border-t border-slate-100"}`}>
+                      <Text className="text-sm text-slate-500 flex-1">{row.label}</Text>
+                      <Text className="text-sm font-semibold text-[#1b2333] text-right">{row.value}</Text>
                     </View>
                   ))}
                 </View>
@@ -315,8 +378,7 @@ export default function LeaveRequestsPopupApprover({
                 {/* leaves table */}
                 {Array.isArray(req.leaves) && req.leaves.length > 0 && (
                   <View
-                    className="bg-white rounded-2xl overflow-hidden mb-3"
-                    style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}
+                    className="bg-white rounded-2xl border border-[#e7eaf0] overflow-hidden mb-5"
                   >
                     <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-widest p-4 pb-2">Leaves</Text>
                     <View className="flex-row bg-[#f3f5f9] border-t border-b border-[#e7eaf0] px-4 py-2">
@@ -337,8 +399,7 @@ export default function LeaveRequestsPopupApprover({
                 {/* documents */}
                 {Array.isArray(req.documents) && req.documents.length > 0 && (
                   <View
-                    className="bg-white rounded-2xl overflow-hidden mb-3"
-                    style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}
+                    className="bg-white rounded-2xl border border-[#e7eaf0] overflow-hidden mb-5"
                   >
                     <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-widest p-4 pb-2">Documents</Text>
                     {req.documents.map((d, idx) => {
@@ -406,50 +467,10 @@ export default function LeaveRequestsPopupApprover({
                   </View>
                 )}
 
-                {/* auto status */}
-                <View
-                  className="bg-white rounded-2xl overflow-hidden mb-3"
-                  style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}
-                >
-                  <View className="p-4 border-b border-[#f0f2f5]">
-                    <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-widest">Before you decide</Text>
-                  </View>
-                  <View className="p-4">
-                    <AutoStatusUpdate fileId={req.id || ""} onContinue={() => {}} onClose={onClose} />
-                  </View>
+                {/* Status timeline */}
+                <View className="bg-white rounded-2xl border border-[#e7eaf0] p-4 mb-5">
+                  <AutoStatusUpdate fileId={req.id || ""} onContinue={() => {}} onClose={onClose} />
                 </View>
-
-                {/* actions */}
-                {showActions && (
-                  <View className="flex-row gap-3 mb-4">
-                    {canReject && (
-                      <Pressable
-                        onPress={openRejectSheet}
-                        className="flex-1 items-center justify-center py-4 rounded-2xl border border-[#f1c0c0] bg-white active:opacity-80"
-                      >
-                        <Ionicons name="close" size={16} color="#c53030" />
-                        <Text className="text-[14px] font-semibold text-[#c53030] mt-1">Reject</Text>
-                      </Pressable>
-                    )}
-                    {canApprove && (
-                      <Pressable
-                        onPress={() => handleAction("approve")}
-                        disabled={posting}
-                        className="flex-1 items-center justify-center py-4 rounded-2xl bg-[#1f6b3f] active:bg-[#185a34]"
-                        style={{ shadowColor: "#1f6b3f", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 }}
-                      >
-                        {posting && action === "approve"
-                          ? <ActivityIndicator size="small" color="#fff" />
-                          : <>
-                              <Ionicons name="checkmark" size={16} color="#fff" />
-                              <Text className="text-[14px] font-bold text-white mt-1">Approve</Text>
-                            </>
-                        }
-                      </Pressable>
-                    )}
-                  </View>
-                )}
-
               </View>
             ) : (
               <View className="items-center justify-center py-24">
@@ -464,53 +485,89 @@ export default function LeaveRequestsPopupApprover({
             )}
           </ScrollView>
 
-          {/* reject sheet */}
-          {rejectSheet && (
-            <Modal visible={rejectSheet} transparent animationType="none" onRequestClose={closeRejectSheet}>
-              <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-                <Pressable className="flex-1 bg-[#14213a]/50" onPress={closeRejectSheet}>
-                  <Animated.View
-                    style={{ position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20, transform: [{ translateY: sheetAnim }] }}
-                  >
-                    <Pressable onPress={e => e.stopPropagation()}>
-                      <View className="p-5" style={{ paddingBottom: Platform.OS === "ios" ? 32 : 20 }}>
-                        <View className="w-9 h-1 rounded-sm bg-[#e2e8f0] self-center mb-4" />
-                        <Text className="text-[17px] font-bold text-[#1b2333] mb-1">Reject {empName}'s leave?</Text>
-                        <Text className="text-[13px] text-[#7a8499] mb-4">
-                          {formatDDMMYYYY(req?.fromDate)}
-                          {req?.toDate ? ` – ${formatDDMMYYYY(req.toDate)}` : ""}
-                        </Text>
-                        <TextInput
-                          value={comment}
-                          onChangeText={v => { setComment(v); if (v.trim()) setCommentError("") }}
-                          placeholder="Reason for rejecting (shared with the employee)…"
-                          placeholderTextColor="#a3abbb"
-                          multiline numberOfLines={4} textAlignVertical="top"
-                          className={`border rounded-xl p-3 text-[13px] text-[#1b2333] min-h-[84px] ${commentError ? "border-[#c53030] bg-white" : "border-[#e7eaf0] bg-[#f3f5f9]"}`}
-                        />
-                        {!!commentError && <Text className="text-[12px] text-[#c53030] mt-1.5">{commentError}</Text>}
-                        <View className="flex-row gap-2.5 mt-4">
-                          <Pressable onPress={closeRejectSheet} className="flex-1 items-center py-[13px] rounded-xl bg-[#f3f5f9] active:opacity-80">
-                            <Text className="text-[14px] font-semibold text-[#1b2333]">Go back</Text>
-                          </Pressable>
-                          <Pressable
-                            onPress={() => handleAction("reject")}
-                            disabled={posting}
-                            className="flex-1 items-center py-[13px] rounded-xl bg-[#c53030] active:opacity-80"
-                          >
-                            {posting && action === "reject"
-                              ? <ActivityIndicator size="small" color="#fff" />
-                              : <Text className="text-[14px] font-bold text-white">Reject</Text>
-                            }
-                          </Pressable>
-                        </View>
-                      </View>
-                    </Pressable>
-                  </Animated.View>
+          {/* Bottom action bar */}
+          {req && showActions && (
+            <View
+              className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#e7eaf0] flex-row px-4 pt-3.5 gap-3"
+              style={{ paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 16 }}
+            >
+              {canCancel && (
+                <Pressable
+                  onPress={() => openSheet("cancel")}
+                  className="flex-1 py-[15px] rounded-[14px] border-[1.5px] border-[#d1d5db] bg-white items-center justify-center"
+                >
+                  <Text className="text-[15px] font-semibold text-[#1b2333]">Cancel</Text>
                 </Pressable>
-              </KeyboardAvoidingView>
-            </Modal>
+              )}
+              {canReject && (
+                <Pressable
+                  onPress={() => openSheet("reject")}
+                  className="flex-1 py-[15px] rounded-[14px] border-[1.5px] border-[#f1c0c0] bg-white items-center justify-center"
+                >
+                  <Text className="text-[15px] font-semibold text-[#c53030]">Reject</Text>
+                </Pressable>
+              )}
+              {canApprove && (
+                <Pressable
+                  onPress={() => openSheet("approve")}
+                  className="flex-1 py-[15px] rounded-[14px] bg-[#1f6b3f] items-center justify-center"
+                >
+                  <Text className="text-[15px] font-bold text-white">Approve</Text>
+                </Pressable>
+              )}
+            </View>
           )}
+
+          {/* Confirm sheet — approve / reject / cancel */}
+          <Modal visible={rejectSheet} transparent animationType="fade" onRequestClose={closeRejectSheet}>
+            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+              <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }} onPress={closeRejectSheet}>
+                <Pressable onPress={() => {}}>
+                  <View className="bg-white rounded-tl-[18px] rounded-tr-[18px] px-4 pt-[22px]" style={{ paddingBottom: insets.bottom + 18 }}>
+                    <Text className="text-[17px] font-bold text-[#1b2333]">
+                      {sheetAction === "approve" ? "Approve this request?" : sheetAction === "cancel" ? "Cancel this request?" : "Reject this request?"}
+                    </Text>
+                    <Text className="text-[13px] text-[#7a8499] mt-1.5 mb-5 leading-5">
+                      {sheetAction === "approve"
+                        ? `${empName}'s leave request for ${leavePeriod} will be approved.`
+                        : sheetAction === "cancel"
+                          ? `${empName}'s leave request for ${leavePeriod} will be withdrawn.`
+                          : `${empName}'s leave request for ${leavePeriod} will be rejected and the employee notified.`}
+                    </Text>
+                    <TextInput
+                      value={comment}
+                      onChangeText={v => { setComment(v); if (v.trim()) setCommentError("") }}
+                      placeholder={sheetAction === "approve" ? "Comment (optional)" : sheetAction === "cancel" ? "Reason for cancellation" : "Reason for rejection (shared with the employee)"}
+                      placeholderTextColor="#7a8499"
+                      multiline
+                      className="bg-[#f3f5f9] rounded-xl px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                      style={{ minHeight: 60, textAlignVertical: "top", borderWidth: commentError ? 1 : 0, borderColor: "#c53030" }}
+                    />
+                    {!!commentError && <Text className="text-xs text-[#c53030] mb-3">{commentError}</Text>}
+                    <View className="flex-row gap-[10px] mt-1">
+                      <Pressable onPress={closeRejectSheet} className="flex-1 py-[14px] rounded-xl items-center bg-[#f3f5f9]">
+                        <Text className="text-sm font-semibold text-[#1b2333]">
+                          {sheetAction === "cancel" ? "Keep it" : sheetAction === "approve" ? "Not now" : "Go back"}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => handleAction(sheetAction)}
+                        disabled={posting}
+                        className={`flex-1 py-[14px] rounded-xl items-center ${sheetAction === "approve" ? "bg-[#1f6b3f]" : "bg-[#c53030]"}`}
+                        style={{ opacity: posting ? 0.5 : 1 }}
+                      >
+                        {posting
+                          ? <ActivityIndicator size="small" color="#fff" />
+                          : <Text className="text-sm font-semibold text-white">
+                              {sheetAction === "approve" ? "Yes, approve" : sheetAction === "cancel" ? "Yes, cancel" : "Yes, reject"}
+                            </Text>}
+                      </Pressable>
+                    </View>
+                  </View>
+                </Pressable>
+              </Pressable>
+            </KeyboardAvoidingView>
+          </Modal>
         </View>
       )}
     </Modal>

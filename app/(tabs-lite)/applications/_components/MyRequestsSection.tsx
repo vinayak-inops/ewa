@@ -4,6 +4,18 @@ import { Ionicons } from '@expo/vector-icons'
 import React, { ComponentProps, forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native'
 import { useSelector } from 'react-redux'
+import { WORKFLOW_META, workflowKey } from './workflowMeta'
+import type { WorkflowKey } from './workflowMeta'
+import CompoffRequestsPopupApplier, { mapBackendToCompoffRequest } from '../compoff-application/applier/compoff-requests-popup-applier'
+import EditPunchRequestsPopupApplier, { mapBackendToEditPunchRecord } from '../edit-punch/applier/edit-punch-requests-popup-applier'
+import EncashmentRequestsPopupApplier, { mapBackendToEncashmentRequest } from '../encashment-application/applier/encashment-requests-popup-applier'
+import LeaveRequestsPopupApplier, { mapBackendToLeaveRequest } from '../leave-application/leave-application/applier/leave-requests-popup-applier'
+import SpecialLeaveRequestsPopupApplier, { mapBackendToSpecialLeaveRequest } from '../leave-application/special-leave-application/applier/special-leave-requests-popup-applier'
+import OtRequestsPopupApplier, { mapBackendToOtRequest } from '../ot-application/applier/ot-requests-popup-applier'
+import OutDutyRequestsPopupApplier, { mapBackendToOutDutyRequest } from '../out-duty-application/applier/out-duty-requests-popup-applier'
+import PunchRequestsPopupApplier, { mapBackendToPunchRequest } from '../punch-application/applier/punch-requests-popup-applier'
+import ShiftRequestsPopupApplier, { mapBackendToShiftRequest } from '../shift-change/applier/shift-requests-popup-applier'
+import WfhRequestsPopupApplier, { mapBackendToWfhRequest } from '../wfh-application/applier/wfh-requests-popup-applier'
 
 // ── Collections ──────────────────────────────────────────────────────────────
 
@@ -40,6 +52,8 @@ type ReqItem = {
   detail: string
   applied: string
   workflowState: string
+  workflowKey: WorkflowKey | null
+  raw: any
 }
 
 export type MyRequestsSectionHandle = {
@@ -59,7 +73,8 @@ function formatReqDate(iso: string): string {
 
 function mapReqItem(item: any): ReqItem {
   const col  = item.collectionName || item.sourceCollection || ''
-  const meta = COLLECTION_META[col] ?? { title: col || 'Application', icon: 'document-outline' as const }
+  const wk   = workflowKey(item.workflowName)
+  const meta = wk ? WORKFLOW_META[wk] : (COLLECTION_META[col] ?? { title: col || 'Application', icon: 'document-outline' as const })
   const ws   = (item.workflowState || item.status || '').toUpperCase() || 'PENDING'
 
   let detail = ''
@@ -81,6 +96,8 @@ function mapReqItem(item: any): ReqItem {
     detail:       detail || '—',
     applied:      `Applied ${formatReqDate(item.createdOn)}`,
     workflowState: ws,
+    workflowKey: wk,
+    raw: item,
   }
 }
 
@@ -94,10 +111,13 @@ function statusStyle(ws: string) {
 
 // ── Card row (memoised) ───────────────────────────────────────────────────────
 
-const ReqCard = React.memo(({ item, index }: { item: ReqItem; index: number }) => {
+const ReqCard = React.memo(({ item, index, onPress }: { item: ReqItem; index: number; onPress: (item: ReqItem) => void }) => {
   const ss = statusStyle(item.workflowState)
   return (
-    <View className={`flex-row items-center gap-3 px-3.5 py-3 ${index > 0 ? 'border-t border-[#f1f5f9]' : ''}`}>
+    <Pressable
+      onPress={() => onPress(item)}
+      className={`flex-row items-center gap-3 px-3.5 py-3 active:bg-[#f8fafc] ${index > 0 ? 'border-t border-[#f1f5f9]' : ''}`}
+    >
       <View className="w-9 h-9 rounded-xl bg-[#e8f3ec] items-center justify-center">
         <Ionicons name={item.icon} size={17} color="#1f6b3f" />
       </View>
@@ -110,7 +130,7 @@ const ReqCard = React.memo(({ item, index }: { item: ReqItem; index: number }) =
         <Text className={`text-[11px] font-semibold ${ss.textClass}`}>● {ss.label}</Text>
       </View>
       <Ionicons name="chevron-forward" size={15} color="#94a3b8" />
-    </View>
+    </Pressable>
   )
 })
 
@@ -129,6 +149,10 @@ const MyRequestsSection = forwardRef<MyRequestsSectionHandle, Props>(
     const [pendingCount, setPendingCount] = useState(0)
     const [offset,       setOffset]       = useState(0)
     const [total,        setTotal]        = useState(0)
+
+    const [selected, setSelected] = useState<ReqItem | null>(null)
+    const closePopup = useCallback(() => setSelected(null), [])
+    const openItem = useCallback((it: ReqItem) => { if (it.workflowKey) setSelected(it) }, [])
 
     const isFetching = useRef(false)
     const hasMoreRef = useRef(false)
@@ -185,8 +209,8 @@ const MyRequestsSection = forwardRef<MyRequestsSectionHandle, Props>(
     useImperativeHandle(ref, () => ({ loadMore }), [loadMore])
 
     const renderItem = useCallback(
-      ({ item, index }: { item: ReqItem; index: number }) => <ReqCard item={item} index={index} />,
-      [],
+      ({ item, index }: { item: ReqItem; index: number }) => <ReqCard item={item} index={index} onPress={openItem} />,
+      [openItem],
     )
 
     const keyExtractor = useCallback((item: ReqItem) => item._id, [])
@@ -238,9 +262,42 @@ const MyRequestsSection = forwardRef<MyRequestsSectionHandle, Props>(
             />
           </View>
         )}
+
+        {selected && renderPopup(selected, closePopup)}
       </View>
     )
   }
 )
+
+function renderPopup(sel: ReqItem, onClose: () => void) {
+  const raw = sel.raw
+  const id = String(sel._id || raw?._id || '')
+  const common = { isOpen: true, onClose, selectedRequestId: id, onActionSuccess: () => {} }
+  const collection = sel.workflowKey ? WORKFLOW_META[sel.workflowKey].collection : ''
+  switch (sel.workflowKey) {
+    case 'leave':
+      return <LeaveRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToLeaveRequest(raw)} isSelfPermission sourceCollectionName={collection} />
+    case 'specialLeave':
+      return <SpecialLeaveRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToSpecialLeaveRequest(raw)} isSelfPermission sourceCollectionName={collection} />
+    case 'editPunch':
+      return <EditPunchRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToEditPunchRecord(raw)} sourceCollectionName={collection} />
+    case 'shiftChange':
+      return <ShiftRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToShiftRequest(raw)} />
+    case 'outDuty':
+      return <OutDutyRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToOutDutyRequest(raw)} sourceCollectionName={collection} />
+    case 'ot':
+      return <OtRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToOtRequest(raw)} sourceCollectionName={collection} />
+    case 'wfh':
+      return <WfhRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToWfhRequest(raw)} sourceCollectionName={collection} />
+    case 'forgotPunch':
+      return <PunchRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToPunchRequest(raw)} sourceCollectionName={collection} />
+    case 'leaveEncashment':
+      return <EncashmentRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToEncashmentRequest(raw)} isSelfPermission sourceCollectionName={collection} />
+    case 'compOff':
+      return <CompoffRequestsPopupApplier {...common} initialSelectedRequest={mapBackendToCompoffRequest(raw)} sourceCollectionName={collection} />
+    default:
+      return null
+  }
+}
 
 export default MyRequestsSection

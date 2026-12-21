@@ -4,12 +4,12 @@ import { usePostRequest } from "@/hooks/api/usePostRequest"
 import { useRolePermissions } from "@/hooks/api/useRolePermissions"
 import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
 import { Ionicons } from "@expo/vector-icons"
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import {
-  ActivityIndicator, Animated, KeyboardAvoidingView,
+  ActivityIndicator, KeyboardAvoidingView,
   Modal, Platform, Pressable, ScrollView, Text, TextInput, View,
 } from "react-native"
-import { SafeAreaView } from "react-native-safe-area-context"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import OtSubmitSuccess from "../_components/ot-submit-success"
 
 interface OtRequest {
@@ -66,6 +66,17 @@ function statusConfig(state: string) {
   return { bgClass: "bg-[#e3f2fd]", textClass: "text-[#1565c0]", label: "Pending" }
 }
 
+function appliedLabel(v?: string): string {
+  if (!v) return "Applied —"
+  const t = String(v).trim()
+  const dmy = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/)
+  const d = dmy ? new Date(+dmy[3], +dmy[2] - 1, +dmy[1], +(dmy[4] ?? 0), +(dmy[5] ?? 0)) : new Date(t)
+  if (isNaN(d.getTime())) return "Applied —"
+  const days = Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000))
+  const when = days === 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`
+  return `Applied ${d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" })} · ${when}`
+}
+
 function initials(name: string) {
   const p = name.trim().split(/\s+/)
   if (p.length === 1) return p[0]!.slice(0, 2).toUpperCase()
@@ -74,7 +85,7 @@ function initials(name: string) {
 
 function mapBackend(i: any): OtRequest {
   return {
-    _id: i._id || "",
+    _id: String(i._id?.$oid ?? i._id ?? i.id ?? ""),
     employeeID: i.employeeID || "",
     employeeName: i.employeeName || "",
     date: i.date || "",
@@ -99,24 +110,26 @@ function mapBackend(i: any): OtRequest {
 export default function OtRequestsPopupApprover({
   isOpen, onClose, selectedRequestId, initialSelectedRequest, sourceCollectionName, onActionSuccess,
 }: OtRequestsApproverProps) {
+  const insets = useSafeAreaInsets()
   const collectionName = sourceCollectionName || "otApplication"
 
   const [req, setReq]                 = useState<OtRequest | null>(initialSelectedRequest)
-  const [action, setAction]           = useState<"approve" | "reject" | null>(null)
+  const [action, setAction]           = useState<"approve" | "reject" | "cancel" | null>(null)
   const [comment, setComment]         = useState("")
   const [commentError, setCommentError] = useState("")
-  const [submitSuccess, setSubmitSuccess] = useState<"approve" | "reject" | null>(null)
+  const [submitSuccess, setSubmitSuccess] = useState<"approve" | "reject" | "cancel" | null>(null)
   const [rejectSheet, setRejectSheet] = useState(false)
-  const sheetAnim = useRef(new Animated.Value(400)).current
+  const [sheetAction, setSheetAction] = useState<"approve" | "reject" | "cancel">("approve")
 
   const { loading: permsLoading } = useRolePermissions()
   const approverPerms = useScreenPermissions("applicationApprover", "overtime")
   const canApprove = !permsLoading && !!approverPerms?.approve
   const canReject  = !permsLoading && !!approverPerms?.reject
+  const canCancel  = !permsLoading && !!approverPerms?.cancel
 
   const ws          = req?.workflowState?.toUpperCase() || ""
-  const isProcessed = ws === "APPROVED" || ws === "REJECTED" || ws === "CANCELLED" || ws === "FAILED"
-  const showActions = !isProcessed && (canApprove || canReject) && collectionName !== "otApplicationTransaction"
+  const isProcessed = ["APPROVED", "REJECT", "CANCEL", "FAIL"].some(k => ws.includes(k))
+  const showActions = !isProcessed && (canApprove || canReject || canCancel) && collectionName !== "otApplicationTransaction"
 
   const { loading } = useGetRequest<any>({
     url: selectedRequestId ? `${collectionName}/${selectedRequestId}` : "",
@@ -129,13 +142,10 @@ export default function OtRequestsPopupApprover({
     if (!isOpen) { setAction(null); setComment(""); setCommentError(""); setSubmitSuccess(null); setRejectSheet(false) }
   }, [isOpen])
 
-  const openRejectSheet = () => {
-    setComment(""); setCommentError(""); setRejectSheet(true)
-    Animated.timing(sheetAnim, { toValue: 0, duration: 300, useNativeDriver: true }).start()
+  const openSheet = (act: "approve" | "reject" | "cancel") => {
+    setSheetAction(act); setComment(""); setCommentError(""); setRejectSheet(true)
   }
-  const closeRejectSheet = () => {
-    Animated.timing(sheetAnim, { toValue: 400, duration: 260, useNativeDriver: true }).start(() => setRejectSheet(false))
-  }
+  const closeRejectSheet = () => { setRejectSheet(false); setComment(""); setCommentError("") }
 
   const { post: postAction, loading: posting } = usePostRequest({
     url: "otApplication",
@@ -149,11 +159,13 @@ export default function OtRequestsPopupApprover({
     onError: () => setCommentError("Action failed. Please try again."),
   })
 
-  const handleAction = (act: "approve" | "reject") => {
+  const handleAction = (act: "approve" | "reject" | "cancel") => {
     if (!req) return
-    if (act === "reject" && !comment.trim()) { setCommentError("Please add a reason."); return }
+    if ((act === "reject" || act === "cancel") && !comment.trim()) {
+      setCommentError(`Please enter a reason to ${act === "cancel" ? "cancel" : "reject"}.`); return
+    }
     setAction(act)
-    const stateEvent = act === "approve" ? "NEXT" : "REJECT"
+    const stateEvent = act === "approve" ? "NEXT" : act === "cancel" ? "CANCEL" : "REJECT"
     const pad = (n: number) => n < 10 ? `0${n}` : `${n}`
     const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
     const createdOnIST = `${ist.getFullYear()}-${pad(ist.getMonth()+1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.${String(ist.getMilliseconds()).padStart(3,"0")}+05:30`
@@ -183,25 +195,46 @@ export default function OtRequestsPopupApprover({
         workflowState: req.workflowState,
         comment,
         approverID: req.approverID || "",
+        ...(act === "cancel" && req.approverID ? { cancelledBy: req.approverID } : {}),
       },
     })
   }
 
-  const empName = req?.employeeName || req?.uploadedBy || req?.employeeID || "Employee"
+  const { data: profile } = useGetRequest<any>({
+    url: "employeeDetails/profile",
+    method: "POST",
+    attendance: false,
+    data: useMemo(() => ({
+      employeeID: req?.employeeID || "",
+      tenantCode: req?.tenantCode || "",
+      organizationCode: req?.organizationCode || req?.tenantCode || "",
+    }), [req?.employeeID, req?.tenantCode, req?.organizationCode]),
+    enabled: !!(req?.employeeID && req?.tenantCode),
+    onSuccess: () => {},
+    onError: () => {},
+  })
+  const profileName = [profile?.firstName, profile?.middleName, profile?.lastName].filter(Boolean).join(" ")
+  const empSubtitle = [
+    req?.employeeID ? `ID ${req.employeeID}` : null,
+    profile?.deployment?.designation?.designationName,
+    profile?.deployment?.department?.departmentName,
+  ].filter(Boolean).join(" · ")
+
+  const empName = profileName || req?.employeeName || req?.uploadedBy || req?.employeeID || "Employee"
   const ini     = initials(empName)
 
   const successRows = req ? [
     { label: "Employee",      value: empName },
     { label: "Date",          value: fmtDate(req.date) },
     { label: "Calculated OT", value: fmtHours(req.calculatedOT) },
-    { label: "Status",        value: submitSuccess === "approve" ? "Approved" : "Rejected" },
+    { label: "Status",        value: submitSuccess === "approve" ? "Approved" : submitSuccess === "cancel" ? "Cancelled" : "Rejected" },
   ] : undefined
 
   return (
     <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       {submitSuccess ? (
         <OtSubmitSuccess
-          variant={submitSuccess === "approve" ? "success" : "reject"}
+          variant={submitSuccess === "approve" ? "success" : submitSuccess}
           rows={successRows}
           onDone={onClose}
         />
@@ -210,124 +243,100 @@ export default function OtRequestsPopupApprover({
 
           {/* Header */}
           <SafeAreaView edges={["top"]} className="bg-[#14213a]">
-            <View className="flex-row items-center px-4 pt-2 pb-4 gap-3">
-              <Pressable onPress={onClose} className="w-8 h-8 rounded-full bg-white/10 items-center justify-center active:bg-white/20" hitSlop={8}>
-                <Ionicons name="chevron-down" size={18} color="#fff" />
-              </Pressable>
-              <View className="flex-1">
-                <Text className="text-[18px] font-bold text-white">OT Review</Text>
-                <Text className="text-[12px] text-white/60 mt-0.5">Approve or reject this request</Text>
-              </View>
-              {req && (
-                <View className={`rounded-2xl px-3 py-1 ${statusConfig(req.workflowState).bgClass}`}>
-                  <Text className={`text-[11px] font-semibold ${statusConfig(req.workflowState).textClass}`}>
-                    {statusConfig(req.workflowState).label}
-                  </Text>
+            <View className="px-4 pt-3.5 pb-14">
+              <View className="flex-row items-center gap-3 mb-[18px]">
+                <Pressable hitSlop={12} onPress={onClose}>
+                  <Ionicons name="arrow-back" size={22} color="#fff" />
+                </Pressable>
+                <View className="flex-1">
+                  <Text className="text-[17px] font-bold text-white">Review request</Text>
+                  <Text className="text-[11px] text-[#aab4c8] mt-0.5">OT application · {appliedLabel(req?.createdOn || req?.appliedDate)}</Text>
                 </View>
-              )}
+              </View>
+              {req ? (
+                <View className="flex-row items-center gap-3">
+                  <View className="w-11 h-11 rounded-full bg-[#2a7a52] items-center justify-center">
+                    <Text className="text-[15px] font-bold text-white">{ini}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-base font-bold text-white" numberOfLines={1}>{empName}</Text>
+                    <Text className="text-xs text-[#aab4c8] mt-0.5" numberOfLines={1}>{empSubtitle}</Text>
+                  </View>
+                </View>
+              ) : null}
             </View>
           </SafeAreaView>
 
-          <ScrollView className="-mt-10" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
-            <View className="bg-[#14213a] h-10" />
-
+          <ScrollView
+            className="flex-1 -mt-10"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 110 }}
+          >
             {req ? (
-              <View className="px-4">
+              <View>
 
-                {/* employee card */}
+                {/* Summary card */}
                 <View
-                  className="bg-white rounded-2xl p-4 mb-3 -mt-4"
-                  style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 3 }}
+                  className="bg-white rounded-2xl border border-[#e7eaf0] p-4 mb-5"
+                  style={{ shadowColor: "#14213a", shadowOpacity: 0.07, shadowRadius: 8, elevation: 3 }}
                 >
                   <View className="flex-row items-center gap-3">
-                    <View className="w-12 h-12 rounded-full bg-[#e8f3ec] items-center justify-center">
-                      <Text className="text-[15px] font-bold text-[#1f6b3f]">{ini}</Text>
+                    <View className="w-9 h-9 rounded-[10px] bg-[#e8f3ec] items-center justify-center">
+                      <Ionicons name="briefcase-outline" size={18} color="#1f6b3f" />
                     </View>
                     <View className="flex-1">
-                      <Text className="text-[15px] font-bold text-[#1b2333]" numberOfLines={1}>{empName}</Text>
-                      <Text className="text-[12px] text-[#7a8499] mt-0.5">{req.employeeID}</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">Overtime</Text>
+                      <Text className="text-xs text-[#7a8499] mt-px">{fmtDate(req.date)}</Text>
                     </View>
-                    <View className="items-end">
-                      <Text className="text-[11px] text-[#7a8499]">OT Request</Text>
+                    <View className={`rounded-2xl px-2.5 py-1 ${statusConfig(req.workflowState).bgClass}`}>
+                      <Text className={`text-xs font-semibold ${statusConfig(req.workflowState).textClass}`}>
+                        {statusConfig(req.workflowState).label}
+                      </Text>
                     </View>
                   </View>
+
+                  <View className="flex-row mt-4 pt-3.5 border-t border-[#e7eaf0]">
+                    <View className="flex-1">
+                      <Text className="text-[11px] text-[#7a8499] mb-1">Date</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">{fmtDate(req.date)}</Text>
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-[11px] text-[#7a8499] mb-1">Calculated</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">{fmtHours(req.calculatedOT)}</Text>
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-[11px] text-[#7a8499] mb-1">Approved</Text>
+                      <Text className="text-[15px] font-bold text-[#1b2333]">{fmtHours(req.approvedOT)}</Text>
+                    </View>
+                  </View>
+
+                  {req.remarks ? (
+                    <View className="mt-3.5 pt-3 border-t border-[#e7eaf0]">
+                      <Text className="text-[11px] text-[#7a8499] mb-1.5">Reason</Text>
+                      <Text className="text-sm font-semibold text-[#1b2333] leading-5">{req.remarks}</Text>
+                    </View>
+                  ) : null}
                 </View>
 
-                {/* details */}
-                <View
-                  className="bg-white rounded-2xl p-4 mb-3"
-                  style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}
-                >
-                  <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-widest mb-3">OT Details</Text>
+                {/* Details */}
+                <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-2.5">Details</Text>
+                <View className="bg-white rounded-2xl border border-[#e7eaf0] mb-5 overflow-hidden">
                   {[
-                    { label: "Date",          value: fmtDate(req.date) },
-                    { label: "Calculated OT", value: fmtHours(req.calculatedOT) },
-                    { label: "Approved OT",   value: fmtHours(req.approvedOT) },
-                    ...(req.appliedDate ? [{ label: "Applied Date", value: fmtDate(req.appliedDate) }] : []),
-                    ...(req.createdOn   ? [{ label: "Submitted",    value: req.createdOn.slice(0,10) }] : []),
-                  ].map((row, i, arr) => (
-                    <View key={row.label} className={`flex-row items-center justify-between py-[11px] ${i < arr.length - 1 ? "border-b border-[#f0f2f5]" : ""}`}>
-                      <Text className="text-[13px] text-[#7a8499]">{row.label}</Text>
-                      <Text className="text-[13px] font-semibold text-[#1b2333]">{row.value}</Text>
+                    ...(req.appliedDate ? [{ label: "Applied date", value: fmtDate(req.appliedDate) }] : []),
+                    ...(req.createdOn   ? [{ label: "Submitted",    value: fmtDate(req.createdOn) }] : []),
+                    { label: "Employee ID", value: req.employeeID || "—" },
+                  ].map((row, i) => (
+                    <View key={row.label} className={`flex-row justify-between items-center py-3.5 px-4 gap-4 ${i === 0 ? "" : "border-t border-slate-100"}`}>
+                      <Text className="text-sm text-slate-500 flex-1">{row.label}</Text>
+                      <Text className="text-sm font-semibold text-[#1b2333] text-right">{row.value}</Text>
                     </View>
                   ))}
                 </View>
 
-                {/* remarks */}
-                {!!req.remarks && (
-                  <View
-                    className="bg-white rounded-2xl p-4 mb-3"
-                    style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}
-                  >
-                    <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-widest mb-2">Remarks</Text>
-                    <Text className="text-[13px] text-[#1b2333] leading-5">{req.remarks}</Text>
-                  </View>
-                )}
-
-                {/* auto status */}
-                <View
-                  className="bg-white rounded-2xl overflow-hidden mb-3"
-                  style={{ shadowColor: "#14213a", shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1 }}
-                >
-                  <View className="p-4 border-b border-[#f0f2f5]">
-                    <Text className="text-[11px] font-bold text-[#7a8499] uppercase tracking-widest">Before you decide</Text>
-                  </View>
-                  <View className="p-4">
-                    <AutoStatusUpdate fileId={req._id || ""} onContinue={() => {}} onClose={onClose} />
-                  </View>
+                {/* Status timeline */}
+                <View className="bg-white rounded-2xl border border-[#e7eaf0] p-4 mb-5">
+                  <AutoStatusUpdate fileId={req._id || ""} onContinue={() => {}} onClose={onClose} />
                 </View>
-
-                {/* actions */}
-                {showActions && (
-                  <View className="flex-row gap-3 mb-4">
-                    {canReject && (
-                      <Pressable
-                        onPress={openRejectSheet}
-                        className="flex-1 items-center justify-center py-4 rounded-2xl border border-[#f1c0c0] bg-white active:opacity-80"
-                      >
-                        <Ionicons name="close" size={16} color="#c53030" />
-                        <Text className="text-[14px] font-semibold text-[#c53030] mt-1">Reject</Text>
-                      </Pressable>
-                    )}
-                    {canApprove && (
-                      <Pressable
-                        onPress={() => handleAction("approve")}
-                        disabled={posting}
-                        className="flex-1 items-center justify-center py-4 rounded-2xl bg-[#1f6b3f] active:bg-[#185a34]"
-                        style={{ shadowColor: "#1f6b3f", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 }}
-                      >
-                        {posting && action === "approve"
-                          ? <ActivityIndicator size="small" color="#fff" />
-                          : <>
-                              <Ionicons name="checkmark" size={16} color="#fff" />
-                              <Text className="text-[14px] font-bold text-white mt-1">Approve</Text>
-                            </>
-                        }
-                      </Pressable>
-                    )}
-                  </View>
-                )}
-
               </View>
             ) : (
               <View className="items-center justify-center py-24">
@@ -342,58 +351,89 @@ export default function OtRequestsPopupApprover({
             )}
           </ScrollView>
 
-          {/* reject sheet */}
-          {rejectSheet && (
-            <Modal visible={rejectSheet} transparent animationType="none" onRequestClose={closeRejectSheet}>
-              <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-                <Pressable className="flex-1 bg-[#14213a]/50" onPress={closeRejectSheet}>
-                  <Animated.View
-                    style={{
-                      position: "absolute", bottom: 0, left: 0, right: 0,
-                      backgroundColor: "#fff", borderTopLeftRadius: 20, borderTopRightRadius: 20,
-                      transform: [{ translateY: sheetAnim }],
-                    }}
-                  >
-                    <Pressable onPress={e => e.stopPropagation()}>
-                      <View className="p-5" style={{ paddingBottom: Platform.OS === "ios" ? 32 : 20 }}>
-                        <View className="w-9 h-1 rounded-sm bg-[#e2e8f0] self-center mb-4" />
-                        <Text className="text-[17px] font-bold text-[#1b2333] mb-1">
-                          Reject {empName}'s request?
-                        </Text>
-                        <Text className="text-[13px] text-[#7a8499] mb-4">
-                          OT Apply · {fmtDate(req?.date)} · {fmtHours(req?.calculatedOT ?? 0)}
-                        </Text>
-                        <TextInput
-                          value={comment}
-                          onChangeText={v => { setComment(v); if (v.trim()) setCommentError("") }}
-                          placeholder="Reason for rejecting (shared with the employee)…"
-                          placeholderTextColor="#a3abbb"
-                          multiline numberOfLines={4} textAlignVertical="top"
-                          className={`border rounded-xl p-3 text-[13px] text-[#1b2333] min-h-[84px] ${commentError ? "border-[#c53030] bg-white" : "border-[#e7eaf0] bg-[#f3f5f9]"}`}
-                        />
-                        {!!commentError && <Text className="text-[12px] text-[#c53030] mt-1.5">{commentError}</Text>}
-                        <View className="flex-row gap-2.5 mt-4">
-                          <Pressable onPress={closeRejectSheet} className="flex-1 items-center py-[13px] rounded-xl bg-[#f3f5f9] active:opacity-80">
-                            <Text className="text-[14px] font-semibold text-[#1b2333]">Go back</Text>
-                          </Pressable>
-                          <Pressable
-                            onPress={() => handleAction("reject")}
-                            disabled={posting}
-                            className="flex-1 items-center py-[13px] rounded-xl bg-[#c53030] active:opacity-80"
-                          >
-                            {posting && action === "reject"
-                              ? <ActivityIndicator size="small" color="#fff" />
-                              : <Text className="text-[14px] font-bold text-white">Reject</Text>
-                            }
-                          </Pressable>
-                        </View>
-                      </View>
-                    </Pressable>
-                  </Animated.View>
+          {/* Bottom action bar */}
+          {req && showActions && (
+            <View
+              className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#e7eaf0] flex-row px-4 pt-3.5 gap-3"
+              style={{ paddingBottom: insets.bottom > 0 ? insets.bottom + 4 : 16 }}
+            >
+              {canCancel && (
+                <Pressable
+                  onPress={() => openSheet("cancel")}
+                  className="flex-1 py-[15px] rounded-[14px] border-[1.5px] border-[#d1d5db] bg-white items-center justify-center"
+                >
+                  <Text className="text-[15px] font-semibold text-[#1b2333]">Cancel</Text>
                 </Pressable>
-              </KeyboardAvoidingView>
-            </Modal>
+              )}
+              {canReject && (
+                <Pressable
+                  onPress={() => openSheet("reject")}
+                  className="flex-1 py-[15px] rounded-[14px] border-[1.5px] border-[#f1c0c0] bg-white items-center justify-center"
+                >
+                  <Text className="text-[15px] font-semibold text-[#c53030]">Reject</Text>
+                </Pressable>
+              )}
+              {canApprove && (
+                <Pressable
+                  onPress={() => openSheet("approve")}
+                  className="flex-1 py-[15px] rounded-[14px] bg-[#1f6b3f] items-center justify-center"
+                >
+                  <Text className="text-[15px] font-bold text-white">Approve</Text>
+                </Pressable>
+              )}
+            </View>
           )}
+
+          {/* Confirm sheet — approve / reject / cancel */}
+          <Modal visible={rejectSheet} transparent animationType="fade" onRequestClose={closeRejectSheet}>
+            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
+              <Pressable style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" }} onPress={closeRejectSheet}>
+                <Pressable onPress={() => {}}>
+                  <View className="bg-white rounded-tl-[18px] rounded-tr-[18px] px-4 pt-[22px]" style={{ paddingBottom: insets.bottom + 18 }}>
+                    <Text className="text-[17px] font-bold text-[#1b2333]">
+                      {sheetAction === "approve" ? "Approve this request?" : sheetAction === "cancel" ? "Cancel this request?" : "Reject this request?"}
+                    </Text>
+                    <Text className="text-[13px] text-[#7a8499] mt-1.5 mb-5 leading-5">
+                      {sheetAction === "approve"
+                        ? `${empName}'s OT request for ${fmtDate(req?.date)} (${fmtHours(req?.calculatedOT ?? 0)}) will be approved.`
+                        : sheetAction === "cancel"
+                          ? `${empName}'s OT request for ${fmtDate(req?.date)} (${fmtHours(req?.calculatedOT ?? 0)}) will be withdrawn.`
+                          : `${empName}'s OT request for ${fmtDate(req?.date)} (${fmtHours(req?.calculatedOT ?? 0)}) will be rejected and the employee notified.`}
+                    </Text>
+                    <TextInput
+                      value={comment}
+                      onChangeText={v => { setComment(v); if (v.trim()) setCommentError("") }}
+                      placeholder={sheetAction === "approve" ? "Comment (optional)" : sheetAction === "cancel" ? "Reason for cancellation" : "Reason for rejection (shared with the employee)"}
+                      placeholderTextColor="#7a8499"
+                      multiline
+                      className="bg-[#f3f5f9] rounded-xl px-[14px] py-3 text-[13px] text-[#1b2333] mb-2"
+                      style={{ minHeight: 60, textAlignVertical: "top", borderWidth: commentError ? 1 : 0, borderColor: "#c53030" }}
+                    />
+                    {!!commentError && <Text className="text-xs text-[#c53030] mb-3">{commentError}</Text>}
+                    <View className="flex-row gap-[10px] mt-1">
+                      <Pressable onPress={closeRejectSheet} className="flex-1 py-[14px] rounded-xl items-center bg-[#f3f5f9]">
+                        <Text className="text-sm font-semibold text-[#1b2333]">
+                          {sheetAction === "cancel" ? "Keep it" : sheetAction === "approve" ? "Not now" : "Go back"}
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => handleAction(sheetAction)}
+                        disabled={posting}
+                        className={`flex-1 py-[14px] rounded-xl items-center ${sheetAction === "approve" ? "bg-[#1f6b3f]" : "bg-[#c53030]"}`}
+                        style={{ opacity: posting ? 0.5 : 1 }}
+                      >
+                        {posting
+                          ? <ActivityIndicator size="small" color="#fff" />
+                          : <Text className="text-sm font-semibold text-white">
+                              {sheetAction === "approve" ? "Yes, approve" : sheetAction === "cancel" ? "Yes, cancel" : "Yes, reject"}
+                            </Text>}
+                      </Pressable>
+                    </View>
+                  </View>
+                </Pressable>
+              </Pressable>
+            </KeyboardAvoidingView>
+          </Modal>
         </View>
       )}
     </Modal>
