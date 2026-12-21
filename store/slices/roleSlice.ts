@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { extractEntitlementRole } from '@/utils/jwt';
-import { BffUserProfile, getBffUserProfile } from '@/hooks/auth/bff-session';
+import { BffUserProfile, getBffUserProfile, getProfileEmployeeId, NO_ACCOUNT_MESSAGE } from '@/hooks/auth/bff-session';
 import { authedFetch } from '@/hooks/api/authed-fetch';
 import { getApiBaseUrl } from '@/constants/api';
 
@@ -52,13 +52,15 @@ const initialState: RoleState = {
  * Initialize role state directly from the BFF login profile.
  * - entitlementCode: first role in profile.roles matching ECT-CLMS or ECT-CHT
  * - org / tenantCode: profile.tenantCode
- * - employeeId: profile.username
+ * - employeeId: the employee ID from the profile; if missing the account does not exist in this system (rejects)
  */
 export const initializeRoleFromBffProfile = createAsyncThunk(
   'role/initializeFromBffProfile',
   async (profile: BffUserProfile, { rejectWithValue }) => {
     try {
       // Reuse the same entitlement extraction logic by wrapping roles as JwtPayload
+      const employeeId = getProfileEmployeeId(profile);
+      if (!employeeId) return rejectWithValue(NO_ACCOUNT_MESSAGE);
       const roleType = extractEntitlementRole({ roles: profile.roles });
 
       return {
@@ -66,7 +68,7 @@ export const initializeRoleFromBffProfile = createAsyncThunk(
         groups: [] as string[],
         roles: profile.roles,
         realmRoles: [] as string[],
-        employeeId: profile.username,
+        employeeId,
         org: profile.tenantCode,
         sub: null,
         email: profile.email,

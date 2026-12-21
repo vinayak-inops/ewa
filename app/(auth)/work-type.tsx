@@ -6,12 +6,11 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StatusBar,
   Text,
-  View,
+  View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -123,11 +122,11 @@ export default function WorkTypeScreen() {
       {/* ── Header ── */}
       <View className="px-6 pt-4 pb-4 border-b border-slate-100 gap-3">
         <View className="flex-row items-center justify-between">
-          <Image
+          {/* <Image
             source={require('@/assets/images/logoiddion.png')}
             className="w-[110px] h-[34px]"
             resizeMode="contain"
-          />
+          /> */}
           <Text className="text-[12px] font-semibold text-slate-500">Step 1 of 2</Text>
         </View>
         {/* Progress bar */}

@@ -1,0 +1,460 @@
+import AutoStatusUpdate from "@/components/ui/auto-status-update"
+import OutDutySubmitSuccess from "../_components/out-duty-submit-success"
+import { useGetRequest } from "@/hooks/api/useGetRequest"
+import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useRolePermissions } from "@/hooks/api/useRolePermissions"
+import { useScreenPermissions } from "@/hooks/auth/useScreenPermissions"
+import { Ionicons } from "@expo/vector-icons"
+import React, { useEffect, useMemo, useState } from "react"
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native"
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
+
+/* ── Types ── */
+
+interface OutDutyRequest {
+  _id: string
+  employeeID: string
+  employeeName?: string
+  uploadedBy?: string
+  fromDate?: string
+  toDate?: string
+  fromDuration?: string
+  toDuration?: string
+  Reason?: string
+  OutDutyAddress?: string
+  remarks?: string
+  workflowState?: string
+  appliedDate?: string
+  organizationCode: string
+  tenantCode: string
+  comment?: string
+  createdOn?: string
+  workflowName?: string
+  stateEvent?: string
+  isDeleted?: boolean
+  approverID?: string
+}
+
+export interface OutDutyRequestsApproverProps {
+  isOpen: boolean
+  onClose: () => void
+  initialSelectedRequest?: OutDutyRequest | null
+  selectedRequestId?: string | null
+  sourceCollectionName?: string
+  onActionSuccess?: () => void
+}
+
+/* ── Helpers ── */
+
+function mapBackend(item: any): OutDutyRequest {
+  return {
+    _id: item._id,
+    uploadedBy: item.uploadedBy || "",
+    employeeID: item.employeeID || "",
+    employeeName: item.employeeName || "",
+    fromDate: item.fromDate || "",
+    toDate: item.toDate || "",
+    fromDuration: item.fromDuration || "",
+    toDuration: item.toDuration || "",
+    Reason: item.Reason || "",
+    OutDutyAddress: item.OutDutyAddress || "",
+    remarks: item.remarks || "",
+    workflowState: item.workflowState,
+    appliedDate: item.appliedDate,
+    organizationCode: item.organizationCode || "",
+    tenantCode: item.tenantCode || "",
+    comment: item.comment || "",
+    createdOn: item.createdOn,
+    workflowName: item.workflowName,
+    stateEvent: item.stateEvent,
+    isDeleted: item.isDeleted,
+    approverID: item.approverID || item.approvedBy || item.rejectedBy || item.cancelledBy || "",
+  }
+}
+
+function formatDate(v?: string) {
+  if (!v) return "—"
+  try { return new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) }
+  catch { return v }
+}
+
+function formatShortDate(v?: string) {
+  if (!v) return "—"
+  try { return new Date(v).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) }
+  catch { return v }
+}
+
+function statusConfig(ws?: string) {
+  const s = (ws || "").toUpperCase()
+  if (s === "APPROVED") return { bgClass: "bg-[#e8f3ec]", textClass: "text-[#1f6b3f]", label: "Approved" }
+  if (s === "REJECTED") return { bgClass: "bg-[#fdecec]", textClass: "text-[#c53030]", label: "Rejected" }
+  if (s === "CANCELLED" || s === "CANCEL") return { bgClass: "bg-[#f5f5f5]", textClass: "text-[#616161]", label: "Cancelled" }
+  if (s === "FAILED") return { bgClass: "bg-[#fff3e0]", textClass: "text-[#e65100]", label: "Failed" }
+  return { bgClass: "bg-[#fdf3e1]", textClass: "text-[#d97706]", label: "Pending" }
+}
+
+/* ── Detail row ── */
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="flex-row justify-between gap-4 py-[13px] border-b border-[#e7eaf0]">
+      <Text className="text-[13px] text-[#7a8499]">{label}</Text>
+      <Text className="text-[13px] font-semibold text-[#1b2333] text-right flex-1">{value}</Text>
+    </View>
+  )
+}
+
+/* ── Main component ── */
+
+export default function OutDutyRequestsPopupApprover({
+  isOpen,
+  onClose,
+  initialSelectedRequest,
+  selectedRequestId,
+  sourceCollectionName,
+  onActionSuccess,
+}: OutDutyRequestsApproverProps) {
+  const insets = useSafeAreaInsets()
+  const [selectedRequest, setSelectedRequest] = useState<OutDutyRequest | null>(initialSelectedRequest || null)
+  const [statusAction, setStatusAction]       = useState<"approve" | "reject" | null>(null)
+  const [statusComment, setStatusComment]     = useState("")
+  const [statusLoading, setStatusLoading]     = useState(false)
+  const [statusError, setStatusError]         = useState("")
+  const [submitSuccess, setSubmitSuccess]     = useState<"approve" | "reject" | null>(null)
+  const [commentError, setCommentError]       = useState(false)
+  const [showAllDetails, setShowAllDetails]   = useState(false)
+
+  const { loading: permsLoading } = useRolePermissions()
+  const approverPerms = useScreenPermissions("applicationApprover", "outDuty")
+  const canApprove    = !permsLoading && !!approverPerms?.approve
+  const canReject     = !permsLoading && !!approverPerms?.reject
+
+  const resetPopupState = () => {
+    setSelectedRequest(initialSelectedRequest || null)
+    setStatusAction(null)
+    setStatusComment("")
+    setStatusLoading(false)
+    setStatusError("")
+    setSubmitSuccess(null)
+    setCommentError(false)
+    setShowAllDetails(false)
+  }
+
+  useEffect(() => { if (!isOpen) resetPopupState() }, [isOpen])
+  useEffect(() => { setSelectedRequest(initialSelectedRequest || null) }, [initialSelectedRequest])
+
+  const collectionName = useMemo(() => {
+    if (sourceCollectionName) return sourceCollectionName
+    const wf = (selectedRequest?.workflowState || "").toUpperCase()
+    if (wf === "APPROVED" || wf === "REJECTED" || wf === "CANCELLED") return "outDutyApplicationTransaction"
+    return "outDutyApplication"
+  }, [selectedRequest?.workflowState, sourceCollectionName])
+
+  const buildRequestData = useMemo(() => {
+    const d: any[] = []
+    if (selectedRequestId) d.push({ field: "_id", operator: "eq", value: selectedRequestId })
+    return d
+  }, [selectedRequestId])
+
+  const { loading: isLoading, refetch } = useGetRequest<any>({
+    url: `${collectionName}/search`,
+    method: "POST",
+    data: buildRequestData,
+    enabled: Boolean(selectedRequestId),
+    onSuccess: (data: any) => {
+      if (data && Array.isArray(data)) {
+        const mapped = data.map(mapBackend)
+        const found = mapped.find((r) => r._id === selectedRequestId)
+        if (found) setSelectedRequest(found)
+      }
+    },
+    onError: () => {},
+  })
+
+  const { post: postAction } = usePostRequest<any>({
+    url: collectionName,
+    onSuccess: () => {
+      refetch()
+      onActionSuccess?.()
+      setSubmitSuccess(statusAction)
+      setStatusLoading(false)
+      setStatusAction(null)
+      setStatusComment("")
+      setStatusError("")
+    },
+    onError: () => {
+      setStatusLoading(false)
+      setStatusError("Failed to update request. Please try again.")
+    },
+  })
+
+  useEffect(() => { if (selectedRequestId) refetch() }, [selectedRequestId])
+
+  const ws = (selectedRequest?.workflowState || "").toUpperCase()
+  const isProcessed = ws === "APPROVED" || ws === "REJECTED" || ws === "CANCELLED" || ws === "FAILED"
+
+  const handleAction = (action: "approve" | "reject") => {
+    if (action === "reject" && !statusComment.trim()) { setCommentError(true); return }
+    setStatusLoading(true)
+    setStatusError("")
+    setCommentError(false)
+
+    const stateEvent  = action === "reject" ? "REJECT" : "NEXT"
+    const pad = (n: number) => n < 10 ? `0${n}` : `${n}`
+    const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
+    const createdOn = `${ist.getFullYear()}-${pad(ist.getMonth()+1)}-${pad(ist.getDate())}T${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())}.000+05:30`
+
+    const approverId = selectedRequest?.approverID || ""
+    const data: any = {
+      _id: selectedRequest?._id,
+      tenantCode: selectedRequest?.tenantCode || "",
+      workflowName: selectedRequest?.workflowName || "outDuty Application",
+      stateEvent,
+      organizationCode: selectedRequest?.organizationCode || "",
+      isDeleted: selectedRequest?.isDeleted || false,
+      employeeID: selectedRequest?.employeeID,
+      fromDate: selectedRequest?.fromDate,
+      toDate: selectedRequest?.toDate,
+      fromDuration: selectedRequest?.fromDuration,
+      toDuration: selectedRequest?.toDuration,
+      Reason: selectedRequest?.Reason,
+      OutDutyAddress: selectedRequest?.OutDutyAddress,
+      remarks: selectedRequest?.remarks,
+      appliedDate: selectedRequest?.appliedDate,
+      uploadedBy: selectedRequest?.uploadedBy || "user",
+      createdOn: selectedRequest?.createdOn || createdOn,
+      workflowState: selectedRequest?.workflowState,
+      action,
+      comment: statusComment,
+      approverID: approverId,
+    }
+    if (action === "approve" && approverId) data.approvedBy = approverId
+    if (action === "reject"  && approverId) data.rejectedBy  = approverId
+
+    setStatusAction(action)
+    postAction({ tenant: selectedRequest?.tenantCode || "", action: "insert", id: selectedRequest?._id, event: "application", collectionName, data })
+  }
+
+  /* ── Success screen ── */
+
+  if (submitSuccess) {
+    const successRows = [
+      { label: "Request ID", value: selectedRequest?._id || "—" },
+      { label: "Type",       value: "Out Duty" },
+      { label: "Dates",      value: `${formatShortDate(selectedRequest?.fromDate)} – ${formatShortDate(selectedRequest?.toDate)}` },
+    ]
+    return (
+      <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+        <OutDutySubmitSuccess
+          variant={submitSuccess === "approve" ? "success" : "reject"}
+          rows={successRows}
+          showSecondary
+          onDone={onClose}
+          onTrack={onClose}
+        />
+      </Modal>
+    )
+  }
+
+  /* ── Main render ── */
+
+  const sc = selectedRequest ? statusConfig(selectedRequest.workflowState) : null
+  const period = selectedRequest?.fromDate && selectedRequest?.toDate
+    ? `${formatShortDate(selectedRequest.fromDate)} – ${formatShortDate(selectedRequest.toDate)}`
+    : selectedRequest?.fromDate ? formatDate(selectedRequest.fromDate) : "—"
+  const empName    = selectedRequest?.employeeName || selectedRequest?.uploadedBy || selectedRequest?.employeeID || "—"
+  const initials   = empName !== "—"
+    ? empName.split(" ").map((w: string) => w[0]).join("").slice(0, 2).toUpperCase()
+    : selectedRequest?.employeeID?.slice(0, 2).toUpperCase() || "—"
+
+  return (
+    <Modal visible={isOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View className="flex-1">
+
+        {/* Navy header with employee profile */}
+        <SafeAreaView edges={["top"]} className="bg-[#14213a]">
+          <View className="flex-row items-center gap-3 px-4 pt-3 pb-2">
+            <Pressable onPress={onClose} hitSlop={8} className="w-7 h-7 items-center justify-center">
+              <Ionicons name="arrow-back" size={20} color="#fff" />
+            </Pressable>
+            <View className="flex-1">
+              <Text className="text-[17px] font-bold text-white">Review request</Text>
+              {selectedRequest?._id && (
+                <Text className="text-[11px] text-[#aab4c8] mt-0.5">
+                  {selectedRequest._id}{selectedRequest.createdOn
+                    ? ` · Applied ${new Date(selectedRequest.createdOn).toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}`
+                    : ""}
+                </Text>
+              )}
+            </View>
+          </View>
+
+          {selectedRequest && (
+            <View className="flex-row items-center gap-3 px-4 pb-5 mt-1">
+              <View className="w-[42px] h-[42px] rounded-full bg-[#e8f3ec] items-center justify-center border-2 border-white/20">
+                <Text className="text-sm font-bold text-[#1f6b3f]">{initials}</Text>
+              </View>
+              <View>
+                <Text className="text-base font-bold text-white">{empName}</Text>
+                <Text className="text-[11px] text-[#aab4c8]">ID {selectedRequest.employeeID}</Text>
+              </View>
+            </View>
+          )}
+          {!selectedRequest && <View className="pb-14" />}
+        </SafeAreaView>
+
+        <ScrollView
+          className="flex-1 bg-[#f3f5f9] -mt-10"
+          contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
+          showsVerticalScrollIndicator={false}
+        >
+          {selectedRequest ? (
+            <View className="px-4 pt-4">
+
+              {/* Summary card */}
+              <View className="bg-white rounded-[14px] border border-[#e7eaf0] mb-5"
+                style={{ shadowColor: "#14213a", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
+                <View className="flex-row items-start gap-3 p-4">
+                  <View className="w-10 h-10 rounded-[10px] bg-[#e8edf8] items-center justify-center flex-shrink-0">
+                    <Ionicons name="briefcase-outline" size={19} color="#1a3a8f" />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[15px] font-bold text-[#1b2333]">Out Duty</Text>
+                    <Text className="text-xs text-[#7a8499] mt-0.5">{period}</Text>
+                  </View>
+                  {sc && (
+                    <View className={`rounded-[20px] px-[10px] py-1 flex-shrink-0 ${sc.bgClass}`}>
+                      <Text className={`text-[11px] font-semibold ${sc.textClass}`}>{sc.label}</Text>
+                    </View>
+                  )}
+                </View>
+                <View className="flex-row border-t border-[#e7eaf0] px-4 py-3">
+                  <View className="flex-1">
+                    <Text className="text-[11px] text-[#7a8499]">From</Text>
+                    <Text className="text-sm font-bold text-[#1b2333] mt-0.5">{formatDate(selectedRequest.fromDate)}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[11px] text-[#7a8499]">To</Text>
+                    <Text className="text-sm font-bold text-[#1b2333] mt-0.5">{formatDate(selectedRequest.toDate)}</Text>
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-[11px] text-[#7a8499]">Duration</Text>
+                    <Text className="text-sm font-bold text-[#1b2333] mt-0.5">{selectedRequest.fromDuration || "—"}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Before you decide — AutoStatusUpdate */}
+              <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-[10px]">Before you decide</Text>
+              <View className="bg-white rounded-[14px] border border-[#e7eaf0] p-4 mb-5">
+                {collectionName === "outDutyApplication" ? (
+                  <AutoStatusUpdate fileId={selectedRequest._id || ""} onContinue={() => {}} onClose={onClose} />
+                ) : (
+                  <View className="items-center py-4">
+                    <Text className="text-sm text-[#7a8499]">This application has already been processed.</Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Details section */}
+              <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-[10px]">Details</Text>
+              <View className="bg-white rounded-[14px] border border-[#e7eaf0] px-4 mb-5">
+                {!!selectedRequest.Reason        && <DetailRow label="Reason"      value={selectedRequest.Reason} />}
+                {!!selectedRequest.OutDutyAddress && <DetailRow label="Address"    value={selectedRequest.OutDutyAddress} />}
+                {!!selectedRequest.appliedDate    && <DetailRow label="Applied on" value={formatDate(selectedRequest.appliedDate)} />}
+                {!!selectedRequest.createdOn      && <DetailRow label="Submitted"  value={formatDate(selectedRequest.createdOn)} />}
+                {showAllDetails && (
+                  <>
+                    {!!selectedRequest.employeeID   && <DetailRow label="Employee ID"   value={selectedRequest.employeeID} />}
+                    {!!selectedRequest.fromDuration && <DetailRow label="From duration" value={selectedRequest.fromDuration} />}
+                    {!!selectedRequest.toDuration   && <DetailRow label="To duration"   value={selectedRequest.toDuration} />}
+                    {!!selectedRequest.remarks      && <DetailRow label="Remarks"       value={selectedRequest.remarks} />}
+                    {!!selectedRequest.comment      && <DetailRow label="Comment"       value={selectedRequest.comment} />}
+                  </>
+                )}
+                <Pressable onPress={() => setShowAllDetails(v => !v)} className="flex-row items-center gap-1 py-3">
+                  <Text className="text-[13px] font-semibold text-[#1f6b3f]">{showAllDetails ? "View less" : "View more"}</Text>
+                  <Ionicons name={showAllDetails ? "chevron-up" : "chevron-down"} size={14} color="#1f6b3f" />
+                </Pressable>
+              </View>
+
+              {/* Comment (only when pending) */}
+              {!isProcessed && (
+                <>
+                  <Text className="text-[11px] font-bold tracking-widest text-[#7a8499] uppercase mb-[10px]">Comment</Text>
+                  <TextInput
+                    value={statusComment}
+                    onChangeText={(t) => { setStatusComment(t); setCommentError(false) }}
+                    placeholder="Add a comment (needed to reject)"
+                    placeholderTextColor="#7a8499"
+                    multiline
+                    className={`bg-white rounded-[14px] border px-[14px] py-3 text-[13px] text-[#1b2333] mb-2 min-h-[76px] ${commentError ? "border-[#c53030]" : "border-[#e7eaf0]"}`}
+                    textAlignVertical="top"
+                  />
+                  {commentError && <Text className="text-xs text-[#c53030] mb-5">Please add a comment before rejecting.</Text>}
+                  {!!statusError && <Text className="text-xs text-[#c53030] mb-5">{statusError}</Text>}
+                </>
+              )}
+
+            </View>
+          ) : (
+            <View className="items-center justify-center pt-24 px-8">
+              {isLoading ? (
+                <ActivityIndicator size="large" color="#1f6b3f" />
+              ) : (
+                <>
+                  <Ionicons name="document-outline" size={48} color="#c8cdd8" />
+                  <Text className="text-sm text-[#7a8499] mt-3">No request selected</Text>
+                </>
+              )}
+            </View>
+          )}
+        </ScrollView>
+
+        {/* Approve / Reject action bar */}
+        {selectedRequest && !isProcessed && (canApprove || canReject) && (
+          <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#e7eaf0]"
+            style={{ paddingBottom: insets.bottom + 12, paddingTop: 12, paddingHorizontal: 16 }}>
+            <View className="flex-row gap-[10px]">
+              {canReject && (
+                <Pressable
+                  onPress={() => handleAction("reject")}
+                  disabled={statusLoading}
+                  className="flex-1 py-[14px] rounded-xl items-center border"
+                  style={{ borderColor: "#f1c0c0", opacity: statusLoading ? 0.5 : 1 }}
+                >
+                  {statusLoading && statusAction === "reject"
+                    ? <ActivityIndicator size="small" color="#c53030" />
+                    : <Text className="text-sm font-semibold text-[#c53030]">Reject</Text>
+                  }
+                </Pressable>
+              )}
+              {canApprove && (
+                <Pressable
+                  onPress={() => handleAction("approve")}
+                  disabled={statusLoading}
+                  className="flex-1 py-[14px] rounded-xl items-center bg-[#1f6b3f]"
+                  style={{ opacity: statusLoading ? 0.5 : 1 }}
+                >
+                  {statusLoading && statusAction === "approve"
+                    ? <ActivityIndicator size="small" color="#fff" />
+                    : <Text className="text-sm font-semibold text-white">Approve</Text>
+                  }
+                </Pressable>
+              )}
+            </View>
+          </View>
+        )}
+
+      </View>
+    </Modal>
+  )
+}

@@ -1,10 +1,10 @@
-import { Ionicons } from "@expo/vector-icons"
-import React, { useEffect, useRef } from "react"
+import { Ionicons } from "@expo/vector-icons";
+import React, { useEffect, useRef } from "react";
 import {
   Animated, Easing, Pressable,
   StatusBar, Text, TouchableOpacity, View,
-} from "react-native"
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
+} from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface Row { label: string; value: string; kind?: "text" | "status" }
 

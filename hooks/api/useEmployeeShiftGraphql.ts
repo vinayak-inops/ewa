@@ -1,7 +1,7 @@
 import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { useMemo } from "react"
 
-// ── Types (mirroring web hook interface exactly) ───────────────────────────────
+// ── Types ─────────────────────────────────────────────────────────────────────
 
 export interface FetchedEmployee {
   _id: string
@@ -12,16 +12,7 @@ export interface FetchedEmployee {
   organizationCode?: string
   contractorCode?: string
   tenantCode?: string
-  deployment?: {
-    effectiveFrom?: string
-    subsidiary?: { subsidiaryCode?: string; subsidiaryName?: string }
-    division?: { divisionCode?: string; divisionName?: string }
-    department?: { departmentCode?: string; departmentName?: string }
-    designation?: { designationCode?: string; designationName?: string }
-    location?: { locationCode?: string; locationName?: string }
-    grade?: { gradeCode?: string; gradeName?: string }
-    employeeCategory?: { employeeCategoryCode?: string; employeeCategoryName?: string }
-  }
+  deployment?: Record<string, any>
 }
 
 export interface ShiftGroupOption {
@@ -60,11 +51,6 @@ export interface UseEmployeeShiftGraphqlResult {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function getFirstValue(value: string | string[] | null | undefined): string | undefined {
-  const v = Array.isArray(value) ? value[0] : value
-  return typeof v === "string" && v.trim() ? v.trim() : undefined
-}
-
 function buildGrace(s: Record<string, unknown>): Record<string, unknown> {
   const nested = s.grace as Record<string, unknown> | undefined
   const src = nested ?? s
@@ -83,133 +69,77 @@ function buildGrace(s: Record<string, unknown>): Record<string, unknown> {
 }
 
 // ── Hook ──────────────────────────────────────────────────────────────────────
+// Single call: POST /api/query/employeeDetails/shiftsAllocated
+// Response: { shifts: [{ shiftCode, shiftName, shiftStart, shiftEnd, ... }], shiftGroups?: [...] }
 
 export function useEmployeeShiftGraphql({
   tenantCode,
   employeeId,
   shiftGroupCode,
   shiftGroupSearch = "",
-  hierarchyFilters = null,
 }: UseEmployeeShiftGraphqlParams): UseEmployeeShiftGraphqlResult {
+  const enabled = Boolean(employeeId?.trim() && tenantCode?.trim())
 
-  // ── 1. Fetch employee ────────────────────────────────────────────────────────
-
-  const employeeRequestData = useMemo(() => {
-    if (!employeeId?.trim() || !tenantCode?.trim()) return null
-    return [
-      { field: "tenantCode", operator: "is", value: tenantCode.trim() },
-      { field: "employeeID", operator: "eq", value: String(employeeId).trim() },
-    ]
-  }, [employeeId, tenantCode])
-
-  const { data: employeeRaw } = useGetRequest<any[]>({
-    url: "contract_employee/search?offset=0&limit=1",
+  const { data, loading, error } = useGetRequest<any>({
+    url: "employeeDetails/shiftsAllocated",
     method: "POST",
-    data: employeeRequestData ?? [],
-    enabled: Boolean(employeeRequestData),
+    attendance: false,
+    data: {
+      tenantCode: tenantCode?.trim() ?? "",
+      organizationCode: tenantCode?.trim() ?? "",
+      employeeID: employeeId?.trim() ?? "",
+    },
+    enabled,
   })
 
-  const fetchedEmployee = useMemo((): FetchedEmployee | null => {
-    if (!Array.isArray(employeeRaw) || employeeRaw.length === 0) return null
-    const e = employeeRaw[0]
-    return {
-      _id: e._id,
-      employeeID: e.employeeID ?? "",
-      firstName: e.firstName,
-      middleName: e.middleName,
-      lastName: e.lastName,
-      organizationCode: e.organizationCode,
-      contractorCode: e.contractorCode,
-      tenantCode: e.tenantCode,
-      deployment: e.deployment ?? {},
-    }
-  }, [employeeRaw])
-
-  // ── 2. Fetch shift groups ────────────────────────────────────────────────────
-
-  const shiftGroupRequestData = useMemo(() => {
-    if (!tenantCode?.trim()) return null
-    const deployment = fetchedEmployee?.deployment
-
-    const subsidiary = getFirstValue(hierarchyFilters?.subsidiary) ?? deployment?.subsidiary?.subsidiaryCode
-    const location   = getFirstValue(hierarchyFilters?.location)   ?? deployment?.location?.locationCode
-    const category   = getFirstValue(hierarchyFilters?.categories) ?? deployment?.employeeCategory?.employeeCategoryCode
-
-    const criteria: any[] = [
-      { field: "tenantCode", operator: "eq", value: tenantCode.trim() },
-    ]
-    if (subsidiary) criteria.push({ field: "subsidiary.subsidiaryCode", operator: "in", value: subsidiary })
-    if (location)   criteria.push({ field: "location.locationCode",     operator: "in", value: location })
-    if (category)   criteria.push({ field: "employeeCategory",          operator: "in", value: category })
-    if (shiftGroupSearch?.trim())
-      criteria.push({ field: "shiftGroupName", operator: "like", value: shiftGroupSearch.trim() })
-
-    return criteria
-  }, [tenantCode, fetchedEmployee, hierarchyFilters, shiftGroupSearch])
-
-  const {
-    data: shiftGroupsRaw,
-    loading: shiftGroupsLoading,
-    error: shiftGroupsErr,
-  } = useGetRequest<any[]>({
-    url: "shift/search?offset=0&limit=20",
-    method: "POST",
-    data: shiftGroupRequestData ?? [],
-    enabled: Boolean(shiftGroupRequestData),
-  })
+  const allShifts = useMemo((): Record<string, any>[] => {
+    const raw = Array.isArray(data) ? data[0] : data
+    return Array.isArray(raw?.shifts) ? raw.shifts : []
+  }, [data])
 
   const shiftGroups = useMemo((): ShiftGroupOption[] => {
-    if (!Array.isArray(shiftGroupsRaw)) return []
-    return shiftGroupsRaw.map((g: any) => ({
-      shiftGroupCode: g.shiftGroupCode ?? "",
-      shiftGroupName: g.shiftGroupName ?? "",
-    }))
-  }, [shiftGroupsRaw])
+    const raw = Array.isArray(data) ? data[0] : data
+    let groups: ShiftGroupOption[] = []
 
-  // ── 3. Fetch shifts by group ─────────────────────────────────────────────────
+    if (Array.isArray(raw?.shiftGroups)) {
+      groups = raw.shiftGroups.map((g: any) => ({
+        shiftGroupCode: g.shiftGroupCode ?? g.code ?? "",
+        shiftGroupName: g.shiftGroupName ?? g.name ?? g.shiftGroupCode ?? "",
+      }))
+    } else {
+      // derive from the group fields carried on each shift
+      const seen = new Map<string, ShiftGroupOption>()
+      allShifts.forEach((s) => {
+        const code = s.shiftGroupCode
+        if (code && !seen.has(code)) {
+          seen.set(code, { shiftGroupCode: code, shiftGroupName: s.shiftGroupName ?? code })
+        }
+      })
+      groups = [...seen.values()]
+    }
 
-  const shiftsByGroupRequestData = useMemo(() => {
-    if (!tenantCode?.trim() || !shiftGroupCode?.trim()) return null
-    return [
-      { field: "tenantCode",     operator: "eq", value: tenantCode.trim() },
-      { field: "shiftGroupCode", operator: "eq", value: shiftGroupCode.trim() },
-    ]
-  }, [tenantCode, shiftGroupCode])
-
-  const { data: shiftsByGroupRaw } = useGetRequest<any[]>({
-    url: "shift/search?offset=0&limit=20",
-    method: "POST",
-    data: shiftsByGroupRequestData ?? [],
-    enabled: Boolean(shiftsByGroupRequestData),
-  })
+    const q = shiftGroupSearch.trim().toLowerCase()
+    return q ? groups.filter((g) => g.shiftGroupName.toLowerCase().includes(q)) : groups
+  }, [data, allShifts, shiftGroupSearch])
 
   const shiftOptions = useMemo((): ShiftOption[] => {
-    if (!Array.isArray(shiftsByGroupRaw) || shiftsByGroupRaw.length === 0) return []
-    const options: ShiftOption[] = []
-    shiftsByGroupRaw.forEach((g: any) => {
-      const arr = g.shift
-      if (!Array.isArray(arr)) return
-      arr.forEach((s: Record<string, unknown>) => {
-        const shiftCode = (s.shiftCode as string) ?? ""
-        const shiftName = (s.shiftName as string) ?? ""
-        options.push({
-          shiftCode,
-          shiftName,
-          shift: { ...s },
-          grace: buildGrace(s),
-        })
-      })
-    })
-    return options
-  }, [shiftsByGroupRaw])
-
-  // ── Return ────────────────────────────────────────────────────────────────────
+    if (!shiftGroupCode?.trim()) return []
+    const hasGroupField = allShifts.some((s) => s.shiftGroupCode)
+    return allShifts
+      .filter((s) => !hasGroupField || s.shiftGroupCode === shiftGroupCode)
+      .map((s) => ({
+        shiftCode: s.shiftCode ?? "",
+        shiftName: s.shiftName ?? "",
+        shift: { ...s },
+        grace: buildGrace(s),
+      }))
+  }, [allShifts, shiftGroupCode])
 
   return {
-    fetchedEmployee,
+    fetchedEmployee: null,
     shiftGroups,
-    shiftGroupsLoading,
-    shiftGroupsError: shiftGroupsErr ?? undefined,
+    shiftGroupsLoading: loading,
+    shiftGroupsError: error ?? undefined,
     shiftOptions,
   }
 }

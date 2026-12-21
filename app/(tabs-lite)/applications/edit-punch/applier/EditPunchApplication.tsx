@@ -1,0 +1,424 @@
+﻿import { useGetRequest } from "@/hooks/api/useGetRequest"
+import { RootState } from "@/store"
+import { Ionicons } from "@expo/vector-icons"
+import { useRouter } from "expo-router"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native"
+import { SafeAreaView } from "react-native-safe-area-context"
+import { useSelector } from "react-redux"
+import EditPunchRequestsPopupApplier, { mapBackendToEditPunchRecord } from "./edit-punch-requests-popup-applier"
+
+type TabKey = "all" | "pending" | "approved" | "rejected" | "failed"
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "all",      label: "All" },
+  { key: "pending",  label: "Pending" },
+  { key: "approved", label: "Approved" },
+  { key: "rejected", label: "Rejected" },
+  { key: "failed",   label: "Failed" },
+]
+
+const TAB_URL: Record<TabKey, string> = {
+  all:      "applications/all",
+  pending:  "applications/pending",
+  approved: "applications/approved",
+  rejected: "applications/rejected",
+  failed:   "applications/failed",
+}
+
+const LIMIT = 20
+const PREFETCH_AT = 0.8
+
+function statusStyle(state: string) {
+  const s = (state || "").toUpperCase()
+  if (s === "APPROVED")  return { bgClass: "bg-[#e8f3ec]", textClass: "text-[#1f6b3f]", label: "Approved" }
+  if (s === "REJECTED")  return { bgClass: "bg-[#fdecec]", textClass: "text-[#d64545]", label: "Rejected" }
+  if (s === "CANCELLED") return { bgClass: "bg-[#f1f5f9]", textClass: "text-[#7a8499]", label: "Cancelled" }
+  if (s === "FAILED")    return { bgClass: "bg-[#fdecec]", textClass: "text-[#d64545]", label: "Failed" }
+  return { bgClass: "bg-[#fdf3e1]", textClass: "text-[#c2600f]", label: "Pending" }
+}
+
+function formatDate(iso: string): string {
+  if (!iso) return "—"
+  try {
+    const d = new Date(iso)
+    if (isNaN(d.getTime())) return iso
+    return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })
+  } catch { return iso }
+}
+
+function formatTime(iso: string): string {
+  if (!iso) return "—"
+  try {
+    const d = new Date(iso)
+    if (!isNaN(d.getTime())) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false })
+    return iso.slice(11, 16) || iso
+  } catch { return iso }
+}
+
+function mapItem(item: any) {
+  const ws = (item.workflowState || item.status || item.approvalStatus || "").toUpperCase()
+  return {
+    _id:             String(item._id?.$oid ?? item._id ?? item.id ?? item.applicationId ?? ""),
+    punchedTime:     item.punchedTime || "",
+    transactionTime: item.transactionTime || "",
+    inOut:           item.inOut || "",
+    typeOfMovement:  item.typeOfMovement || "",
+    attendanceDate:  item.attendanceDate || "",
+    workflowState:   ws || "PENDING",
+    createdOn:       item.createdOn || "",
+    raw:             item,
+  }
+}
+
+type MappedItem = ReturnType<typeof mapItem>
+
+interface CardProps { item: MappedItem; onPress: (item: MappedItem) => void }
+
+const PunchCard = React.memo(({ item, onPress }: CardProps) => {
+  const ss           = statusStyle(item.workflowState)
+  const io           = (item.inOut || "").trim().toLowerCase()
+  const punchLabel   = io === "i" || io === "in" ? "Punch In" : io === "o" || io === "out" ? "Punch Out" : (item.typeOfMovement || "Punch")
+  const punchTime    = formatTime(item.punchedTime)
+  const dateLabel    = formatDate(item.attendanceDate)
+  const wasLabel     = item.transactionTime ? formatTime(item.transactionTime) : null
+  const appliedLabel = formatDate(item.createdOn)
+  const st = (item.workflowState || "").toUpperCase()
+  const footRight =
+    st === "APPROVED"  ? { icon: "checkmark-circle" as const, text: "Approved",      textClass: "text-[#1f6b3f]", iconColor: "#1f6b3f" } :
+    st === "REJECTED"  ? { icon: "close-circle"     as const, text: "Rejected",      textClass: "text-[#d64545]", iconColor: "#d64545" } :
+    st === "CANCELLED" ? { icon: "ban"              as const, text: "Cancelled",     textClass: "text-[#7a8499]", iconColor: "#7a8499" } :
+    st === "FAILED"    ? { icon: "alert-circle"     as const, text: "Failed",        textClass: "text-[#d64545]", iconColor: "#d64545" } :
+                         { icon: "time-outline"     as const, text: "With approver", textClass: "text-[#7a8499]", iconColor: "#7a8499" }
+
+  return (
+    <Pressable onPress={() => onPress(item)} className="mb-3 active:opacity-90">
+      <View className="bg-white border border-[#e7eaf0] rounded-[14px]">
+        <View className="flex-row items-center gap-3 px-[14px] pt-[14px] pb-[10px]">
+          <View className="w-[38px] h-[38px] rounded-[10px] bg-[#e8f3ec] items-center justify-center">
+            <Ionicons name="finger-print-outline" size={18} color="#1f6b3f" />
+          </View>
+          <Text className="flex-1 text-[15px] font-bold text-[#1b2333]">{punchLabel}</Text>
+          <View className={`rounded-[20px] px-[10px] py-1 ${ss.bgClass}`}>
+            <Text className={`text-[11px] font-semibold ${ss.textClass}`}>{ss.label}</Text>
+          </View>
+        </View>
+
+        <View className="flex-row gap-4 px-[14px] pb-[12px]">
+          {!!dateLabel && (
+            <View className="flex-row items-center gap-1">
+              <Ionicons name="calendar-outline" size={13} color="#7a8499" />
+              <Text className="text-xs text-[#7a8499]">{dateLabel}</Text>
+            </View>
+          )}
+          {!!punchTime && (
+            <View className="flex-row items-center gap-1">
+              <Ionicons name="time-outline" size={13} color="#7a8499" />
+              <Text className="text-xs text-[#7a8499]">{punchTime}</Text>
+            </View>
+          )}
+          {!!wasLabel && (
+            <View className="flex-row items-center gap-1">
+              <Ionicons name="arrow-undo-outline" size={13} color="#7a8499" />
+              <Text className="text-xs text-[#7a8499]">was {wasLabel}</Text>
+            </View>
+          )}
+        </View>
+
+        <View className="flex-row justify-between items-center border-t border-[#e7eaf0] px-[14px] py-[10px]">
+          <View className="flex-row items-center gap-1">
+            <Ionicons name="calendar-outline" size={12} color="#7a8499" />
+            <Text className="text-xs text-[#7a8499]">Applied {appliedLabel}</Text>
+          </View>
+          <View className="flex-row items-center gap-1">
+            <Ionicons name={footRight.icon} size={12} color={footRight.iconColor} />
+            <Text className={`text-xs font-semibold ${footRight.textClass}`}>{footRight.text}</Text>
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  )
+})
+
+// ─── Tab Data Fetcher ─────────────────────────────────────────────────────────
+
+interface TabDataProps {
+  tab: TabKey
+  body: any
+  headers: any
+  searchTerm: string
+  onPress: (item: MappedItem) => void
+  loadMoreRef: React.MutableRefObject<(() => void) | null>
+  isRefreshing: boolean
+  onRefresh: () => void
+  initialTotal: number
+  isActive: boolean
+  refreshTrigger?: number
+}
+
+const EditPunchTabData = ({
+  tab, body, headers, searchTerm, onPress, loadMoreRef, isRefreshing, onRefresh,
+  initialTotal, isActive, refreshTrigger,
+}: TabDataProps) => {
+  const [items,       setItems]       = useState<MappedItem[]>([])
+  const [total,       setTotal]       = useState(initialTotal)
+  const [offset,      setOffset]      = useState(0)
+  const [isFirstLoad, setIsFirstLoad] = useState(true)
+
+  const isFetching = useRef(false)
+  const hasMoreRef = useRef(false)
+  const appLenRef  = useRef(0)
+
+  const { loading, refetch } = useGetRequest<{ data: any[]; totalCount: number }>({
+    url: TAB_URL[tab],
+    attendance: false,
+    method: "POST",
+    data: body,
+    headers,
+    params: { offset, limit: LIMIT },
+    onSuccess: (res: any) => {
+      const fetched: MappedItem[] = (res?.data ?? [])
+        .filter((i: any) => i && Object.keys(i).length > 0)
+        .map(mapItem)
+      setItems(prev => offset > 0 ? [...prev, ...fetched] : fetched)
+      setTotal(res?.totalCount ?? 0)
+      setIsFirstLoad(false)
+      isFetching.current = false
+    },
+  })
+
+  const hasMore = items.length < total
+  hasMoreRef.current = hasMore
+
+  const displayItems = useMemo(() => {
+    if (!searchTerm.trim()) return items
+    const q = searchTerm.trim().toLowerCase()
+    return items.filter(i => (i.attendanceDate || "").toLowerCase().includes(q))
+  }, [items, searchTerm])
+
+  appLenRef.current = displayItems.length
+
+  const loadMore = useCallback(() => {
+    if (isFetching.current || !hasMoreRef.current) return
+    isFetching.current = true
+    setOffset(o => o + LIMIT)
+  }, [])
+
+  if (isActive) loadMoreRef.current = loadMore
+
+  const handleRefetch = useCallback(() => {
+    setOffset(0)
+    setItems([])
+    setTotal(0)
+    setIsFirstLoad(true)
+    isFetching.current = false
+    refetch()
+  }, [refetch])
+
+  useEffect(() => { if (refreshTrigger) handleRefetch() }, [refreshTrigger])
+
+  const renderItem   = useCallback(({ item }: { item: MappedItem }) => <PunchCard item={item} onPress={onPress} />, [onPress])
+  const keyExtractor = useCallback((item: MappedItem, index: number) => item._id || String(index), [])
+
+  const onViewableItemsChanged = useRef(({ viewableItems }: any) => {
+    if (!viewableItems.length) return
+    const lastIdx = Math.max(...viewableItems.map((v: any) => v.index ?? 0))
+    if (lastIdx >= appLenRef.current * PREFETCH_AT) loadMore()
+  }).current
+
+  const viewabilityConfig = useRef({ viewAreaCoveragePercentThreshold: 10 }).current
+
+  if (isFirstLoad && loading) {
+    return (
+      <View className="flex-1 items-center justify-center">
+        <ActivityIndicator size="large" color="#1f6b3f" />
+      </View>
+    )
+  }
+
+  return (
+    <FlatList
+      data={displayItems}
+      keyExtractor={keyExtractor}
+      renderItem={renderItem}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 2, paddingBottom: 100 }}
+      refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { handleRefetch(); onRefresh() }} tintColor="#1f6b3f" />}
+      showsVerticalScrollIndicator={false}
+      onViewableItemsChanged={onViewableItemsChanged}
+      viewabilityConfig={viewabilityConfig}
+      windowSize={5}
+      maxToRenderPerBatch={10}
+      initialNumToRender={10}
+      removeClippedSubviews
+      ListEmptyComponent={
+        <View className="pt-[60px] items-center gap-2">
+          <Ionicons name="document-outline" size={40} color="#c8cdd8" />
+          <Text className="text-[13px] text-[#7a8499]">No punch corrections found</Text>
+        </View>
+      }
+      ListFooterComponent={
+        loading && hasMore && items.length > 0
+          ? <View className="py-4 items-center"><ActivityIndicator size="small" color="#1f6b3f" /></View>
+          : null
+      }
+    />
+  )
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
+interface Props { refreshTrigger?: number; isSelfPermission?: boolean; isAllPermission?: boolean }
+
+export default function EditPunchApplication({ refreshTrigger }: Props) {
+  const router = useRouter()
+
+  const [activeTab,    setActiveTab]    = useState<TabKey>("all")
+  const [isPopupOpen,  setIsPopupOpen]  = useState(false)
+  const [selectedId,   setSelectedId]   = useState<string | null>(null)
+  const [selectedItem, setSelectedItem] = useState<MappedItem | null>(null)
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [searchTerm,   setSearchTerm]   = useState("")
+
+  const [allCount,      setAllCount]      = useState(0)
+  const [pendingCount,  setPendingCount]  = useState(0)
+  const [approvedCount, setApprovedCount] = useState(0)
+  const [rejectedCount, setRejectedCount] = useState(0)
+  const [failedCount,   setFailedCount]   = useState(0)
+
+  const [allData,      setAllData]      = useState<any[]>([])
+  const [pendingData,  setPendingData]  = useState<any[]>([])
+  const [approvedData, setApprovedData] = useState<any[]>([])
+  const [rejectedData, setRejectedData] = useState<any[]>([])
+  const [failedData,   setFailedData]   = useState<any[]>([])
+
+  const loadMoreRef = useRef<(() => void) | null>(null)
+
+  const employeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
+  const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
+
+  const body = useMemo(() => ({
+    tenantCode,
+    organizationCode: tenantCode,
+    employeeID: employeeId,
+    collections: ["editPunchApplication"],
+  }), [tenantCode, employeeId])
+
+  const headers = useMemo(() => ({
+    "X-Tenant":  tenantCode,
+    "X-User-Id": employeeId,
+  }), [tenantCode, employeeId])
+
+  // Tab counts
+  useGetRequest({ url: "applications/all",      attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setAllCount(res?.totalCount ?? 0); setAllData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/pending",  attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setPendingCount(res?.totalCount ?? 0); setPendingData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/approved", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setApprovedCount(res?.totalCount ?? 0); setApprovedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/rejected", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setRejectedCount(res?.totalCount ?? 0); setRejectedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/failed",   attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setFailedCount(res?.totalCount ?? 0); setFailedData(res?.data ?? []) } })
+
+  const tabCounts = useMemo<Record<TabKey, number>>(() => ({
+    all:      allCount,
+    pending:  pendingCount,
+    approved: approvedCount,
+    rejected: rejectedCount,
+    failed:   failedCount,
+  }), [allCount, pendingCount, approvedCount, rejectedCount, failedCount])
+
+  const handleCardPress  = useCallback((item: MappedItem) => { setSelectedId(item._id); setSelectedItem(item); setIsPopupOpen(true) }, [])
+  const handleClosePopup = useCallback(() => { setIsPopupOpen(false); setSelectedId(null); setSelectedItem(null) }, [])
+  const handlePullRefreshDone = useCallback(() => setIsRefreshing(false), [])
+
+  return (
+    <View className="flex-1 bg-[#f3f5f9]">
+
+      {/* Search + Tabs */}
+      <View className="px-4 pt-[14px] pb-[10px]">
+        <View className="flex-row items-center gap-2 bg-white border border-[#e7eaf0] rounded-xl px-[14px] py-3">
+          <Ionicons name="search-outline" size={16} color="#7a8499" />
+          <TextInput
+            className="flex-1 text-sm text-[#1b2333]"
+            placeholder="Search by date, type or status"
+            placeholderTextColor="#7a8499"
+            value={searchTerm}
+            onChangeText={setSearchTerm}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+          {searchTerm.length > 0 && (
+            <Pressable onPress={() => setSearchTerm("")} hitSlop={8}>
+              <Ionicons name="close-circle" size={16} color="#cbd5e1" />
+            </Pressable>
+          )}
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="bg-white border border-[#e7eaf0] rounded-xl mt-3"
+          contentContainerStyle={{ padding: 4, gap: 2 }}
+        >
+          {TABS.map(t => {
+            const active = activeTab === t.key
+            return (
+              <Pressable
+                key={t.key}
+                onPress={() => setActiveTab(t.key)}
+                className={`py-[7px] px-4 rounded-[9px] flex-row items-center justify-center gap-[5px] ${active ? "bg-[#f3f5f9]" : "bg-transparent"}`}
+              >
+                <Text className={`text-[13px] ${active ? "font-bold text-[#1b2333]" : "font-medium text-[#7a8499]"}`}>
+                  {t.label}
+                </Text>
+                <View className={`rounded-[10px] px-[6px] py-[1px] ${active ? "bg-[#1f6b3f]" : "bg-[#e7eaf0]"}`}>
+                  <Text className={`text-[11px] font-semibold ${active ? "text-white" : "text-[#7a8499]"}`}>
+                    {tabCounts[t.key]}
+                  </Text>
+                </View>
+              </Pressable>
+            )
+          })}
+        </ScrollView>
+      </View>
+
+      {/* All 5 tabs stay mounted — only the active one is visible */}
+      {TABS.map(t => (
+        <View key={t.key} style={{ display: activeTab === t.key ? "flex" : "none", flex: 1 }}>
+          <EditPunchTabData
+            tab={t.key}
+            body={body}
+            headers={headers}
+            searchTerm={searchTerm}
+            onPress={handleCardPress}
+            loadMoreRef={loadMoreRef}
+            isRefreshing={isRefreshing}
+            onRefresh={handlePullRefreshDone}
+            initialTotal={tabCounts[t.key]}
+            isActive={activeTab === t.key}
+            refreshTrigger={refreshTrigger}
+          />
+        </View>
+      ))}
+
+      {/* New application button */}
+      <SafeAreaView edges={["bottom"]} className="absolute bottom-0 left-0 right-0 bg-white border-t border-[#e7eaf0]">
+        <Pressable
+          onPress={() => router.push("/(tabs-lite)/applications/edit-punch/applier/form" as any)}
+          className="flex-row items-center justify-center gap-2 bg-[#1f6b3f] active:bg-[#185a34] rounded-[14px] py-[15px] mx-4 mt-3 mb-3"
+          style={{ shadowColor: "#1f6b3f", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 6 }}
+        >
+          <View className="w-[22px] h-[22px] rounded-full bg-white/20 items-center justify-center">
+            <Ionicons name="add" size={16} color="#fff" />
+          </View>
+          <Text className="text-[15px] font-bold text-white tracking-[0.2px]">Edit a punch</Text>
+        </Pressable>
+      </SafeAreaView>
+
+      <EditPunchRequestsPopupApplier
+        isOpen={isPopupOpen}
+        onClose={handleClosePopup}
+        selectedRequestId={selectedId}
+        initialSelectedRequest={selectedItem?.raw ? mapBackendToEditPunchRecord(selectedItem.raw) : null}
+        sourceCollectionName="editPunchApplication"
+        onActionSuccess={() => {}}
+      />
+    </View>
+  )
+}

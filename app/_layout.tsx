@@ -59,20 +59,18 @@ const TextWithDefaults = Text as typeof Text & { defaultProps?: { style?: unknow
 const TextInputWithDefaults = TextInput as typeof TextInput & { defaultProps?: { style?: unknown } };
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Inter: require('../assets/fonts/Inter-Variable.ttf'),
   });
   const colorScheme = useColorScheme();
   useBackgroundAuthLock();
 
   useEffect(() => {
-    if (!fontsLoaded) return;
-    SplashScreen.hideAsync().catch(() => {
-      // Ignore if already hidden.
-    });
-  }, [fontsLoaded]);
+    if (!fontsLoaded && !fontError) return;
+    SplashScreen.hideAsync().catch(() => {});
+  }, [fontsLoaded, fontError]);
 
-  if (fontsLoaded && !globalFontApplied) {
+  if ((fontsLoaded || fontError) && !globalFontApplied) {
     TextWithDefaults.defaultProps = TextWithDefaults.defaultProps ?? {};
     TextWithDefaults.defaultProps.style = [{ fontFamily: 'Inter' }, TextWithDefaults.defaultProps.style];
 
@@ -85,7 +83,7 @@ export default function RootLayout() {
     globalFontApplied = true;
   }
 
-  if (!fontsLoaded) {
+  if (!fontsLoaded && !fontError) {
     return <AppLoadingScreen />;
   }
 

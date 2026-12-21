@@ -29,7 +29,7 @@ export type UseGetRequestOptions<T> = {
   /** true (default) → /api/query/attendance/<url>  |  false → /api/query/<url> */
   attendance?: boolean;
   dependencies?: unknown[];
-  onSuccess?: (data: T) => void;
+  onSuccess?: (data: T, requestUrl?: string) => void;
   onError?: (error: Error) => void;
 };
 
@@ -131,7 +131,7 @@ export function useGetRequest<T>({
          
           const cachedData = cached.data as T;
           setData(cachedData);
-          onSuccessRef.current?.(cachedData);
+          onSuccessRef.current?.(cachedData, requestUrl);
           return;
         }
 
@@ -177,7 +177,7 @@ export function useGetRequest<T>({
           requestCache.delete(cacheKey);
         }
         setData(responseData);
-        onSuccessRef.current?.(responseData);
+        onSuccessRef.current?.(responseData, requestUrl);
       } catch (err) {
         const fetchError = err instanceof Error ? err : new Error('Request failed');
         setError(fetchError);

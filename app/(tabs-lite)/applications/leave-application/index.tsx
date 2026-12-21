@@ -5,11 +5,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import React, { useState } from 'react'
 import { Pressable, StatusBar, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import LeaveApplication from './_components/leave-application/LeaveApplication'
-import LeaveApplicationApprover from './_components/leave-application/LeaveApplicationApprover'
-import NewSpecialLeaveRequestModal from './_components/special-leave-application/NewSpecialLeaveRequestModal'
-import SpecialLeaveApplication from './_components/special-leave-application/SpecialLeaveApplication'
-import SpecialLeaveApplicationApprover from './_components/special-leave-application/SpecialLeaveApplicationApprover'
+import LeaveApplication from './leave-application/applier/LeaveApplication'
+import LeaveApplicationApprover from './leave-application/approver/LeaveApplicationApprover'
+import NewSpecialLeaveRequestModal from './special-leave-application/NewSpecialLeaveRequestModal'
+import SpecialLeaveApplication from './special-leave-application/applier/SpecialLeaveApplication'
+import SpecialLeaveApplicationApprover from './special-leave-application/approver/SpecialLeaveApplicationApprover'
 
 export default function LeaveApplicationPage() {
   const { mode, application } = useLocalSearchParams<{ mode?: string; application?: string }>()
@@ -76,7 +76,7 @@ export default function LeaveApplicationPage() {
 
       <View className="flex-1 bg-[#f3f5f9]">
 
-        {/* ── Header ── */}
+        {/* -- Header -- */}
         <SafeAreaView edges={['top']} className="bg-[#14213a]">
           <View className="flex-row items-center px-4 pt-[14px] pb-[18px]">
             <Pressable hitSlop={10} onPress={() => router.back()} className="mr-3">
@@ -99,7 +99,7 @@ export default function LeaveApplicationPage() {
           </View>
         </SafeAreaView>
 
-        {/* ── Body ── */}
+        {/* -- Body -- */}
         <View style={{ flex: 1 }}>
           {renderBody()}
         </View>

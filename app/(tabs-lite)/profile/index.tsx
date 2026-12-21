@@ -94,7 +94,7 @@ export default function LiteProfileScreen() {
     url: 'employeeDetails/profile',
     method: 'POST',
     attendance: false,
-    data: { employeeID: employeeId, tenantCode, organizationCode: tenantCode },
+    data: { employeeID: employeeId, tenantCode, organizationCode: tenantCode, isActive: true },
     enabled: !!(tenantCode && employeeId),
     onSuccess: () => {},
     onError: () => {},

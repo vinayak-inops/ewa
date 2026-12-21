@@ -1,5 +1,5 @@
 import { getPostLoginRoute } from '@/constants/app-variant';
-import { bffLogin, fetchCsrf } from '@/hooks/auth/bff-session';
+import { bffLogin, bffLogout, clearBffUserProfile, fetchCsrf, getProfileEmployeeId, NO_ACCOUNT_MESSAGE } from '@/hooks/auth/bff-session';
 import { isBiometricSessionActive, isBiometricSessionUnlocked, setBiometricSessionUnlocked, startBiometricSession } from '@/hooks/auth/biometric-session';
 import { hasGrantedPermissions, recordPostLoginState } from '@/hooks/auth/install-guard';
 import { getWorkType } from '@/hooks/auth/work-type-store';
@@ -54,6 +54,12 @@ export default function LoginScreen() {
     try {
       await fetchCsrf();
       const profile = await bffLogin(username.trim(), password);
+      if (!getProfileEmployeeId(profile)) {
+        // Authenticated, but there is no employee record for this login: do not continue as the username.
+        await bffLogout().catch(() => {});
+        await clearBffUserProfile().catch(() => {});
+        throw new Error(NO_ACCOUNT_MESSAGE);
+      }
       await startBiometricSession();
       await recordPostLoginState(profile.username);
       setBiometricSessionUnlocked(true);

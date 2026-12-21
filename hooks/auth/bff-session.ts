@@ -24,7 +24,20 @@ export type BffUserProfile = {
   email: string;
   tenantCode: string;
   roles: string[];
+  /** Real employee ID, if the BFF returns one (field name varies). */
+  employeeID?: string;
+  employeeId?: string;
+  empId?: string;
+  employeeCode?: string;
 };
+
+export const NO_ACCOUNT_MESSAGE = 'Your account is not created in this system.';
+
+/** The real employee ID from the profile, or null if the server did not send one (never the username). */
+export function getProfileEmployeeId(profile: BffUserProfile | null | undefined): string | null {
+  const id = profile?.employeeID || profile?.employeeId || profile?.empId || profile?.employeeCode;
+  return id ? String(id) : null;
+}
 
 export function getCsrfToken() { return csrfToken; }
 export function clearCsrfToken() { csrfToken = null; }
@@ -158,7 +171,6 @@ export async function bffLogin(username: string, password: string): Promise<BffU
   }
 
   const profile = (await res.json()) as BffUserProfile;
-  console.log('[BFF] bffLogin success profile:', profile);
   await saveBffUserProfile(profile);
   return profile;
 }

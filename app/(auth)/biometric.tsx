@@ -1,6 +1,6 @@
 import { getPostLoginRoute } from '@/constants/app-variant';
 import { clearBiometricSession, setBiometricSessionUnlocked } from '@/hooks/auth/biometric-session';
-import { getBffUserProfile, ensureSessionLoaded } from '@/hooks/auth/bff-session';
+import { bffLogout, clearBffUserProfile, ensureSessionLoaded, getBffUserProfile, NO_ACCOUNT_MESSAGE } from '@/hooks/auth/bff-session';
 import { AppDispatch } from '@/store';
 import { fetchRolePermissions, initializeRoleFromBffProfile } from '@/store/slices/roleSlice';
 import { Ionicons } from '@expo/vector-icons';
@@ -102,6 +102,12 @@ export default function BiometricScreen() {
       // Restore role info into Redux from the locally-cached BFF profile.
       try {
         const roleResult = await dispatch(initializeRoleFromBffProfile(profile));
+        if ((roleResult as any).payload === NO_ACCOUNT_MESSAGE) {
+          await bffLogout().catch(() => {});
+          await clearBffUserProfile().catch(() => {});
+          await fallbackToLogin();
+          return;
+        }
         const payload    = (roleResult as any).payload;
         const roleType   = payload?.roleType as string | null;
         const org        = payload?.org as string | null;
