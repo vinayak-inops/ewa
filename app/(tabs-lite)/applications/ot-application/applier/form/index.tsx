@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markOtSubmitted } from "../refreshSignal"
 import OtFormPopup from "./ot-form-popup"
 
 export default function OtFormPage() {
@@ -7,8 +8,8 @@ export default function OtFormPage() {
 
   return (
     <OtFormPopup
-      onClose={() => router.back()}
-      onSuccess={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/ot-application/applier" as any)}
+      onSuccess={() => { markOtSubmitted() }}
     />
   )
 }

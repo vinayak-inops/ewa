@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markPunchSubmitted } from "../refreshSignal"
 import PunchFormPopup from "./punch-form-popup"
 
 export default function PunchFormPage() {
@@ -7,10 +8,10 @@ export default function PunchFormPage() {
 
   return (
     <PunchFormPopup
-      onClose={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/punch-application/applier" as any)}
       prefillEmployeeId=""
       prefillDate=""
-      onSuccess={() => router.back()}
+      onSuccess={() => { markPunchSubmitted() }}
     />
   )
 }

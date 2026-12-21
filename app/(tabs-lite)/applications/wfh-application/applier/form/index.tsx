@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markWfhSubmitted } from "../refreshSignal"
 import WfhFormPopup from "./wfh-form-popup"
 
 export default function WfhFormPage() {
@@ -7,8 +8,8 @@ export default function WfhFormPage() {
 
   return (
     <WfhFormPopup
-      onClose={() => router.back()}
-      onSuccess={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/wfh-application/applier" as any)}
+      onSuccess={() => { markWfhSubmitted() }}
     />
   )
 }

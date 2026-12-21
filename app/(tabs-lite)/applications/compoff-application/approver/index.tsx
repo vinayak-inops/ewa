@@ -17,7 +17,7 @@ export default function CompoffApproverPage() {
         {/* Header */}
         <SafeAreaView edges={["top"]} className="bg-[#14213a]">
           <View className="flex-row items-center px-4 pt-[14px] pb-[18px]">
-            <Pressable hitSlop={10} onPress={() => router.back()} className="mr-3">
+            <Pressable hitSlop={10} onPress={() => router.navigate("/(tabs-lite)/applications" as any)} className="mr-3">
               <Ionicons name="arrow-back" size={22} color="#fff" />
             </Pressable>
             <View className="flex-1">

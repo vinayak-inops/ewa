@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useSelector } from 'react-redux'
+import { consumeLeaveSubmitted } from './refreshSignal'
 import LeaveRequestsPopupApplier, { mapBackendToLeaveRequest } from './leave-requests-popup-applier'
 
 type LeaveTabKey = "all" | "pending" | "approved" | "rejected"
@@ -245,7 +246,16 @@ export default function LeaveApplication({ isSelfPermission = false, isAllPermis
 
   const bumpRefreshKey = useCallback(() => setRefreshKey(k => k + 1), [])
 
-  useFocusEffect(useCallback(() => { bumpRefreshKey() }, []))
+  // Refetch only when returning from a successful submit (now, and once more
+  // shortly after since the workflow is processed asynchronously).
+  const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useFocusEffect(useCallback(() => {
+    if (!consumeLeaveSubmitted()) return
+    bumpRefreshKey()
+    if (submitTimer.current) clearTimeout(submitTimer.current)
+    submitTimer.current = setTimeout(bumpRefreshKey, 2000)
+  }, [bumpRefreshKey]))
+  useEffect(() => () => { if (submitTimer.current) clearTimeout(submitTimer.current) }, [])
   useEffect(() => { if (refreshTrigger) bumpRefreshKey() }, [refreshTrigger])
 
   const handleCardPress  = useCallback((item: any) => { setSelectedRequestId(item._id); setSelectedItem(item); setIsPopupOpen(true) }, [])

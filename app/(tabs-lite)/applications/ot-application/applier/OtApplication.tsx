@@ -1,11 +1,12 @@
 ﻿import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
-import { useRouter } from "expo-router"
+import { useFocusEffect, useRouter } from "expo-router"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from "react-native"
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useSelector } from "react-redux"
+import { consumeOtSubmitted } from "./refreshSignal"
 import OtRequestsPopupApplier, { mapBackendToOtRequest } from "./ot-requests-popup-applier"
 
 type TabKey = "all" | "pending" | "approved" | "rejected" | "failed"
@@ -265,6 +266,18 @@ interface Props { refreshTrigger?: number; isSelfPermission?: boolean; isAllPerm
 
 export default function OtApplication({ refreshTrigger }: Props) {
   const router  = useRouter()
+  const [submitKey, setSubmitKey] = useState(0)
+  const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Refetch only when returning from a successful submit (now, and once more
+  // shortly after since the workflow is processed asynchronously).
+  useFocusEffect(useCallback(() => {
+    if (!consumeOtSubmitted()) return
+    setSubmitKey(k => k + 1)
+    if (submitTimer.current) clearTimeout(submitTimer.current)
+    submitTimer.current = setTimeout(() => setSubmitKey(k => k + 1), 2000)
+  }, []))
+  useEffect(() => () => { if (submitTimer.current) clearTimeout(submitTimer.current) }, [])
   const insets  = useSafeAreaInsets()
 
   const [activeTab,    setActiveTab]    = useState<TabKey>("all")
@@ -304,11 +317,11 @@ export default function OtApplication({ refreshTrigger }: Props) {
   }), [tenantCode, employeeId])
 
   // Tab counts
-  useGetRequest({ url: "applications/all",      attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setAllCount(res?.totalCount ?? 0); setAllData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/pending",  attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setPendingCount(res?.totalCount ?? 0); setPendingData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/approved", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setApprovedCount(res?.totalCount ?? 0); setApprovedData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/rejected", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setRejectedCount(res?.totalCount ?? 0); setRejectedData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/failed",   attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setFailedCount(res?.totalCount ?? 0); setFailedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/all",      attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setAllCount(res?.totalCount ?? 0); setAllData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/pending",  attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setPendingCount(res?.totalCount ?? 0); setPendingData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/approved", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setApprovedCount(res?.totalCount ?? 0); setApprovedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/rejected", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setRejectedCount(res?.totalCount ?? 0); setRejectedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/failed",   attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setFailedCount(res?.totalCount ?? 0); setFailedData(res?.data ?? []) } })
 
   const tabCounts = useMemo<Record<TabKey, number>>(() => ({
     all:      allCount,
@@ -388,7 +401,7 @@ export default function OtApplication({ refreshTrigger }: Props) {
             onRefresh={handlePullRefreshDone}
             initialTotal={tabCounts[t.key]}
             isActive={activeTab === t.key}
-            refreshTrigger={refreshTrigger}
+            refreshTrigger={(refreshTrigger ?? 0) + submitKey}
           />
         </View>
       ))}

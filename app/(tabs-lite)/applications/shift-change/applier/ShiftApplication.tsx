@@ -1,9 +1,11 @@
 ﻿import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
+import { useFocusEffect } from "expo-router"
 import React, {
   forwardRef,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -22,6 +24,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { useSelector } from "react-redux"
 import ShiftChangeFormPopup from "./form/ShiftChangeFormPopup"
+import { consumeShiftSubmitted } from "./refreshSignal"
 import ShiftRequestsPopupApplier, { mapBackendToShiftRequest } from "./shift-requests-popup-applier"
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -30,7 +33,7 @@ type TabKey = "all" | "pending" | "approved" | "rejected" | "failed"
 
 export type ShiftApplicationHandle = { loadMore: () => void }
 
-interface Props { onOpenForm?: () => void }
+interface Props { onOpenForm?: () => void; isSelfPermission?: boolean; isAllPermission?: boolean }
 
 export interface ShiftItem {
   _id: string
@@ -192,11 +195,12 @@ interface TabDataProps {
   onRefresh: () => void
   initialTotal: number
   isActive: boolean
+  refreshKey: number
 }
 
 const ShiftTabData = ({
   tab, body, headers, searchTerm, onPress, loadMoreRef, insets, isRefreshing, onRefresh,
-  initialTotal, isActive,
+  initialTotal, isActive, refreshKey,
 }: TabDataProps) => {
   const [items,       setItems]       = useState<ShiftItem[]>([])
   const [total,       setTotal]       = useState(initialTotal)
@@ -253,6 +257,8 @@ const ShiftTabData = ({
     isFetching.current = false
     refetch()
   }, [refetch])
+
+  useEffect(() => { if (refreshKey > 0) handleRefetch() }, [refreshKey])
 
   const renderItem   = useCallback(({ item }: { item: ShiftItem }) => <ShiftCard item={item} onPress={onPress} />, [onPress])
   const keyExtractor = useCallback((item: ShiftItem, index: number) => item._id || String(index), [])
@@ -314,6 +320,20 @@ const ShiftApplication = forwardRef<ShiftApplicationHandle, Props>(({ onOpenForm
   const [searchTerm,   setSearchTerm]   = useState("")
   const [isPopupOpen,  setIsPopupOpen]  = useState(false)
   const [isFormOpen,   setIsFormOpen]   = useState(false)
+  const [submitKey,    setSubmitKey]    = useState(0)
+  const submitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Refetch only after a successful submit (now, and once more shortly after
+  // since the workflow is processed asynchronously).
+  const refreshAfterSubmit = useCallback(() => {
+    setSubmitKey(k => k + 1)
+    if (submitTimer.current) clearTimeout(submitTimer.current)
+    submitTimer.current = setTimeout(() => setSubmitKey(k => k + 1), 2000)
+  }, [])
+  useFocusEffect(useCallback(() => {
+    if (consumeShiftSubmitted()) refreshAfterSubmit()
+  }, [refreshAfterSubmit]))
+  useEffect(() => () => { if (submitTimer.current) clearTimeout(submitTimer.current) }, [])
   const [selectedId,   setSelectedId]   = useState<string | null>(null)
   const [selectedItem, setSelectedItem] = useState<ShiftItem | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -349,11 +369,11 @@ const ShiftApplication = forwardRef<ShiftApplicationHandle, Props>(({ onOpenForm
   }), [tenantCode, employeeId])
 
   // Tab counts
-  useGetRequest({ url: "applications/all",      attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setAllCount(res?.totalCount ?? 0); setAllData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/pending",  attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setPendingCount(res?.totalCount ?? 0); setPendingData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/approved", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setApprovedCount(res?.totalCount ?? 0); setApprovedData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/rejected", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setRejectedCount(res?.totalCount ?? 0); setRejectedData(res?.data ?? []) } })
-  useGetRequest({ url: "applications/failed",   attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, onSuccess: (res: any) => { setFailedCount(res?.totalCount ?? 0); setFailedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/all",      attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setAllCount(res?.totalCount ?? 0); setAllData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/pending",  attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setPendingCount(res?.totalCount ?? 0); setPendingData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/approved", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setApprovedCount(res?.totalCount ?? 0); setApprovedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/rejected", attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setRejectedCount(res?.totalCount ?? 0); setRejectedData(res?.data ?? []) } })
+  useGetRequest({ url: "applications/failed",   attendance: false, method: "POST", data: body, headers, params: { offset: 0, limit: 1 }, dependencies: [submitKey], onSuccess: (res: any) => { setFailedCount(res?.totalCount ?? 0); setFailedData(res?.data ?? []) } })
 
   const tabCounts = useMemo<Record<TabKey, number>>(() => ({
     all:      allCount,
@@ -441,6 +461,7 @@ const ShiftApplication = forwardRef<ShiftApplicationHandle, Props>(({ onOpenForm
             onRefresh={handlePullRefreshDone}
             initialTotal={tabCounts[t.key as TabKey]}
             isActive={activeTab === t.key}
+            refreshKey={submitKey}
           />
         </View>
       ))}
@@ -470,7 +491,7 @@ const ShiftApplication = forwardRef<ShiftApplicationHandle, Props>(({ onOpenForm
       <ShiftChangeFormPopup
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
-        onSubmit={() => setIsFormOpen(false)}
+        onSubmit={() => { setIsFormOpen(false); refreshAfterSubmit() }}
       />
 
     </View>

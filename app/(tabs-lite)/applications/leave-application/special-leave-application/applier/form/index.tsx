@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markSpecialLeaveSubmitted } from "../refreshSignal"
 import SpecialLeaveFormPopup from "./SpecialLeaveFormPopup"
 
 export default function SpecialLeaveFormPage() {
@@ -8,8 +9,8 @@ export default function SpecialLeaveFormPage() {
   return (
     <SpecialLeaveFormPopup
       isOpen={true}
-      onClose={() => router.back()}
-      onSuccess={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/leave-application?application=special&mode=applier" as any)}
+      onSuccess={() => { markSpecialLeaveSubmitted() }}
     />
   )
 }

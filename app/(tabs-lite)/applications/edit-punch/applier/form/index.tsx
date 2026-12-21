@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markEditPunchSubmitted } from "../refreshSignal"
 import AttendancePunchPanel from "./AttendancePunchPanel"
 
 export default function EditPunchFormPage() {
@@ -7,8 +8,8 @@ export default function EditPunchFormPage() {
 
   return (
     <AttendancePunchPanel
-      onClose={() => router.back()}
-      onSuccess={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/edit-punch/applier" as any)}
+      onSuccess={() => { markEditPunchSubmitted(); router.navigate("/(tabs-lite)/applications/edit-punch/applier" as any) }}
     />
   )
 }

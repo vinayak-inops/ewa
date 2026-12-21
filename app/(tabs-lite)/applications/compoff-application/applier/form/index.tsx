@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markCompoffSubmitted } from "../refreshSignal"
 import CompoffFormPopup from "./compoff-form-popup"
 
 export default function CompoffFormPage() {
@@ -7,8 +8,8 @@ export default function CompoffFormPage() {
 
   return (
     <CompoffFormPopup
-      onClose={() => router.back()}
-      onSuccess={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/compoff-application/applier" as any)}
+      onSuccess={() => { markCompoffSubmitted() }}
     />
   )
 }

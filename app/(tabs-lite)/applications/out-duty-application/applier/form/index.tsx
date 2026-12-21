@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markOutDutySubmitted } from "../refreshSignal"
 import OutDutyFormPopup from "./out-duty-form-popup"
 
 export default function OutDutyFormPage() {
@@ -7,8 +8,8 @@ export default function OutDutyFormPage() {
 
   return (
     <OutDutyFormPopup
-      onClose={() => router.back()}
-      onSuccess={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/out-duty-application/applier" as any)}
+      onSuccess={() => { markOutDutySubmitted() }}
     />
   )
 }

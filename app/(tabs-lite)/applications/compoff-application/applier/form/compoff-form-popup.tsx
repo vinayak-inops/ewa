@@ -43,6 +43,7 @@ interface CompOffTransaction {
   expireOn: string
   calculatedCompOff: number
   availedCompOff: number
+  expired: boolean
 }
 
 function getRemainingCompOff(tx: Partial<CompOffTransaction>) {
@@ -64,6 +65,12 @@ function validate(fields: { fromDate: string; toDate: string }): FormErrors {
 
 function todayStr() {
   const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
+function daysAgoStr(n: number) {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 }
 
@@ -264,10 +271,17 @@ function TransactionPickerModal({ visible, onClose, transactions, loading, selec
                     </View>
                     <View className="flex-1">
                       <Text className={`text-[14px] ${sel ? "font-bold text-[#1f6b3f]" : "font-semibold text-[#1b2333]"}`}>{formatDisplayDate(item.date)}</Text>
-                      <Text className="text-[11px] text-[#7a8499] mt-0.5">Expires {formatDisplayDate(item.expireOn)}</Text>
+                      <Text className="text-[11px] text-[#7a8499] mt-0.5">
+                        {item.expired ? "Expired" : "Expires"} {formatDisplayDate(item.expireOn)}
+                      </Text>
                     </View>
-                    <View className="rounded-full bg-[#e8f3ec] px-2.5 py-1">
-                      <Text className="text-[11px] font-bold text-[#1f6b3f]">{remaining} day{remaining !== 1 ? "s" : ""}</Text>
+                    {item.expired && (
+                      <View className="rounded-full bg-[#fdecec] px-2 py-1 mr-1.5">
+                        <Text className="text-[10px] font-bold text-[#c53030]">Expired</Text>
+                      </View>
+                    )}
+                    <View className={`rounded-full px-2.5 py-1 ${item.expired ? "bg-[#fdecec]" : "bg-[#e8f3ec]"}`}>
+                      <Text className={`text-[11px] font-bold ${item.expired ? "text-[#c53030]" : "text-[#1f6b3f]"}`}>{remaining} day{remaining !== 1 ? "s" : ""}</Text>
                     </View>
                   </TouchableOpacity>
                 )
@@ -356,29 +370,57 @@ export default function CompoffFormPopup({ onClose, onSuccess }: Props) {
   const [showTxPicker, setShowTxPicker] = useState(false)
   const [transactions, setTransactions] = useState<CompOffTransaction[]>([])
 
-  const { loading: txLoading, refetch: fetchTx } = useGetRequest<any>({
-    url: "muster/compOffTransaction/search",
+  // Comp-off earned on these days and still available (not expired, not fully availed)
+  const { loading: txLoading } = useGetRequest<any>({
+    url: "compOff/transactions",
+    attendance: false,
     method: "POST",
-    enabled: false,
-    data: [
-      { field: "tenantCode", operator: "eq", value: tenantCode },
-      { field: "employeeID", operator: "eq", value: employeeId },
-      { field: "expireOn", operator: "gte", value: todayStr() },
-    ],
+    enabled: !!(tenantCode && employeeId),
+    data: {
+      tenantCode,
+      organizationCode: tenantCode,
+      employeeID: employeeId,
+      fromDate: daysAgoStr(365),
+      toDate: todayStr(),
+      expired: true,
+      nonExpired: true,
+    },
     onSuccess: (data) => {
-      const raw: CompOffTransaction[] = Array.isArray(data) ? data : (data?.data ?? [])
+      const raw: any[] = Array.isArray(data) ? data : (data?.data ?? [])
+      const today = todayStr()
       setTransactions(
         raw
-          .filter(tx => !!tx._id && !!tx.date && !!tx.expireOn && getRemainingCompOff(tx) > 0)
-          .sort((a, b) => new Date(a.expireOn).getTime() - new Date(b.expireOn).getTime())
+          .map((tx, i): CompOffTransaction => {
+            const calculated = Number(tx.calculatedCompOff) || 0
+            const available = Number(tx.availableCompOff ?? calculated - (Number(tx.availedCompOff) || 0)) || 0
+            const expireOn = tx.expiringOn || tx.expireOn || ""
+            // _id can be a string, { $oid } or { timestamp, date }
+            const rawId = tx._id
+            const id = typeof rawId === "string"
+              ? rawId
+              : rawId?.$oid ?? (rawId?.timestamp != null ? `${rawId.timestamp}-${tx.date}` : `${tx.date}-${i}`)
+            return {
+              _id: String(id),
+              date: tx.date || "",
+              expireOn,
+              calculatedCompOff: calculated,
+              availedCompOff: Math.max(calculated - available, 0),
+              expired: !!expireOn && expireOn < today,
+            }
+          })
+          .filter(tx => !!tx.date)
+          // still-valid days first (soonest expiry), expired days after (most recent first)
+          .sort((a, b) =>
+            a.expired !== b.expired
+              ? (a.expired ? 1 : -1)
+              : a.expired
+                ? new Date(b.date).getTime() - new Date(a.date).getTime()
+                : new Date(a.expireOn).getTime() - new Date(b.expireOn).getTime()
+          )
       )
     },
     onError: () => setTransactions([]),
   })
-
-  useEffect(() => {
-    if (employeeId && tenantCode) void fetchTx()
-  }, [employeeId, tenantCode])
 
 const { post, loading: posting } = usePostRequest({
     url: "leaveApplication",
@@ -566,6 +608,36 @@ const { post, loading: posting } = usePostRequest({
         {/* Available comp-off dates */}
         <Text className="text-[11px] font-bold tracking-[0.6px] text-[#7a8499] uppercase mt-5 mb-2.5">Comp-off dates</Text>
         <View className="bg-white border border-[#e7eaf0] rounded-2xl p-3.5" style={CARD_STYLE}>
+          {/* Days the employee is allowed to take comp-off against */}
+          <View className="bg-[#f4faf6] border border-[#bfe0cc] rounded-xl p-3 mb-3.5">
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="text-[12px] font-bold text-[#1f6b3f]">Comp-off you can take</Text>
+              {txLoading
+                ? <ActivityIndicator size="small" color="#1f6b3f" />
+                : <Text className="text-[12px] font-bold text-[#1f6b3f]">
+                    {transactions.filter(tx => !tx.expired).reduce((n, tx) => n + getRemainingCompOff(tx), 0)} day{transactions.filter(tx => !tx.expired).reduce((n, tx) => n + getRemainingCompOff(tx), 0) !== 1 ? "s" : ""}
+                  </Text>}
+            </View>
+            {!txLoading && transactions.length === 0 && (
+              <Text className="text-[12px] text-[#7a8499]">No comp-off days are available right now.</Text>
+            )}
+            {transactions.slice(0, 4).map(tx => (
+              <View key={tx._id} className="flex-row items-center justify-between py-1.5 border-t border-[#dcecE2]">
+                <View className="flex-1">
+                  <Text className="text-[13px] font-semibold text-[#1b2333]">{formatDisplayDate(tx.date)}</Text>
+                  <Text className="text-[11px] text-[#7a8499]">
+                    {tx.expired ? "Expired" : "Take before"} {formatDisplayDate(tx.expireOn)}
+                  </Text>
+                </View>
+                <Text className={`text-[12px] font-bold ${tx.expired ? "text-[#c53030]" : "text-[#1f6b3f]"}`}>
+                  {getRemainingCompOff(tx)} day{getRemainingCompOff(tx) !== 1 ? "s" : ""}
+                </Text>
+              </View>
+            ))}
+            {transactions.length > 4 && (
+              <Text className="text-[11px] text-[#7a8499] mt-1">+ {transactions.length - 4} more · tap below to see all</Text>
+            )}
+          </View>
           <Label text="Available for dates (optional)" required={false} />
           <TouchableOpacity
             onPress={() => setShowTxPicker(true)}

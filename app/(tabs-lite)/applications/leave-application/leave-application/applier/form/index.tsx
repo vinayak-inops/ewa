@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router"
 import React from "react"
+import { markLeaveSubmitted } from "../refreshSignal"
 import NewTimeAwayFormModal from "./NewTimeAwayFormModal"
 
 export default function LeaveFormPage() {
@@ -8,8 +9,8 @@ export default function LeaveFormPage() {
   return (
     <NewTimeAwayFormModal
       isOpen={true}
-      onClose={() => router.back()}
-      onSuccess={() => router.back()}
+      onClose={() => router.navigate("/(tabs-lite)/applications/leave-application?application=leave&mode=applier" as any)}
+      onSuccess={() => { markLeaveSubmitted() }}
     />
   )
 }

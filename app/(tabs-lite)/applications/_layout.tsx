@@ -4,6 +4,8 @@ export default function ApplicationsLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="my-requests/index" />
+      <Stack.Screen name="approver-requests/index" />
       <Stack.Screen name="leave-application/index" />
       <Stack.Screen name="shift-change/index" />
       <Stack.Screen name="punch-application/index" />
