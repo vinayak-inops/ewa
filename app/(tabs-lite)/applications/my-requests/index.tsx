@@ -92,7 +92,7 @@ function TabList({ tab, body, headers, bottomPad, onOpen }: TabListProps) {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#14213a" />}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: bottomPad }}
-      className="mx-4 bg-white rounded-2xl border border-slate-100"
+      className="bg-white border-y border-slate-100"
       style={{ flexGrow: 0, maxHeight: "100%" }}
       ListEmptyComponent={
         <View className="py-12 items-center">

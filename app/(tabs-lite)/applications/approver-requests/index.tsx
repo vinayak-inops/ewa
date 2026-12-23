@@ -141,8 +141,10 @@ function TabList({ tab, baseBody, headers, search, refreshKey, hiddenIds, bottom
       onEndReachedThreshold={0.4}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); reload() }} tintColor="#14213a" />}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottomPad }}
-      ItemSeparatorComponent={() => <View className="h-3" />}
+      contentContainerStyle={{ paddingBottom: bottomPad }}
+      className="bg-white border-y border-slate-100"
+      style={{ flexGrow: 0, maxHeight: "100%" }}
+      ItemSeparatorComponent={() => <View className="h-px bg-[#f1f5f9]" />}
       ListEmptyComponent={
         <View className="bg-white rounded-2xl border border-slate-100 py-10 items-center">
           <Ionicons name="checkmark-circle-outline" size={36} color="#c8cdd8" />

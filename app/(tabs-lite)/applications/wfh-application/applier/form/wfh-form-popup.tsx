@@ -259,10 +259,11 @@ export default function WfhFormPopup({ onClose, onSuccess }: Props) {
     ])
 
     const pad = (n: number) => n < 10 ? `0${n}` : String(n)
-    const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
-    const yy = ist.getFullYear(), mo = pad(ist.getMonth()+1), dd = pad(ist.getDate())
-    const hh = pad(ist.getHours()), mi = pad(ist.getMinutes()), ss = pad(ist.getSeconds())
-    const ms = String(ist.getMilliseconds()).padStart(3, "0")
+    // IST = UTC + 5:30 via UTC getters (parsing toLocaleString output gives NaN on Hermes)
+    const ist = new Date(Date.now() + 330 * 60 * 1000)
+    const yy = ist.getUTCFullYear(), mo = pad(ist.getUTCMonth()+1), dd = pad(ist.getUTCDate())
+    const hh = pad(ist.getUTCHours()), mi = pad(ist.getUTCMinutes()), ss = pad(ist.getUTCSeconds())
+    const ms = String(ist.getUTCMilliseconds()).padStart(3, "0")
 
     post({
       tenant: tenantCode, action: "insert", id: "", event: "application", collectionName: "wfhApplication",

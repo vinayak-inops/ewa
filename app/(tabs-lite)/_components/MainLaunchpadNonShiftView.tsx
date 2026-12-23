@@ -174,7 +174,7 @@ export function MainLaunchpadNonShiftView() {
 
           {/* Punch in button */}
           <TouchableOpacity
-            onPress={() => router.push('/(tabs-lite)/attendance/face-punch' as any)}
+            onPress={() => router.push('/(tabs-lite)/attendance/select-employee' as any)}
             activeOpacity={0.85}
             className="bg-green-600 rounded-[14px] py-4 flex-row items-center justify-center gap-2.5"
           >

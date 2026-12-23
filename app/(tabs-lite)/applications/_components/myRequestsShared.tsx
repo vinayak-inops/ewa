@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import React, { ComponentProps, forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native'
 import { useSelector } from 'react-redux'
+import ServiceIcon from './ServiceIcon'
 import { WORKFLOW_META, workflowKey } from './workflowMeta'
 import type { WorkflowKey } from './workflowMeta'
 import CompoffRequestsPopupApplier, { mapBackendToCompoffRequest } from '../compoff-application/applier/compoff-requests-popup-applier'
@@ -114,9 +115,7 @@ export const ReqCard = React.memo(({ item, index, onPress }: { item: ReqItem; in
       onPress={() => onPress(item)}
       className={`flex-row items-center gap-3 px-3.5 py-3 active:bg-[#f8fafc] ${index > 0 ? 'border-t border-[#f1f5f9]' : ''}`}
     >
-      <View className="w-9 h-9 rounded-xl bg-[#e8f3ec] items-center justify-center">
-        <Ionicons name={item.icon} size={17} color="#1f6b3f" />
-      </View>
+      <ServiceIcon name={item.title === 'Leave' || item.title === 'Special Leave' ? 'Leave Application' : item.title} size={40} />
       <View className="flex-1 min-w-0">
         <Text className="text-sm font-semibold text-slate-800">{item.title}</Text>
         <Text className="text-xs text-slate-400" numberOfLines={1}>{item.detail}</Text>

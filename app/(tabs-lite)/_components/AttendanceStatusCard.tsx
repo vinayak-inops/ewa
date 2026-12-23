@@ -129,7 +129,7 @@ export function AttendanceStatusCard({
       {/* ── Punch out button ── */}
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={onPunchOut ?? (() => router.push('/(tabs-lite)/attendance/face-punch' as any))}
+        onPress={onPunchOut ?? (() => router.push('/(tabs-lite)/attendance/select-employee' as any))}
         disabled={isPunching}
         className={`mt-4 rounded-xl py-[13px] flex-row items-center justify-center gap-2 ${isPunching ? 'bg-[#374151]' : 'bg-[#1e2235]'}`}
       >

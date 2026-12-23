@@ -8,6 +8,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import ApproverRequestsSection, { ApproverRequestsSectionHandle } from './_components/ApproverRequestsSection';
+import ServiceIcon from './_components/ServiceIcon';
 import MyRequestsSection, { MyRequestsSectionHandle } from './_components/MyRequestsSection';
 
 type ServiceDef = {
@@ -144,9 +145,7 @@ function ServiceGrid({ services, mode, getRoute, onLeavePress }: {
                     else router.push(route as any);
                   }}
                 >
-                  <View className="w-9 h-9 rounded-xl bg-[#e8f3ec] items-center justify-center">
-                    <Ionicons name={svc.icon} size={18} color="#1f6b3f" />
-                  </View>
+                  <ServiceIcon name={svc.title} size={48} />
                   <Text className="text-[11px] font-medium text-slate-700 text-center leading-[14px]" numberOfLines={2}>{label}</Text>
                 </Pressable>
               );
@@ -437,9 +436,7 @@ export default function ApplicationsHubScreen() {
                           className="w-[120px] rounded-xl p-[10px] bg-white border border-[#e2e8f0] active:opacity-80"
                         >
                           <View className="flex-row justify-between items-center mb-2">
-                            <View className="w-[30px] h-[30px] rounded-lg items-center justify-center bg-[#e8f3ec]">
-                              <Ionicons name={chip.icon} size={16} color="#1f6b3f" />
-                            </View>
+                            <ServiceIcon name={chip.label === 'Leave' ? 'Leave Application' : chip.label} size={32} />
                             <View className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-[#d64545] items-center justify-center">
                               <Text className="text-[10px] font-bold text-white">{count}</Text>
                             </View>

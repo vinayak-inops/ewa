@@ -305,6 +305,7 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
     const pad = (n: number) => n < 10 ? `0${n}` : String(n)
     const ist = new Date(Date.now() + 330 * 60 * 1000)
     const uploadTime = `${ist.getUTCFullYear()}-${pad(ist.getUTCMonth() + 1)}-${pad(ist.getUTCDate())}T${pad(ist.getUTCHours())}:${pad(ist.getUTCMinutes())}:${pad(ist.getUTCSeconds())}`
+    const createdOn = `${uploadTime}.${String(ist.getUTCMilliseconds()).padStart(3, '0')}+05:30`
 
     post({
       tenant: tenantCode,
@@ -319,7 +320,7 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
         typeOfAbsence: 'Time Away',
         uploadedBy: employeeId,
         createdBy: employeeId,
-        createdOn: now.toISOString(),
+        createdOn,
         employeeID: employeeId,
         fromDate: sorted.length ? toddmmyyyy(sorted[0]!) : '',
         toDate:   sorted.length ? toddmmyyyy(sorted[sorted.length - 1]!) : '',

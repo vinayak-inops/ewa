@@ -441,10 +441,11 @@ const { post, loading: posting } = usePostRequest({
     })
 
     const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`)
-    const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
-    const yyyy = ist.getFullYear(), mm = pad(ist.getMonth() + 1), dd = pad(ist.getDate())
-    const hh = pad(ist.getHours()), mi = pad(ist.getMinutes()), ss = pad(ist.getSeconds())
-    const msStr = String(ist.getMilliseconds()).padStart(3, "0")
+    // IST = UTC + 5:30, computed with UTC getters (parsing toLocaleString output yields NaN on Hermes)
+    const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000)
+    const yyyy = ist.getUTCFullYear(), mm = pad(ist.getUTCMonth() + 1), dd = pad(ist.getUTCDate())
+    const hh = pad(ist.getUTCHours()), mi = pad(ist.getUTCMinutes()), ss = pad(ist.getUTCSeconds())
+    const msStr = String(ist.getUTCMilliseconds()).padStart(3, "0")
     const createdOn = `${yyyy}-${mm}-${dd}T${hh}:${mi}:${ss}.${msStr}+05:30`
 
     post({

@@ -645,9 +645,10 @@ export default function PunchFormPopup({ onClose, prefillEmployeeId = "", prefil
     setSuccessData({ employeeID, attendanceDate: formatDisplayDate(attendanceDate) })
 
     const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`)
-    const ist = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
-    const yyyy = ist.getFullYear(), mm = pad(ist.getMonth() + 1), dd = pad(ist.getDate())
-    const hh = pad(ist.getHours()), mi = pad(ist.getMinutes()), ss = pad(ist.getSeconds())
+    // IST = UTC + 5:30 via UTC getters (parsing toLocaleString output gives NaN on Hermes)
+    const ist = new Date(Date.now() + 330 * 60 * 1000)
+    const yyyy = ist.getUTCFullYear(), mm = pad(ist.getUTCMonth() + 1), dd = pad(ist.getUTCDate())
+    const hh = pad(ist.getUTCHours()), mi = pad(ist.getUTCMinutes()), ss = pad(ist.getUTCSeconds())
     const txTime = nowTimeStr()
     const punchedTimeFull = punchedTimeStr.length === 5 ? `${punchedTimeStr}:00` : punchedTimeStr
     const transTimeFull = `${txTime}:00`

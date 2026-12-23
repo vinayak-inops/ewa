@@ -132,6 +132,10 @@ var CAPTURE_LAG = 80;     /* ms after eye-open to snap photo  */
 /* ═══════════════════════════════════════════════════
    STATE
 ═══════════════════════════════════════════════════ */
+var MODE         = 'blink';   /* replaced by buildFaceCameraHtml() */
+var armed        = false;     /* 'auto' mode: capture starts only after the button is tapped */
+var steadyFrames = 0;
+var STEADY_NEEDED = 12;       /* ~0.4s of a steady face before auto capture */
 var captured     = false;
 var closedCount  = 0;
 var eyeWasClosed = false;
@@ -241,6 +245,7 @@ function onResults(res){
     closedCount  = 0;
     eyeWasClosed = false;
     faceNotified = false;
+    steadyFrames = 0;
     return;
   }
 
@@ -251,6 +256,18 @@ function onResults(res){
   if(!faceNotified){
     faceNotified = true;
     postUp({type:'face_detected'});
+  }
+
+  if(MODE === 'auto'){
+    if(!armed){
+      tip.textContent = 'Position your face in the oval — capturing automatically';
+      return;
+    }
+    steadyFrames++;
+    pillText.textContent = 'Hold still…';
+    tip.textContent = 'Hold still — capturing automatically';
+    if(steadyFrames >= STEADY_NEEDED) capture();
+    return;
   }
 
   var lm  = lms[0];
@@ -269,6 +286,7 @@ function onResults(res){
     }
   } else {
     if(eyeWasClosed){
+      postUp({type:'blink_detected'});
       setTimeout(capture, CAPTURE_LAG);
     }
     eyeWasClosed = false;
@@ -351,9 +369,14 @@ async function boot(){
   }
 
   /* 4 — start RAF loop */
-  tip.textContent = 'Look straight and blink once';
+  tip.textContent = MODE === 'auto'
+    ? 'Position your face in the oval — capturing automatically'
+    : 'Look straight and blink once';
   frameLoop();
 }
+
+window.__arm = function(){ armed = true; steadyFrames = 0; };
+window.addEventListener('message', function(e){ if(e.data === 'arm') window.__arm(); });
 
 boot().catch(function(e){
   showFatal('Unhandled boot error: '+(e&&e.message||String(e)));
@@ -363,3 +386,13 @@ boot().catch(function(e){
 </script>
 </body>
 </html>`;
+
+
+/** 'blink' = original blink-to-capture; 'auto' = capture automatically as soon as a face is steady. */
+export function buildFaceCameraHtml(mode: 'blink' | 'auto' = 'blink'): string {
+  return mode === 'auto'
+    ? FACE_CAMERA_HTML
+        .replace("var MODE         = 'blink';", "var MODE         = 'auto';")
+        .replace("var armed        = false;", "var armed        = true;")
+    : FACE_CAMERA_HTML;
+}

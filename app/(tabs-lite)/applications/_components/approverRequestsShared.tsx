@@ -509,7 +509,7 @@ export const ApproverCard = React.memo(({ item, onPress, onApprove, onReject, on
   const isProcessed = ['APPROVED', 'REJECT', 'CANCEL', 'FAIL'].some(k => wfs.includes(k))
   const showActions = !isProcessed
   return (
-  <Pressable onPress={onPress} className="bg-white rounded-2xl border border-slate-100 p-3.5 active:opacity-90">
+  <Pressable onPress={onPress} className="px-3.5 py-3 active:bg-[#f8fafc]">
     {/* Top row: avatar + name + type badge */}
     <View className="flex-row items-center gap-2.5">
       <View className="w-9 h-9 rounded-full bg-[#e8f3ec] items-center justify-center">

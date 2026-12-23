@@ -51,13 +51,13 @@ export function DayCard({ group }: Props) {
                   <Text className="text-[13.5px] font-bold text-[#1b2033]">
                     {entry.type === 'in' ? 'Punch in' : 'Punch out'} · {entry.time}
                   </Text>
-                  <Text className="text-[11.5px] font-medium text-green-700 shrink-0">
-                    Face verified
-                  </Text>
+                  {entry.verified !== undefined && (
+                    <Text className={`text-[11.5px] font-medium shrink-0 ${entry.verified ? 'text-green-700' : 'text-red-600'}`}>
+                      {entry.verified ? 'Face verified' : 'Face not verified'}
+                    </Text>
+                  )}
                 </View>
-                <Text className="text-[11.5px] text-gray-500 mt-0.5">
-                  Area: {entry.area}
-                </Text>
+                {!!entry.area && <Text className="text-[11.5px] text-gray-500 mt-0.5">Area: {entry.area}</Text>}
               </View>
             </View>
           );

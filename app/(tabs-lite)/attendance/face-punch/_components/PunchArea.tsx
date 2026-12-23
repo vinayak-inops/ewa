@@ -5,7 +5,8 @@ export type Area = {
   id:       number;
   name:     string;
   iconName: React.ComponentProps<typeof Ionicons>['name'];
-  distance: number;
+  subtitle?: string;
+  distance: number | null;
   inRange:  boolean;
 };
 
@@ -14,14 +15,16 @@ type Props = {
   selectedAreaId: number;
   onSelectArea:   (id: number) => void;
   plantName:      string;
+  nearestName?:   string;
   gpsAccuracy:    number | null;
+  locationError:  string | null;
   isLocatingGps:  boolean;
   onRefreshGps:   () => void;
 };
 
 export function PunchArea({
   areas, selectedAreaId, onSelectArea,
-  plantName, gpsAccuracy, isLocatingGps, onRefreshGps,
+  plantName, nearestName, gpsAccuracy, locationError, isLocatingGps, onRefreshGps,
 }: Props) {
   return (
     <>
@@ -32,12 +35,26 @@ export function PunchArea({
         </Text>
         <Text className="text-[11px] text-red-600">Allotted by admin</Text>
       </View>
+      {locationError && (
+        <View className="mx-4 mt-1.5 flex-row items-center gap-2">
+          <Text className="flex-1 text-[11px] text-red-600">{locationError}</Text>
+          <Pressable
+            onPress={onRefreshGps}
+            disabled={isLocatingGps}
+            className="rounded-lg bg-[#1f2a5c] px-3 py-2"
+          >
+            <Text className="text-[11px] font-semibold text-white">
+              {isLocatingGps ? 'Requesting…' : 'Give location permission'}
+            </Text>
+          </Pressable>
+        </View>
+      )}
 
       {/* Location bar */}
       <View className="mx-3 rounded-xl border border-gray-200 bg-[#f7f8fa] flex-row items-center gap-2.5 py-[11px] px-3.5 overflow-hidden">
         <Ionicons name="locate-outline" size={16} color="#6b7280" />
         <Text className="flex-1 text-xs text-gray-700" numberOfLines={1}>
-          You're at <Text className="font-semibold">{plantName}</Text>
+          You're at <Text className="font-semibold">{nearestName ?? plantName}</Text>
           {gpsAccuracy != null ? `  ·  GPS ±${gpsAccuracy} m` : ''}
         </Text>
         <Pressable onPress={onRefreshGps} disabled={isLocatingGps} hitSlop={8}>
@@ -49,11 +66,14 @@ export function PunchArea({
 
       {/* Area cards */}
       <View className="gap-2.5 mt-2.5 px-3 pb-1">
+        {areas.length === 0 && (
+          <Text className="text-center text-xs text-gray-500 py-4">No punch area allotted</Text>
+        )}
         {areas.map(area => {
           const isSelected = selectedAreaId === area.id;
           const isLocked   = !area.inRange;
-          const dist       = area.distance < 1000
-            ? `${area.distance} m`
+          const dist       = area.distance == null ? null
+            : area.distance < 1000 ? `${area.distance} m`
             : `${(area.distance / 1000).toFixed(1)} km`;
 
           return (
@@ -81,10 +101,12 @@ export function PunchArea({
                 <View className="flex-row items-center gap-2 mt-1">
                   <View className={`px-[7px] py-[2px] rounded-[5px] ${area.inRange ? 'bg-green-100' : 'bg-gray-200'}`}>
                     <Text className={`text-[11px] font-semibold ${area.inRange ? 'text-green-700' : 'text-gray-600'}`}>
-                      {area.inRange ? 'In range' : 'Out of range'}
+                      {area.distance == null ? 'Allotted' : area.inRange ? 'In range' : 'Out of range'}
                     </Text>
                   </View>
-                  <Text className="text-xs text-gray-500">{dist} away</Text>
+                  <Text className="text-xs text-gray-500">
+                    {[dist ? `${dist} away` : null, area.subtitle].filter(Boolean).join(' · ')}
+                  </Text>
                 </View>
               </View>
 

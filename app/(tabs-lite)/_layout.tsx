@@ -50,6 +50,11 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
     return null;
   }
 
+  // Hide tab bar on the select-employee page (it has its own Continue footer)
+  if (pathname.startsWith('/attendance/select-employee') || pathname.startsWith('/attendance/register-face')) {
+    return null;
+  }
+
   const mainLaunchpadIndex  = state.routes.findIndex((r) => r.name === 'index');
   const attendanceIndex     = state.routes.findIndex((r) => r.name === 'attendance');
   const applicationsIndex   = state.routes.findIndex((r) => r.name === 'applications');

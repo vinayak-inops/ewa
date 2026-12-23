@@ -2,15 +2,23 @@
 
 export type RawPunch = {
   _id: string;
+  dateTime?: string;
   punchedTime: string;
   transactionTime: string;
   inOut: string;
   typeOfMovement: string;
   readerSerialNumber: string;
+  matchedSiteCode?: string;
+  siteCode?: string;
+  status?: string;
+  validated?: boolean;
+  faceMatched?: boolean;
+  punchDirection?: string;
+  direction?: string;
 };
 
 export type PunchEntry =
-  | { type: 'in' | 'out'; time: string; area: string }
+  | { type: 'in' | 'out'; time: string; area?: string; verified?: boolean }
   | { type: 'pending';    time: string };
 
 export type DayGroup = {
@@ -65,5 +73,11 @@ export function minsToDisplay(mins: number, live: boolean) {
 }
 
 export function isInPunch(p: RawPunch) {
-  return p.inOut?.toUpperCase() === 'I' || p.typeOfMovement?.toUpperCase() === 'I';
+  const direction = p.inOut || p.typeOfMovement || p.punchDirection || p.direction || '';
+  if (!direction) return true;
+  return ['I', 'IN', 'PUNCH IN'].includes(direction.toUpperCase());
+}
+
+export function punchDateTime(p: RawPunch) {
+  return p.dateTime || p.transactionTime || p.punchedTime || '';
 }

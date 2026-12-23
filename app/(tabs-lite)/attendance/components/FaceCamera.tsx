@@ -15,7 +15,7 @@
  *   black.  On iOS, mediaCapturePermissionGrantType="grant" tells WKWebView to
  *   auto-approve media-capture requests so the app-level permission is enough.
  */
-import React from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 
@@ -26,17 +26,28 @@ type WebViewPermissionRequest = {
   deny(): void;
 };
 
-import { FACE_CAMERA_HTML } from './faceCameraHtml';
+import { buildFaceCameraHtml } from './faceCameraHtml';
 
 type Props = {
   onMessage: (event: WebViewMessageEvent) => void;
+  /** 'auto' = no blink needed; capture automatically once `armed` is true. */
+  mode?: 'blink' | 'auto';
+  armed?: boolean;
 };
 
-export function FaceCamera({ onMessage }: Props) {
+export function FaceCamera({ onMessage, mode = 'blink', armed = false }: Props) {
+  const ref = useRef<WebView>(null);
+  const html = useMemo(() => buildFaceCameraHtml(mode), [mode]);
+
+  useEffect(() => {
+    if (armed) ref.current?.injectJavaScript('window.__arm && window.__arm(); true;');
+  }, [armed]);
+
   return (
     <View style={{ flex: 1 }}>
       <WebView
-        source={{ html: FACE_CAMERA_HTML, baseUrl: 'https://localhost' }}
+        ref={ref}
+        source={{ html, baseUrl: 'https://localhost' }}
         style={{ flex: 1, backgroundColor: '#0f172a' }}
         originWhitelist={['*']}
 
@@ -58,7 +69,7 @@ export function FaceCamera({ onMessage }: Props) {
          * request.grant(request.resources) approves every resource the page asks
          * for (typically ["android.webkit.resource.VIDEO_CAPTURE"]).
          */
-        onPermissionRequest={(request: WebViewPermissionRequest) => request.grant(request.resources)}
+        {...({ onPermissionRequest: (request: WebViewPermissionRequest) => request.grant(request.resources) } as object)}
 
         /* ── JS ── */
         javaScriptEnabled

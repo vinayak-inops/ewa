@@ -187,7 +187,7 @@ const ApproverRequestsSection = forwardRef<ApproverRequestsSectionHandle, Props>
             <Text className="text-xs text-slate-300 mt-1">You're all caught up 🎉</Text>
           </View>
         ) : (
-          <View className="mx-4">
+          <View className="mx-4 bg-white rounded-2xl border border-slate-100 overflow-hidden">
             <FlatList
               data={items}
               keyExtractor={keyExtractor}
@@ -196,12 +196,12 @@ const ApproverRequestsSection = forwardRef<ApproverRequestsSectionHandle, Props>
               windowSize={5}
               maxToRenderPerBatch={10}
               initialNumToRender={10}
-              ItemSeparatorComponent={() => <View className="h-3" />}
+              ItemSeparatorComponent={() => <View className="h-px bg-[#f1f5f9]" />}
               ListFooterComponent={
                 hasMore
                   ? <Pressable
                       onPress={goAll}
-                      className="mt-3 flex-row items-center justify-center gap-1 py-3.5 bg-white rounded-2xl border border-slate-100 active:bg-[#f8fafc]"
+                      className="flex-row items-center justify-center gap-1 py-3.5 border-t border-[#f1f5f9] active:bg-[#f8fafc]"
                     >
                       <Text className="text-[13px] font-semibold text-[#1f6b3f]">Know more</Text>
                       <Ionicons name="chevron-forward" size={14} color="#1f6b3f" />

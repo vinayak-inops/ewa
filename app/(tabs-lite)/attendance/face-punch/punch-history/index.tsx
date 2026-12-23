@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StatusBar, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DayCard } from './_components/DayCard';
@@ -11,13 +11,13 @@ import { usePunchHistory } from './_hooks/usePunchHistory';
 export default function PunchHistoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ shiftName?: string; shiftStart?: string; shiftEnd?: string }>();
+  const params = useLocalSearchParams<{ shiftName?: string; shiftStart?: string; shiftEnd?: string; employeeId?: string }>();
 
   const shiftName  = params.shiftName  ?? 'B Shift';
   const shiftStart = params.shiftStart ?? '14:00';
   const shiftEnd   = params.shiftEnd   ?? '22:00';
 
-  const { loading, hasError, groups, retry } = usePunchHistory(shiftEnd);
+  const { loading, loadingMore, hasMore, hasError, groups, loadMore, retry } = usePunchHistory(shiftEnd, params.employeeId);
 
   return (
     <View className="flex-1 bg-[#f5f6fa]">
@@ -53,22 +53,25 @@ export default function PunchHistoryScreen() {
       ) : hasError ? (
         <ErrorState onRetry={retry} />
       ) : (
-        <ScrollView
+        <FlatList
           className="flex-1"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
-          showsVerticalScrollIndicator={false}
-        >
-          {groups.length === 0 ? (
-            <EmptyState onGoBack={() => router.back()} />
-          ) : (
-            groups.map((group, gi) => (
-              <View key={group.key}>
-                <DayCard group={group} />
-                {gi < groups.length - 1 && <View className="h-px bg-[#e3e6ec] mt-4" />}
-              </View>
-            ))
+          data={groups}
+          keyExtractor={(group) => group.key}
+          renderItem={({ item: group, index }) => (
+            <View>
+              <DayCard group={group} />
+              {index < groups.length - 1 && <View className="h-px bg-[#e3e6ec] mt-4" />}
+            </View>
           )}
-        </ScrollView>
+          contentContainerStyle={{ paddingBottom: insets.bottom + 40, flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.6}
+          ListEmptyComponent={<EmptyState onGoBack={() => router.back()} />}
+          ListFooterComponent={loadingMore && hasMore ? (
+            <View className="py-4 items-center"><ActivityIndicator size="small" color="#1b2033" /></View>
+          ) : null}
+        />
       )}
     </View>
   );

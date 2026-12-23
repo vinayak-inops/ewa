@@ -18,7 +18,7 @@ export function ShortcutsSection() {
 
       {visible.attendance && (
         <TouchableOpacity
-          onPress={() => router.push('/(tabs-lite)/attendance/face-punch' as any)}
+          onPress={() => router.push('/(tabs-lite)/attendance/select-employee' as any)}
           activeOpacity={0.8}
           className="flex-row items-center bg-white rounded-xl px-4 py-4 mb-2.5"
         >

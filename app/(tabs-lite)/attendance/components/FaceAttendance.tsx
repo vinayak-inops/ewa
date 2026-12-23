@@ -19,7 +19,9 @@ import { getBffUserProfile } from '@/hooks/auth/bff-session';
 import { getApiBaseUrl } from '@/constants/api';
 import { FaceCamera } from './FaceCamera';
 
-const getPunchUrl = () => `${getApiBaseUrl()}/api/command/attendance/punch/validate`;
+// Face validation: POST multipart { id?, punchPhoto }. Location/geofence validation is not used.
+const getPunchUrl = () =>
+  process.env.EXPO_PUBLIC_FACE_VALIDATE_URL ?? `${getApiBaseUrl()}/api/command/attendance/punch/validate/face`;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -27,17 +29,19 @@ type PunchState = 'idle' | 'uploading' | 'success' | 'punch_failed' | 'error';
 type GeoCoords  = { latitude: number; longitude: number; accuracy: number };
 
 type PunchResponse = {
-  employeeID:        string;
-  dateTime:          string;
-  latitude:          number;
-  longitude:         number;
-  accuracy:          number;
-  tenantCode:        string;
-  punchPhotoPath:    string;
+  _id?:              string;
+  employeeID?:       string;
+  dateTime?:         string;
+  matchedSiteCode?:  string | null;
   status:            string;
-  geofenceValidated: boolean;
   validated:         boolean;
-  errorDescription:  string;
+  geofenceValidated?: boolean;
+  faceMatched?:      boolean;
+  faceMatchScore?:   number;
+  faceLiveScore?:    number;
+  punchPhotoPath?:   string;
+  errorDescription?: string | null;
+  validationStage?:  string;
 };
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -61,9 +65,9 @@ async function submitPunch(opts: {
   base64Image: string;
   employeeID?: string;
   tenantCode?: string;
-  geo: GeoCoords;
+  validationId?: string;
 }): Promise<PunchResponse> {
-  let { base64Image, employeeID, tenantCode, geo } = opts;
+  let { base64Image, employeeID, tenantCode, validationId } = opts;
   if (!employeeID || !tenantCode) {
     const profile = await getBffUserProfile();
     if (profile) {
@@ -71,16 +75,8 @@ async function submitPunch(opts: {
       if (!tenantCode) tenantCode = profile.tenantCode;
     }
   }
-  const now      = new Date();
-  const ist      = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
-  const dateTime = ist.toISOString().replace('Z', '+05:30');
-  const eventJson = JSON.stringify({
-    tenant: tenantCode || 'default', action: 'insert',
-    collectionName: 'mobile_attendance_punches', event: '', id: '',
-    data: { employeeID: employeeID || '', dateTime, latitude: geo.latitude, longitude: geo.longitude, accuracy: geo.accuracy },
-  });
   const form = new FormData();
-  form.append('event', eventJson);
+  if (validationId) form.append('id', validationId);
   if (Platform.OS === 'web') {
     form.append('punchPhoto', dataUriToBlob(base64Image), 'punch.jpg');
   } else {
@@ -149,13 +145,15 @@ function StripesBg() {
 export function FaceAttendanceModal({
   visible,
   geo,
+  validationId,
   onClose,
   areaName       = 'Main Gate',
   punchDirection = 'in',
   firstPunchTime,
 }: {
   visible:          boolean;
-  geo:              GeoCoords;
+  geo?:             GeoCoords;
+  validationId?:    string;
   onClose:          () => void;
   areaName?:        string;
   punchDirection?:  'in' | 'out';
@@ -166,21 +164,21 @@ export function FaceAttendanceModal({
   const [state,        setState]        = useState<PunchState>('idle');
   const [errorMsg,     setErrorMsg]     = useState('');
   const [punchResult,  setPunchResult]  = useState<PunchResponse | null>(null);
-  const [faceDetected, setFaceDetected] = useState(false);
+  const livenessPassedRef = useRef(false);
   const camKey = useRef(0);
 
   useEffect(() => {
     if (visible) {
-      setState('idle'); setErrorMsg(''); setPunchResult(null); setFaceDetected(false);
+      setState('idle'); setErrorMsg(''); setPunchResult(null); livenessPassedRef.current = false;
     }
   }, [visible]);
 
   const handleClose = useCallback(() => {
-    setState('idle'); setErrorMsg(''); setFaceDetected(false); onClose();
+    setState('idle'); setErrorMsg(''); livenessPassedRef.current = false; onClose();
   }, [onClose]);
 
   const handleRetry = useCallback(() => {
-    setState('idle'); setErrorMsg(''); setFaceDetected(false); camKey.current += 1;
+    setState('idle'); setErrorMsg(''); livenessPassedRef.current = false; camKey.current += 1;
   }, []);
 
   const handleCameraMessage = useCallback(
@@ -188,19 +186,23 @@ export function FaceAttendanceModal({
       let msg: { type: string; data?: string; message?: string };
       try { msg = JSON.parse(event.nativeEvent.data); } catch { return; }
       if (msg.type === 'log') return;
-      if (msg.type === 'face_detected') { setFaceDetected(true); return; }
+      if (msg.type === 'face_detected') return;
+      if (msg.type === 'blink_detected') { livenessPassedRef.current = true; return; }
       if (msg.type === 'photo' && msg.data) {
         try {
+          if (!livenessPassedRef.current) {
+            throw new Error('Live face check failed. Please look at the camera and blink once.');
+          }
           setState('uploading');
           const profile = await getBffUserProfile();
           const result  = await submitPunch({
             base64Image: msg.data,
             employeeID:  profile?.username  || '',
             tenantCode:  profile?.tenantCode || '',
-            geo,
+            validationId,
           });
           setPunchResult(result);
-          setState(result.status === 'SUCCESS' || result.validated === true ? 'success' : 'punch_failed');
+          setState(result.validated === true ? 'success' : 'punch_failed');
         } catch (err) {
           setErrorMsg(err instanceof Error ? err.message : 'Failed to submit punch');
           setState('error');
@@ -210,7 +212,7 @@ export function FaceAttendanceModal({
         setState('error');
       }
     },
-    [geo]
+    [validationId]
   );
 
   const dirLabel   = punchDirection === 'out' ? 'OUT' : 'IN';
@@ -437,12 +439,8 @@ export function FaceAttendanceModal({
           </Text>
           <View className="w-full gap-2 mt-2">
             <View className="rounded-xl px-4 py-3 flex-row items-center gap-2" style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}>
-              <Ionicons name={punchResult.geofenceValidated ? 'location' : 'location-outline'} size={16} color={punchResult.geofenceValidated ? '#4ade80' : '#f87171'} />
-              <Text className="text-white text-sm flex-1">{punchResult.geofenceValidated ? 'Geofence: Passed' : 'Geofence: Failed'}</Text>
-            </View>
-            <View className="rounded-xl px-4 py-3 flex-row items-center gap-2" style={{ backgroundColor: 'rgba(255,255,255,0.08)' }}>
-              <Ionicons name={punchResult.validated ? 'person-circle' : 'person-circle-outline'} size={16} color={punchResult.validated ? '#4ade80' : '#f87171'} />
-              <Text className="text-white text-sm flex-1">{punchResult.validated ? 'Face: Verified' : 'Face: Not verified'}</Text>
+              <Ionicons name={punchResult.faceMatched ? 'person-circle' : 'person-circle-outline'} size={16} color={punchResult.faceMatched ? '#4ade80' : '#f87171'} />
+              <Text className="text-white text-sm flex-1">{punchResult.faceMatched ? 'Face: Matched' : 'Face: Not matched'}{typeof punchResult.faceMatchScore === 'number' ? ` (${Math.round(punchResult.faceMatchScore * 100)}%)` : ''}</Text>
             </View>
           </View>
           <View className="flex-row gap-3 w-full mt-2" style={{ paddingBottom: insets.bottom + 8 }}>

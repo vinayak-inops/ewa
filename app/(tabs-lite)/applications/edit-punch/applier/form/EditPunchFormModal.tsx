@@ -345,14 +345,15 @@ export default function EditPunchFormModal({
     const pad = (n: number) => String(n).padStart(2, "0")
     const pad3 = (n: number) => String(n).padStart(3, "0")
     const now = new Date()
-    const ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }))
-    const yyyy = ist.getFullYear()
-    const mm = pad(ist.getMonth() + 1)
-    const dd = pad(ist.getDate())
-    const hh = pad(ist.getHours())
-    const min = pad(ist.getMinutes())
-    const ss = pad(ist.getSeconds())
-    const ms = pad3(ist.getMilliseconds())
+    // IST = UTC + 5:30 via UTC getters (parsing toLocaleString output gives NaN on Hermes)
+    const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000)
+    const yyyy = ist.getUTCFullYear()
+    const mm = pad(ist.getUTCMonth() + 1)
+    const dd = pad(ist.getUTCDate())
+    const hh = pad(ist.getUTCHours())
+    const min = pad(ist.getUTCMinutes())
+    const ss = pad(ist.getUTCSeconds())
+    const ms = pad3(ist.getUTCMilliseconds())
     const createdOn = `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}.${ms}+05:30`
     const uploadTime = `${yyyy}-${mm}-${dd}T${hh}:${min}:${ss}`
 

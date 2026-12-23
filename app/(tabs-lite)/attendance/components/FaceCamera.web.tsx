@@ -8,18 +8,26 @@
  * It uses an <iframe srcDoc=...> so the same HTML runs natively in
  * the browser.  The iframe communicates via window.postMessage.
  */
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { View } from 'react-native';
 
-import { FACE_CAMERA_HTML } from './faceCameraHtml';
+import { buildFaceCameraHtml } from './faceCameraHtml';
 
 type Props = {
   /** Mirror of react-native-webview's onMessage signature for the parent */
   onMessage: (event: { nativeEvent: { data: string } }) => void;
+  /** 'auto' = no blink needed; capture automatically once `armed` is true. */
+  mode?: 'blink' | 'auto';
+  armed?: boolean;
 };
 
-export function FaceCamera({ onMessage }: Props) {
+export function FaceCamera({ onMessage, mode = 'blink', armed = false }: Props) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const html = useMemo(() => buildFaceCameraHtml(mode), [mode]);
+
+  useEffect(() => {
+    if (armed) iframeRef.current?.contentWindow?.postMessage('arm', '*');
+  }, [armed]);
 
   const handleWindowMessage = useCallback(
     (e: MessageEvent) => {
@@ -40,7 +48,7 @@ export function FaceCamera({ onMessage }: Props) {
       {/* @ts-ignore — <iframe> is valid in react-native-web (renders native DOM) */}
       <iframe
         ref={iframeRef}
-        srcDoc={FACE_CAMERA_HTML}
+        srcDoc={html}
         allow="camera; microphone"
         style={{
           width: '100%',

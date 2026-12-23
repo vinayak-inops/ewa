@@ -14,6 +14,7 @@ export default function FacePunchScreen() {
   const params = useLocalSearchParams<{
     shiftName?: string; shiftStart?: string; shiftEnd?: string;
     gateName?: string;  plantName?: string;
+    employeeId?: string; employeeName?: string; tenantCode?: string; organizationCode?: string;
   }>();
 
   const shiftName  = params.shiftName  ?? 'B Shift';
@@ -26,11 +27,14 @@ export default function FacePunchScreen() {
     firstPunch, workedDisplay, progressPct,
     punchDirection, areas, selectedAreaId, selectedArea,
     setSelectedAreaId, gpsAccuracy, isLocatingGps, handleRefreshGps,
-  } = useFacePunch({ shiftStart, shiftEnd, gateName, plantName });
+    nearestName, locationError, currentCoords,
+  } = useFacePunch({
+    employeeId: params.employeeId, tenantCode: params.tenantCode, organizationCode: params.organizationCode,
+    shiftStart, shiftEnd, gateName, plantName });
 
   const goToHistory = () => router.push({
     pathname: '/(tabs-lite)/attendance/face-punch/punch-history' as any,
-    params: { shiftName, shiftStart, shiftEnd },
+    params: { shiftName, shiftStart, shiftEnd, employeeId: params.employeeId },
   });
 
   return (
@@ -46,11 +50,13 @@ export default function FacePunchScreen() {
           <Ionicons name="arrow-back" size={20} color="#fff" />
         </Pressable>
         <View className="flex-1">
-          <Text className="text-white text-[17px] font-bold">Face punch</Text>
-          <Text className="text-[#c7cbd6] text-xs mt-0.5">{shiftName} · {shiftStart}–{shiftEnd}</Text>
+          <Text className="text-white text-[17px] font-bold" numberOfLines={1}>Face authentication</Text>
+          <Text className="text-[#c7cbd6] text-xs mt-0.5" numberOfLines={1}>
+            {params.employeeName ? `${params.employeeName} (${params.employeeId}) · ` : ''}
+            {shiftName} · {shiftStart}–{shiftEnd}
+          </Text>
         </View>
         <View className="flex-row items-center gap-3.5">
-          <Text className="text-[#c7cbd6] text-xs">Step 1 of 2</Text>
           <Pressable onPress={() => router.push('/(tabs-lite)/notifications' as any)} hitSlop={8}>
             <Ionicons name="notifications-outline" size={20} color="#fff" />
           </Pressable>
@@ -79,7 +85,9 @@ export default function FacePunchScreen() {
           selectedAreaId={selectedAreaId}
           onSelectArea={setSelectedAreaId}
           plantName={plantName}
+          nearestName={nearestName}
           gpsAccuracy={gpsAccuracy}
+          locationError={locationError}
           isLocatingGps={isLocatingGps}
           onRefreshGps={handleRefreshGps}
         />
@@ -92,6 +100,10 @@ export default function FacePunchScreen() {
       >
         <FacePunch
           areaName={selectedArea?.name ?? areas[0]?.name}
+          employeeId={params.employeeId}
+          tenantCode={params.tenantCode}
+          organizationCode={params.organizationCode}
+          currentCoords={currentCoords}
           punchDirection={punchDirection}
           firstPunchTime={firstPunch?.time}
         />
