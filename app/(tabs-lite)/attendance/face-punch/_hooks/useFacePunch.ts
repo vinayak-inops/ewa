@@ -85,7 +85,7 @@ type UseFacePunchResult = {
 
 export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftStart, shiftEnd, gateName, plantName }: Params): UseFacePunchResult {
   const [todayPunches,   setTodayPunches]   = useState<TodayPunch[]>([]);
-  const [selectedAreaId, setSelectedAreaId] = useState(0);
+  const [selectedAreaId, setSelectedAreaId] = useState(-1);
   const [mappings,       setMappings]       = useState<SiteMapping[]>([]);
   const [coords,         setCoords]         = useState<{ lat: number; lon: number } | null>(null);
   const [gpsAccuracy,    setGpsAccuracy]    = useState<number | null>(null);
@@ -247,12 +247,10 @@ export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftSt
     return list;
   }, [mappings, coords]);
 
-  // Default selection: first selectable area
   useEffect(() => {
-    if (!areas.some((a) => a.id === selectedAreaId && a.inRange)) {
-      const first = areas.find((a) => a.inRange);
-      if (first) setSelectedAreaId(first.id);
-    }
+    if (selectedAreaId >= 0 && areas.some((a) => a.id === selectedAreaId && a.inRange)) return;
+    const presentArea = areas.find((area) => area.inRange);
+    setSelectedAreaId(presentArea?.id ?? -1);
   }, [areas, selectedAreaId]);
 
   const selectedArea = areas.find(a => a.id === selectedAreaId && a.inRange) ?? null;

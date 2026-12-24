@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { useGetRequest } from '@/hooks/api/useGetRequest';
-import { DayGroup, hhmm, isoDateKey, isInPunch, minsToDisplay, dayHeadLabel, RawPunch, todayKey, punchDateTime } from '../_utils';
+import { DayGroup, dayHeadLabel, getPunchType, hhmm, isoDateKey, minsToDisplay, punchDateTime, RawPunch, todayKey } from '../_utils';
 
 const FACE_PUNCH_URL = process.env.EXPO_PUBLIC_FACE_PUNCH_URL ?? 'mobile_attendance_punches/search';
 
@@ -24,12 +24,15 @@ export function usePunchHistory(shiftEnd: string, employeeId?: string): UsePunch
   const [offset, setOffset] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [canLoadMore, setCanLoadMore] = useState(true);
+  const loadingMoreRef = useRef(false);
+  const requestLoadingRef = useRef(true);
+  const canLoadMoreRef = useRef(true);
 
   const { loading } = useGetRequest<RawPunch[] | { data?: RawPunch[]; totalCount?: number }>({
     url: FACE_PUNCH_URL,
     method: 'POST',
-    params: { offset, limit: PAGE_SIZE, sortBy: 'dateTime', sortOrder: 'desc' },
-    data: employeeId ? [{ field: 'employeeID', value: employeeId, operator: 'eq' }] : [],
+    params: { offset, limit: PAGE_SIZE},
+    data: employeeId ? [{ field: 'employeeID', value: employeeId, operator: 'eq' },{field: 'dateTime', value: "", operator: 'desc'}] : [],
     enabled: true,
     dependencies: [fetchKey, offset],
     onSuccess: (result) => {
@@ -39,14 +42,19 @@ export function usePunchHistory(shiftEnd: string, employeeId?: string): UsePunch
       setPunches((current) => offset === 0 ? rows : [...current, ...rows]);
       setCanLoadMore(total != null ? offset + rows.length < total : rows.length === PAGE_SIZE);
       setLoadingMore(false);
+      loadingMoreRef.current = false;
     },
     onError: () => {
       setHasError(offset === 0);
       setLoadingMore(false);
+      loadingMoreRef.current = false;
       setCanLoadMore(false);
       if (offset === 0) setPunches([]);
     },
   });
+
+  requestLoadingRef.current = loading;
+  canLoadMoreRef.current = canLoadMore;
 
   const groups = useMemo((): DayGroup[] => {
     const map = new Map<string, RawPunch[]>();
@@ -68,11 +76,11 @@ export function usePunchHistory(shiftEnd: string, employeeId?: string): UsePunch
             new Date(punchDateTime(b)).getTime()
         );
 
-        const ins     = sorted.filter(isInPunch);
-        const outs    = sorted.filter((p) => !isInPunch(p));
+        const ins     = sorted.filter((p) => getPunchType(p) === 'in');
+        const outs    = sorted.filter((p) => getPunchType(p) === 'out');
         const firstIn = ins[0];
         const lastOut = outs[outs.length - 1];
-        const isLive  = key === tk && !lastOut;
+        const isLive  = key === tk && Boolean(firstIn) && !lastOut;
 
         let workedMins = 0;
         if (firstIn && lastOut) {
@@ -88,28 +96,33 @@ export function usePunchHistory(shiftEnd: string, employeeId?: string): UsePunch
 
         const { label } = dayHeadLabel(key);
         const entries: DayGroup['entries'] = [...sorted].reverse().map((p) => ({
-          type: isInPunch(p) ? ('in' as const) : ('out' as const),
+          type: getPunchType(p),
           time: hhmm(punchDateTime(p)),
           area: p.matchedSiteCode || p.siteCode || p.readerSerialNumber || undefined,
           verified: typeof p.validated === 'boolean' ? p.validated
             : typeof p.faceMatched === 'boolean' ? p.faceMatched
-              : p.status ? p.status.toUpperCase() === 'VALIDATED' : undefined,
+              : p.status?.toUpperCase() === 'VALIDATED' ? true
+                : p.status?.toUpperCase() === 'FAILED' ? false : undefined,
+          status: p.status,
+          error: p.errorDescription || undefined,
         }));
 
         return { key, label, total: minsToDisplay(workedMins, isLive), isLive, entries };
       });
   }, [punches, shiftEnd]);
 
-  const loadMore = () => {
-    if (loading || loadingMore || !canLoadMore) return;
+  const loadMore = useCallback(() => {
+    if (requestLoadingRef.current || loadingMoreRef.current || !canLoadMoreRef.current) return;
+    loadingMoreRef.current = true;
     setLoadingMore(true);
     setOffset((current) => current + PAGE_SIZE);
-  };
+  }, []);
 
   const retry = () => {
     setOffset(0);
     setCanLoadMore(true);
     setLoadingMore(false);
+    loadingMoreRef.current = false;
     setFetchKey((key) => key + 1);
   };
 

@@ -18,13 +18,14 @@ type Props = {
   nearestName?:   string;
   gpsAccuracy:    number | null;
   locationError:  string | null;
+  locationReady:  boolean;
   isLocatingGps:  boolean;
   onRefreshGps:   () => void;
 };
 
 export function PunchArea({
   areas, selectedAreaId, onSelectArea,
-  plantName, nearestName, gpsAccuracy, locationError, isLocatingGps, onRefreshGps,
+  plantName, nearestName, gpsAccuracy, locationError, locationReady, isLocatingGps, onRefreshGps,
 }: Props) {
   return (
     <>
@@ -66,10 +67,15 @@ export function PunchArea({
 
       {/* Area cards */}
       <View className="gap-2.5 mt-2.5 px-3 pb-1">
-        {areas.length === 0 && (
+        {!locationReady && !locationError && (
+          <Text className="text-center text-xs text-gray-500 py-4">
+            {isLocatingGps ? 'Getting your current location…' : 'Waiting for your current location…'}
+          </Text>
+        )}
+        {locationReady && areas.length === 0 && (
           <Text className="text-center text-xs text-gray-500 py-4">No punch area allotted</Text>
         )}
-        {areas.map(area => {
+        {locationReady && areas.map(area => {
           const isSelected = selectedAreaId === area.id;
           const isLocked   = !area.inRange;
           const dist       = area.distance == null ? null

@@ -31,17 +31,26 @@ import { buildFaceCameraHtml } from './faceCameraHtml';
 type Props = {
   onMessage: (event: WebViewMessageEvent) => void;
   /** 'auto' = no blink needed; capture automatically once `armed` is true. */
-  mode?: 'blink' | 'auto';
+  mode?: 'blink' | 'blink-manual' | 'auto';
   armed?: boolean;
+  captureTrigger?: number;
 };
 
-export function FaceCamera({ onMessage, mode = 'blink', armed = false }: Props) {
+export function FaceCamera({ onMessage, mode = 'blink', armed = false, captureTrigger = 0 }: Props) {
   const ref = useRef<WebView>(null);
+  const lastCaptureTrigger = useRef(captureTrigger);
   const html = useMemo(() => buildFaceCameraHtml(mode), [mode]);
 
   useEffect(() => {
     if (armed) ref.current?.injectJavaScript('window.__arm && window.__arm(); true;');
   }, [armed]);
+
+  useEffect(() => {
+    if (captureTrigger > lastCaptureTrigger.current) {
+      ref.current?.injectJavaScript('window.__capture && window.__capture(); true;');
+    }
+    lastCaptureTrigger.current = captureTrigger;
+  }, [captureTrigger]);
 
   return (
     <View style={{ flex: 1 }}>

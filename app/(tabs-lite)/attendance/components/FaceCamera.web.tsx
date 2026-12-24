@@ -17,17 +17,26 @@ type Props = {
   /** Mirror of react-native-webview's onMessage signature for the parent */
   onMessage: (event: { nativeEvent: { data: string } }) => void;
   /** 'auto' = no blink needed; capture automatically once `armed` is true. */
-  mode?: 'blink' | 'auto';
+  mode?: 'blink' | 'blink-manual' | 'auto';
   armed?: boolean;
+  captureTrigger?: number;
 };
 
-export function FaceCamera({ onMessage, mode = 'blink', armed = false }: Props) {
+export function FaceCamera({ onMessage, mode = 'blink', armed = false, captureTrigger = 0 }: Props) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const lastCaptureTrigger = useRef(captureTrigger);
   const html = useMemo(() => buildFaceCameraHtml(mode), [mode]);
 
   useEffect(() => {
     if (armed) iframeRef.current?.contentWindow?.postMessage('arm', '*');
   }, [armed]);
+
+  useEffect(() => {
+    if (captureTrigger > lastCaptureTrigger.current) {
+      iframeRef.current?.contentWindow?.postMessage('capture', '*');
+    }
+    lastCaptureTrigger.current = captureTrigger;
+  }, [captureTrigger]);
 
   const handleWindowMessage = useCallback(
     (e: MessageEvent) => {

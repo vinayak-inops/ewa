@@ -19,7 +19,8 @@ import { getBffUserProfile } from '@/hooks/auth/bff-session';
 import { getApiBaseUrl } from '@/constants/api';
 import { FaceCamera } from './FaceCamera';
 
-// Face validation: POST multipart { id?, punchPhoto }. Location/geofence validation is not used.
+// Face validation: POST multipart { employeeID, organizationCode, dateTime, latitude, longitude, accuracy, punchPhoto }
+// with X-Tenant / X-user headers. The server runs geofence + face checks and returns the punch result.
 const getPunchUrl = () =>
   process.env.EXPO_PUBLIC_FACE_VALIDATE_URL ?? `${getApiBaseUrl()}/api/command/attendance/punch/validate/face`;
 
@@ -65,9 +66,10 @@ async function submitPunch(opts: {
   base64Image: string;
   employeeID?: string;
   tenantCode?: string;
-  validationId?: string;
+  organizationCode?: string;
+  geo?: GeoCoords;
 }): Promise<PunchResponse> {
-  let { base64Image, employeeID, tenantCode, validationId } = opts;
+  let { base64Image, employeeID, tenantCode, organizationCode, geo } = opts;
   if (!employeeID || !tenantCode) {
     const profile = await getBffUserProfile();
     if (profile) {
@@ -76,7 +78,14 @@ async function submitPunch(opts: {
     }
   }
   const form = new FormData();
-  if (validationId) form.append('id', validationId);
+  form.append('employeeID', employeeID || '');
+  form.append('organizationCode', organizationCode || tenantCode || '');
+  form.append('dateTime', new Date().toISOString());
+  if (geo) {
+    form.append('latitude', String(geo.latitude));
+    form.append('longitude', String(geo.longitude));
+    form.append('accuracy', String(geo.accuracy));
+  }
   if (Platform.OS === 'web') {
     form.append('punchPhoto', dataUriToBlob(base64Image), 'punch.jpg');
   } else {
@@ -145,7 +154,9 @@ function StripesBg() {
 export function FaceAttendanceModal({
   visible,
   geo,
-  validationId,
+  employeeId,
+  tenantCode,
+  organizationCode,
   onClose,
   areaName       = 'Main Gate',
   punchDirection = 'in',
@@ -153,7 +164,9 @@ export function FaceAttendanceModal({
 }: {
   visible:          boolean;
   geo?:             GeoCoords;
-  validationId?:    string;
+  employeeId?:      string;
+  tenantCode?:      string;
+  organizationCode?: string;
   onClose:          () => void;
   areaName?:        string;
   punchDirection?:  'in' | 'out';
@@ -164,46 +177,62 @@ export function FaceAttendanceModal({
   const [state,        setState]        = useState<PunchState>('idle');
   const [errorMsg,     setErrorMsg]     = useState('');
   const [punchResult,  setPunchResult]  = useState<PunchResponse | null>(null);
+  const [guidance, setGuidance] = useState('Hold still and blink once.');
   const livenessPassedRef = useRef(false);
   const camKey = useRef(0);
 
   useEffect(() => {
     if (visible) {
-      setState('idle'); setErrorMsg(''); setPunchResult(null); livenessPassedRef.current = false;
+      setState('idle'); setErrorMsg(''); setPunchResult(null); setGuidance('Hold still and blink once.'); livenessPassedRef.current = false;
     }
   }, [visible]);
 
   const handleClose = useCallback(() => {
-    setState('idle'); setErrorMsg(''); livenessPassedRef.current = false; onClose();
+    setState('idle'); setErrorMsg(''); setGuidance('Hold still and blink once.'); livenessPassedRef.current = false; onClose();
   }, [onClose]);
 
   const handleRetry = useCallback(() => {
-    setState('idle'); setErrorMsg(''); livenessPassedRef.current = false; camKey.current += 1;
+    setState('idle'); setErrorMsg(''); setGuidance('Hold still and blink once.'); livenessPassedRef.current = false; camKey.current += 1;
   }, []);
 
   const handleCameraMessage = useCallback(
     async (event: { nativeEvent: { data: string } }) => {
-      let msg: { type: string; data?: string; message?: string };
+      let msg: { type: string; data?: string; message?: string; level?: string; blinkConfirmed?: boolean };
       try { msg = JSON.parse(event.nativeEvent.data); } catch { return; }
-      if (msg.type === 'log') return;
+      if (msg.type === 'log') {
+        console.log(`[FacePunch camera:${msg.level ?? 'info'}] ${msg.message ?? ''}`);
+        return;
+      }
+      if (msg.type === 'guidance' && msg.message) { setGuidance(msg.message); return; }
       if (msg.type === 'face_detected') return;
       if (msg.type === 'blink_detected') { livenessPassedRef.current = true; return; }
       if (msg.type === 'photo' && msg.data) {
         try {
-          if (!livenessPassedRef.current) {
+          if (msg.blinkConfirmed !== true && !livenessPassedRef.current) {
+            console.warn('[FacePunch] Photo event rejected: blink confirmation missing');
             throw new Error('Live face check failed. Please look at the camera and blink once.');
           }
+          console.log('[FacePunch] Blink proof received; sending face validation request');
           setState('uploading');
           const profile = await getBffUserProfile();
           const result  = await submitPunch({
             base64Image: msg.data,
-            employeeID:  profile?.username  || '',
-            tenantCode:  profile?.tenantCode || '',
-            validationId,
+            employeeID:  employeeId || profile?.username  || '',
+            tenantCode:  tenantCode || profile?.tenantCode || '',
+            organizationCode,
+            geo,
+          });
+          console.log('[FacePunch] Face validation response', {
+            status: result.status,
+            validated: result.validated,
+            faceMatched: result.faceMatched,
+            faceLiveScore: result.faceLiveScore,
+            validationStage: result.validationStage,
           });
           setPunchResult(result);
           setState(result.validated === true ? 'success' : 'punch_failed');
         } catch (err) {
+          console.error('[FacePunch] Face validation request failed', err);
           setErrorMsg(err instanceof Error ? err.message : 'Failed to submit punch');
           setState('error');
         }
@@ -212,7 +241,7 @@ export function FaceAttendanceModal({
         setState('error');
       }
     },
-    [validationId]
+    [employeeId, tenantCode, organizationCode, geo]
   );
 
   const dirLabel   = punchDirection === 'out' ? 'OUT' : 'IN';
@@ -285,7 +314,7 @@ export function FaceAttendanceModal({
               <View className="flex-1 items-center justify-center gap-4" style={{ backgroundColor: '#0d1117' }}>
                 <ActivityIndicator size="large" color="#22c55e" />
                 <Text style={{ color: '#9aa4b2', fontSize: 14, fontWeight: '600' }}>
-                  Verifying face & recording punch…
+                  Sending photo to backend for face validation…
                 </Text>
               </View>
             )}
@@ -294,7 +323,7 @@ export function FaceAttendanceModal({
           {/* Instructions + note */}
           <View className="items-center px-6 pt-4 pb-2">
             <Text className="text-white font-extrabold text-center" style={{ fontSize: 15 }}>
-              Hold still and blink once
+              {guidance}
             </Text>
             <Text className="text-center mt-1.5" style={{ color: '#9aa4b2', fontSize: 10, lineHeight: 16 }}>
               Keep your face inside the oval. Remove helmet or mask.

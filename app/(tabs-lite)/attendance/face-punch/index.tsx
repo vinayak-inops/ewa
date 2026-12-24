@@ -88,6 +88,7 @@ export default function FacePunchScreen() {
           nearestName={nearestName}
           gpsAccuracy={gpsAccuracy}
           locationError={locationError}
+          locationReady={currentCoords !== null}
           isLocatingGps={isLocatingGps}
           onRefreshGps={handleRefreshGps}
         />
@@ -98,8 +99,9 @@ export default function FacePunchScreen() {
         className="bg-white border-t border-gray-200 pt-2.5 px-3"
         style={{ paddingBottom: insets.bottom + 12 }}
       >
+        {selectedArea ? <>
         <FacePunch
-          areaName={selectedArea?.name ?? areas[0]?.name}
+          areaName={selectedArea.name}
           employeeId={params.employeeId}
           tenantCode={params.tenantCode}
           organizationCode={params.organizationCode}
@@ -111,6 +113,11 @@ export default function FacePunchScreen() {
           Punching <Text className="text-gray-900 font-semibold">{punchDirection.toUpperCase()}</Text>
           {selectedArea ? ` at ${selectedArea.name}` : ' — select an area above'}
         </Text>
+        </> : (
+          <Text className="text-center text-xs text-gray-500 py-3">
+            {currentCoords ? 'Select an in-range punch area to continue.' : 'Get your current location to continue.'}
+          </Text>
+        )}
       </View>
     </View>
   );

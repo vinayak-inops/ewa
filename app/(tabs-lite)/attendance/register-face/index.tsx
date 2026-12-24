@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StatusBar, Text, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, StatusBar, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApiBaseUrl } from '@/constants/api';
@@ -13,7 +13,7 @@ import { FaceCamera } from '../components/FaceCamera';
 const getUploadUrl = () => `${getApiBaseUrl()}/api/command/attendance/uploadDocument`;
 const UPLOAD_PATH = 'enrolledPhoto';
 
-type Step = 'intro' | 'camera' | 'uploading' | 'success' | 'error';
+type Step = 'intro' | 'camera' | 'review' | 'uploading' | 'success' | 'error';
 
 function dataUriToBlob(dataUri: string): Blob {
   const parts = dataUri.split(',');
@@ -30,9 +30,14 @@ export default function RegisterFaceScreen() {
     employeeId?: string; employeeDbId?: string; employeeName?: string; tenantCode?: string; organizationCode?: string;
   }>();
 
-  const [step, setStep] = useState<Step>('camera');
+  const [step, setStep] = useState<Step>('intro');
   const [errorMsg, setErrorMsg] = useState('');
   const [camKey, setCamKey] = useState(0);
+  const [pendingPhoto, setPendingPhoto] = useState<string | null>(null);
+  const blinkConfirmedRef = useRef(false);
+  const [liveFaceConfirmed, setLiveFaceConfirmed] = useState(false);
+  const [captureTrigger, setCaptureTrigger] = useState(0);
+  const [captureRequested, setCaptureRequested] = useState(false);
 
   const [storedPath, setStoredPath] = useState('');
 
@@ -106,11 +111,25 @@ export default function RegisterFaceScreen() {
   }, [params.employeeId, params.employeeDbId, params.tenantCode, postEmployee]);
 
   const onCameraMessage = useCallback((event: { nativeEvent: { data: string } }) => {
-    let msg: { type: string; data?: string; message?: string };
+    let msg: { type: string; data?: string; message?: string; blinkConfirmed?: boolean };
     try { msg = JSON.parse(event.nativeEvent.data); } catch { return; }
-    if (msg.type === 'photo' && msg.data) void upload(msg.data);
+    if (msg.type === 'blink_detected') {
+      blinkConfirmedRef.current = true;
+      setLiveFaceConfirmed(true);
+      return;
+    }
+    if (msg.type === 'photo' && msg.data) {
+      if (!blinkConfirmedRef.current && msg.blinkConfirmed !== true) {
+        setErrorMsg('Live face check was not confirmed. Please try again and blink once.');
+        setStep('error');
+        return;
+      }
+      setCaptureRequested(false);
+      setPendingPhoto(msg.data);
+      setStep('review');
+    }
     else if (msg.type === 'error') { setErrorMsg(msg.message ?? 'Camera error'); setStep('error'); }
-  }, [upload]);
+  }, []);
 
   const goPunch = () =>
     router.replace({
@@ -149,7 +168,38 @@ export default function RegisterFaceScreen() {
 
       {step === 'camera' && (
         <View className="flex-1">
-          <FaceCamera key={camKey} mode="auto" onMessage={onCameraMessage} />
+          <FaceCamera key={camKey} mode="blink-manual" captureTrigger={captureTrigger} onMessage={onCameraMessage} />
+        </View>
+      )}
+
+      {step === 'review' && pendingPhoto && (
+        <View className="flex-1 px-4 pt-5 pb-4 gap-4">
+          <View className="flex-row items-center gap-3 rounded-2xl border border-[#cfe5d6] bg-[#edf7f0] px-4 py-3">
+            <View className="h-10 w-10 items-center justify-center rounded-full bg-[#d8efdf]">
+              <Ionicons name="checkmark-circle" size={24} color="#1e6b3e" />
+            </View>
+            <View className="flex-1">
+              <Text className="text-[15px] font-bold text-[#174d2e]">Live face confirmed</Text>
+              <Text className="mt-0.5 text-xs text-[#52705c]">Review your photo before submitting.</Text>
+            </View>
+          </View>
+
+          <View className="rounded-2xl border border-[#e1e7e3] bg-white p-3" style={{ shadowColor: '#183b28', shadowOpacity: 0.08, shadowRadius: 12, elevation: 2 }}>
+            <Image
+              source={{ uri: pendingPhoto }}
+              resizeMode="cover"
+              className="w-full overflow-hidden rounded-xl bg-[#e8eeea]"
+              style={{ aspectRatio: 16 / 9 }}
+            />
+            <View className="mt-3 flex-row items-center gap-2 px-1 pb-1">
+              <Ionicons name="scan-circle-outline" size={16} color="#1e6b3e" />
+              <Text className="text-xs font-medium text-[#5f6b65]">Captured after the live blink check</Text>
+            </View>
+          </View>
+
+          <Text className="px-1 text-xs leading-5 text-[#718078]">
+            Make sure your face is clear and well lit. Retake the photo if it is blurry.
+          </Text>
         </View>
       )}
 
@@ -176,12 +226,45 @@ export default function RegisterFaceScreen() {
         </View>
       )}
 
-      {step !== 'camera' && step !== 'uploading' && (
+      {step === 'camera' ? (
+        <View className="bg-white border-t border-[#e3e7e5] px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
+          {liveFaceConfirmed ? (
+            <Pressable
+              disabled={captureRequested}
+              onPress={() => { setCaptureRequested(true); setCaptureTrigger((trigger) => trigger + 1); }}
+              className={`h-[52px] rounded-xl items-center justify-center ${captureRequested ? 'bg-[#8aa596]' : 'bg-[#1e6b3e]'}`}
+            >
+              <Text className="text-white text-base font-bold">{captureRequested ? 'Capturing photo…' : 'Capture photo'}</Text>
+            </Pressable>
+          ) : (
+            <Text className="text-center text-sm font-semibold text-[#5f6b65] py-3">
+              Center your face and blink once to confirm you are live.
+            </Text>
+          )}
+        </View>
+      ) : step === 'review' && pendingPhoto ? (
+        <View className="bg-white border-t border-[#e3e7e5] px-4 pt-3 flex-row gap-3" style={{ paddingBottom: insets.bottom + 12 }}>
+          <Pressable
+            onPress={() => { setPendingPhoto(null); setCaptureRequested(false); setLiveFaceConfirmed(false); blinkConfirmedRef.current = false; setCamKey((k) => k + 1); setStep('camera'); }}
+            className="h-[52px] flex-1 flex-row gap-2 rounded-xl items-center justify-center border border-[#1e6b3e] bg-white"
+          >
+            <Ionicons name="camera-reverse-outline" size={18} color="#1e6b3e" />
+            <Text className="text-[#1e6b3e] text-base font-bold">Retake</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => { if (pendingPhoto) void upload(pendingPhoto); }}
+            className="h-[52px] flex-1 flex-row gap-2 rounded-xl items-center justify-center bg-[#1e6b3e]"
+          >
+            <Ionicons name="checkmark" size={18} color="#fff" />
+            <Text className="text-white text-base font-bold">Submit photo</Text>
+          </Pressable>
+        </View>
+      ) : step !== 'uploading' && (
         <View className="bg-white border-t border-[#e3e7e5] px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
           <Pressable
             onPress={() => {
               if (step === 'success') goPunch();
-              else { setCamKey((k) => k + 1); setStep('camera'); }
+              else { setPendingPhoto(null); setCaptureRequested(false); setLiveFaceConfirmed(false); blinkConfirmedRef.current = false; setCamKey((k) => k + 1); setStep('camera'); }
             }}
             className="h-[52px] rounded-xl items-center justify-center bg-[#1e6b3e]"
           >

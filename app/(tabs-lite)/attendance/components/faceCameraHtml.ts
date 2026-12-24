@@ -50,6 +50,9 @@ canvas#ov{position:absolute;inset:0;width:100%;height:100%;
 #oval-guide.blink{
   border-color:#f59e0b;
   box-shadow: 0 0 0 1px rgba(245,158,11,0.15)}
+#oval-guide.too-far{border-color:#f59e0b;box-shadow:0 0 0 1px rgba(245,158,11,0.15)}
+#oval-guide.too-close{border-color:#ef4444;box-shadow:0 0 0 1px rgba(239,68,68,0.15)}
+#oval-guide.misaligned{border-color:#f59e0b;box-shadow:0 0 0 1px rgba(245,158,11,0.15)}
 
 /* silhouette SVG inside oval */
 #silhouette{
@@ -125,22 +128,33 @@ var FM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619';
 
 var L_EYE       = [33,160,158,133,153,144];
 var R_EYE       = [362,385,387,263,373,380];
-var EAR_THRESH  = 0.22;   /* < this = eyes closed          */
-var CLOSED_MIN  = 2;      /* consecutive closed frames needed */
-var CAPTURE_LAG = 80;     /* ms after eye-open to snap photo  */
+var CALIBRATION_FRAMES = 8;
+var BLINK_CLOSE_RATIO = 0.70;
+var BLINK_OPEN_RATIO = 0.82;
+var BLINK_MIN_DURATION_MS = 100;
+var BLINK_RECOVERY_MS = 900;
+var openEarBaseline = 0;
 
 /* ═══════════════════════════════════════════════════
    STATE
 ═══════════════════════════════════════════════════ */
 var MODE         = 'blink';   /* replaced by buildFaceCameraHtml() */
+var MANUAL_CAPTURE = false;
 var armed        = false;     /* 'auto' mode: capture starts only after the button is tapped */
 var steadyFrames = 0;
 var STEADY_NEEDED = 12;       /* ~0.4s of a steady face before auto capture */
 var captured     = false;
-var closedCount  = 0;
-var eyeWasClosed = false;
+var blinkPhase = 'calibrating';
+var baselineSamples = 0;
+var stableFaceFrames = 0;
+var blinkStartedAt = 0;
+var lastFramingStatus = '';
+var blinkConfirmed = false;
 var frameCount   = 0;
 var rafId        = null;
+var processingFrame = false;
+var lastFrameSentAt = 0;
+var FRAME_PROCESS_INTERVAL_MS = 25;
 var fm           = null;   /* FaceMesh instance */
 
 /* ═══════════════════════════════════════════════════
@@ -188,6 +202,11 @@ function showFatal(msg){
   postUp({type:'error', message:msg});
 }
 
+function updateGuidance(message){
+  tip.textContent = message;
+  postUp({type:'guidance', message:message});
+}
+
 /* ═══════════════════════════════════════════════════
    EAR math
 ═══════════════════════════════════════════════════ */
@@ -199,11 +218,23 @@ function ear(lm,idx){
   return (dist(p[1],p[5])+dist(p[2],p[4]))/(2*dist(p[0],p[3]));
 }
 
+function checkFaceFraming(lm){
+  var faceWidth = Math.abs(lm[454].x - lm[234].x);
+  var faceHeight = Math.abs(lm[152].y - lm[10].y);
+  var centerX = (lm[454].x + lm[234].x) / 2;
+  var centerY = (lm[152].y + lm[10].y) / 2;
+  if(faceWidth < 0.27 || faceHeight < 0.35) return 'too-far';
+  if(faceWidth > 0.58 || faceHeight > 0.76) return 'too-close';
+  if(centerX < 0.35 || centerX > 0.65 || centerY < 0.25 || centerY > 0.75) return 'misaligned';
+  return 'ready';
+}
+
 /* ═══════════════════════════════════════════════════
    Capture frame → send base64 JPEG
 ═══════════════════════════════════════════════════ */
 function capture(){
-  if(captured) return;
+  if(captured){ logWarn('Capture skipped: photo already captured'); return; }
+  if(MODE === 'blink' && !blinkConfirmed){ logWarn('Capture skipped: blink not confirmed'); return; }
   captured = true;
   if(rafId){ cancelAnimationFrame(rafId); rafId=null; }
 
@@ -220,10 +251,11 @@ function capture(){
     ctx.scale(-1,1);
     ctx.drawImage(vid,0,0);
 
-    var dataUrl = cap.toDataURL('image/jpeg',0.88);
+    var dataUrl = cap.toDataURL('image/jpeg',0.95);
 
     tip.textContent = '✓ Sending…';
-    postUp({type:'photo', data:dataUrl});
+    logOk('Photo captured at '+cap.width+'x'+cap.height+'; sending photo event');
+    postUp({type:'photo', data:dataUrl, blinkConfirmed:blinkConfirmed});
   }catch(e){
     showFatal('Capture failed: '+(e&&e.message||String(e)));
   }
@@ -239,12 +271,22 @@ function onResults(res){
   var hasFace = lms && lms.length > 0;
 
   if(!hasFace){
+    if(faceNotified){
+      logWarn(blinkConfirmed
+        ? 'Face lost after blink; photo capture is still queued'
+        : 'Face lost before blink confirmation; no photo sent');
+      if(!blinkConfirmed) updateGuidance('Face not clear. Center your face inside the oval and hold still.');
+    }
     guide.className  = 'searching';
     pill.className   = 'searching';
     pillText.textContent = 'Searching…';
-    closedCount  = 0;
-    eyeWasClosed = false;
+    if(blinkPhase === 'eyes_closed' && Date.now() - blinkStartedAt > BLINK_RECOVERY_MS){
+      blinkPhase = 'eyes_open';
+      logWarn('Blink timed out while face tracking was lost; waiting for another blink');
+    }
+    stableFaceFrames = 0;
     faceNotified = false;
+    lastFramingStatus = '';
     steadyFrames = 0;
     return;
   }
@@ -255,7 +297,13 @@ function onResults(res){
   pillText.textContent = 'Face detected';
   if(!faceNotified){
     faceNotified = true;
+    logOk('Face detected; watching for an eye blink');
     postUp({type:'face_detected'});
+  }
+  stableFaceFrames++;
+  if(stableFaceFrames < 3){
+    updateGuidance('Hold still while the camera checks your face.');
+    return;
   }
 
   if(MODE === 'auto'){
@@ -271,30 +319,88 @@ function onResults(res){
   }
 
   var lm  = lms[0];
+  var framing = checkFaceFraming(lm);
+  if(framing !== 'ready'){
+    stableFaceFrames = 0;
+    if(blinkPhase === 'eyes_closed') blinkPhase = 'eyes_open';
+    if(framing !== lastFramingStatus){
+      lastFramingStatus = framing;
+      if(framing === 'too-far'){
+        guide.className = 'too-far'; pillText.textContent = 'Move closer';
+        updateGuidance('Your face looks too small. Move closer until it fits inside the oval.');
+      } else if(framing === 'too-close'){
+        guide.className = 'too-close'; pillText.textContent = 'Move farther';
+        updateGuidance('Your face is too close. Move farther back until it fits inside the oval.');
+      } else {
+        guide.className = 'misaligned'; pillText.textContent = 'Center face';
+        updateGuidance('Move your face to the center of the oval.');
+      }
+      pill.className = 'searching';
+      log('Face framing guidance: '+framing+' (width '+(Math.abs(lm[454].x-lm[234].x)).toFixed(3)+', height '+(Math.abs(lm[152].y-lm[10].y)).toFixed(3)+')');
+    }
+    return;
+  }
+  if(lastFramingStatus && lastFramingStatus !== 'ready'){
+    logOk('Face fits the guide oval');
+    updateGuidance('Good position. Hold still and blink once.');
+  }
+  lastFramingStatus = 'ready';
   var lEAR = ear(lm, L_EYE);
   var rEAR = ear(lm, R_EYE);
   var avg  = (lEAR + rEAR) / 2;
   frameCount++;
+  if(blinkPhase === 'calibrating'){
+    openEarBaseline = (openEarBaseline * baselineSamples + avg) / (baselineSamples + 1);
+    baselineSamples++;
+    updateGuidance('Hold still; checking your eyes…');
+    if(baselineSamples >= CALIBRATION_FRAMES){
+      blinkPhase = 'eyes_open';
+      logOk('Eye calibration complete; open-eye EAR '+openEarBaseline.toFixed(3)+'. Waiting for blink.');
+      updateGuidance('Look at the camera and blink once.');
+    }
+    return;
+  }
 
-  if(avg < EAR_THRESH){
-    closedCount++;
-    if(closedCount === CLOSED_MIN){
-      eyeWasClosed = true;
-      guide.className  = 'blink';
-      pill.className   = '';
+  var closedThreshold = Math.max(0.18, openEarBaseline * BLINK_CLOSE_RATIO);
+  var openThreshold = openEarBaseline * BLINK_OPEN_RATIO;
+  if(frameCount % 5 === 0){
+    log('Eye check: phase '+blinkPhase+', EAR '+avg.toFixed(3)+', close below '+closedThreshold.toFixed(3)+', reopen above '+openThreshold.toFixed(3));
+  }
+
+  if(blinkPhase === 'eyes_open'){
+    if(avg >= openThreshold){
+      openEarBaseline = openEarBaseline * 0.98 + avg * 0.02;
+    } else if(avg < closedThreshold){
+      blinkPhase = 'eyes_closed';
+      blinkStartedAt = Date.now();
+      guide.className = 'blink';
+      pill.className = '';
       pillText.textContent = 'Blinking…';
+      log('Eye closure detected: EAR '+avg.toFixed(3)+' below '+closedThreshold.toFixed(3));
+      updateGuidance('Eyes closed detected. Open your eyes to complete the blink.');
     }
-  } else {
-    if(eyeWasClosed){
-      postUp({type:'blink_detected'});
-      setTimeout(capture, CAPTURE_LAG);
-    }
-    eyeWasClosed = false;
-    closedCount  = 0;
-    if(!captured){
-      guide.className = 'face';
-      pill.className  = 'face';
-      pillText.textContent = 'Face detected';
+    return;
+  }
+
+  if(blinkPhase === 'eyes_closed'){
+    if(avg >= openThreshold){
+      var blinkDuration = Date.now() - blinkStartedAt;
+      if(blinkDuration < BLINK_MIN_DURATION_MS){
+        blinkPhase = 'eyes_open';
+        logWarn('Blink was too fast ('+blinkDuration+' ms); waiting for another blink');
+        updateGuidance('Blink was too quick. Close and reopen your eyes at a normal pace.');
+      } else {
+        blinkConfirmed = true;
+        blinkPhase = MANUAL_CAPTURE ? 'awaiting_capture' : 'captured';
+        logOk('Blink confirmed: duration '+blinkDuration+' ms; eyes reopened at EAR '+avg.toFixed(3));
+        updateGuidance(MANUAL_CAPTURE ? 'Live face confirmed. Tap Capture photo to continue.' : 'Blink detected. Capturing photo…');
+        postUp({type:'blink_detected'});
+        if(!MANUAL_CAPTURE) capture();
+      }
+    } else if(Date.now() - blinkStartedAt > BLINK_RECOVERY_MS){
+      blinkPhase = 'eyes_open';
+      logWarn('Blink timed out before eyes reopened; waiting for another blink');
+      updateGuidance('That blink was too slow. Close and reopen your eyes, then try again.');
     }
   }
 }
@@ -304,8 +410,16 @@ function onResults(res){
 ═══════════════════════════════════════════════════ */
 function frameLoop(){
   if(captured){ return; }
-  if(fm && vid.readyState >= 2 && vid.videoWidth > 0){
-    fm.send({image: vid}).catch(function(){});
+  var now = Date.now();
+  if(fm && !processingFrame && now - lastFrameSentAt >= FRAME_PROCESS_INTERVAL_MS && vid.readyState >= 2 && vid.videoWidth > 0){
+    processingFrame = true;
+    lastFrameSentAt = now;
+    fm.send({image: vid}).then(function(){
+      processingFrame = false;
+    }).catch(function(err){
+      processingFrame = false;
+      logWarn('FaceMesh frame processing failed: '+(err && err.message || String(err)));
+    });
   }
   rafId = requestAnimationFrame(frameLoop);
 }
@@ -339,7 +453,7 @@ async function boot(){
   var stream;
   try{
     stream = await navigator.mediaDevices.getUserMedia({
-      video:{ facingMode:'user', width:{ideal:640}, height:{ideal:480} },
+      video:{ facingMode:'user', width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30} },
       audio:false
     });
   }catch(e){
@@ -358,8 +472,8 @@ async function boot(){
     fm.setOptions({
       maxNumFaces:      1,
       refineLandmarks:  true,
-      minDetectionConfidence: 0.5,
-      minTrackingConfidence:  0.5
+      minDetectionConfidence: 0.4,
+      minTrackingConfidence:  0.4
     });
     fm.onResults(onResults);
     await fm.send({image:vid});
@@ -376,7 +490,15 @@ async function boot(){
 }
 
 window.__arm = function(){ armed = true; steadyFrames = 0; };
-window.addEventListener('message', function(e){ if(e.data === 'arm') window.__arm(); });
+window.__capture = function(){
+  if(!blinkConfirmed){ logWarn('Manual capture blocked: live blink not confirmed'); return; }
+  logOk('Manual capture requested by user');
+  capture();
+};
+window.addEventListener('message', function(e){
+  if(e.data === 'arm') window.__arm();
+  if(e.data === 'capture') window.__capture();
+});
 
 boot().catch(function(e){
   showFatal('Unhandled boot error: '+(e&&e.message||String(e)));
@@ -389,10 +511,13 @@ boot().catch(function(e){
 
 
 /** 'blink' = original blink-to-capture; 'auto' = capture automatically as soon as a face is steady. */
-export function buildFaceCameraHtml(mode: 'blink' | 'auto' = 'blink'): string {
-  return mode === 'auto'
-    ? FACE_CAMERA_HTML
-        .replace("var MODE         = 'blink';", "var MODE         = 'auto';")
-        .replace("var armed        = false;", "var armed        = true;")
+export function buildFaceCameraHtml(mode: 'blink' | 'blink-manual' | 'auto' = 'blink'): string {
+  if(mode === 'auto'){
+    return FACE_CAMERA_HTML
+      .replace("var MODE         = 'blink';", "var MODE         = 'auto';")
+      .replace("var armed        = false;", "var armed        = true;");
+  }
+  return mode === 'blink-manual'
+    ? FACE_CAMERA_HTML.replace('var MANUAL_CAPTURE = false;', 'var MANUAL_CAPTURE = true;')
     : FACE_CAMERA_HTML;
 }

@@ -7,9 +7,20 @@ import { authedFetch } from '@/hooks/api/authed-fetch';
 import { getBffUserProfile } from '@/hooks/auth/bff-session';
 import { FaceAttendanceModal } from '../../components/FaceAttendance';
 
-type GeofenceResponse = { _id?: string; validated?: boolean; geofenceValidated?: boolean; errorDescription?: string | null };
+type GeofenceResponse = { status?: boolean; message?: string | null };
 const getGeofenceValidationUrl = () =>
   process.env.EXPO_PUBLIC_GEOFENCE_VALIDATE_URL ?? `${getApiBaseUrl()}/api/command/attendance/punch/validate/geofence`;
+
+function toLocalIsoString(date = new Date()) {
+  const pad = (value: number, size = 2) => String(value).padStart(size, '0');
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? '+' : '-';
+  const offsetHours = Math.floor(Math.abs(offsetMinutes) / 60);
+  const offsetRemainder = Math.abs(offsetMinutes) % 60;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+    + `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
+    + `${sign}${pad(offsetHours)}:${pad(offsetRemainder)}`;
+}
 
 export function FacePunch({
   areaName = '',
@@ -30,7 +41,7 @@ export function FacePunch({
 }) {
   const [showModal, setShowModal] = useState(false);
   const [validating, setValidating] = useState(false);
-  const [geofenceValidationId, setGeofenceValidationId] = useState<string | undefined>();
+  const [punchIds, setPunchIds] = useState<{ employeeId: string; tenantCode: string; organizationCode: string }>();
   const handlePress = async () => {
     if (validating) return;
     if (!currentCoords) {
@@ -54,7 +65,7 @@ export function FacePunch({
           data: {
             employeeID: employee,
             organizationCode: organization,
-            dateTime: new Date().toISOString(),
+            dateTime: toLocalIsoString(),
             latitude: currentCoords.latitude,
             longitude: currentCoords.longitude,
             accuracy: currentCoords.accuracy,
@@ -62,11 +73,10 @@ export function FacePunch({
         }),
       });
       const body = await response.json().catch(() => ({})) as GeofenceResponse;
-      if (!response.ok || !(body.validated === true || body.geofenceValidated === true)) {
-        throw new Error(body.errorDescription || `Geofence validation failed (${response.status}).`);
+      if (!response.ok || body.status !== true) {
+        throw new Error(body.message || `Geofence validation failed (${response.status}).`);
       }
-      if (!body._id) throw new Error('Geofence validation succeeded without a validation ID. Please try again.');
-      setGeofenceValidationId(body._id);
+      setPunchIds({ employeeId: employee, tenantCode: tenant, organizationCode: organization });
       setShowModal(true);
     } catch (error) {
       Alert.alert('Geofence validation failed', error instanceof Error ? error.message : 'Could not validate your location.');
@@ -92,7 +102,9 @@ export function FacePunch({
       <FaceAttendanceModal
         visible={showModal}
         geo={currentCoords ? { ...currentCoords } : undefined}
-        validationId={geofenceValidationId}
+        employeeId={punchIds?.employeeId}
+        tenantCode={punchIds?.tenantCode}
+        organizationCode={punchIds?.organizationCode}
         onClose={handleModalClose}
         areaName={areaName}
         punchDirection={punchDirection}

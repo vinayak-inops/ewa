@@ -7,7 +7,6 @@ type Props = { group: DayGroup };
 export function DayCard({ group }: Props) {
   return (
     <View>
-      {/* Day header */}
       <View className="flex-row justify-between items-center px-4 pt-[18px] pb-2">
         <Text className="text-[11.5px] font-bold tracking-wide text-gray-500 uppercase">
           {group.label}
@@ -17,47 +16,53 @@ export function DayCard({ group }: Props) {
         </Text>
       </View>
 
-      {/* Timeline card */}
       <View className="mx-3.5 rounded-xl border border-[#e3e6ec] bg-white py-3.5 pl-3 pr-3.5">
-        {group.entries.map((entry, ei) => {
-          const isLast = ei === group.entries.length - 1;
-
+        {group.entries.map((entry, index) => {
+          const isLast = index === group.entries.length - 1;
           if (entry.type === 'pending') {
             return (
-              <View key={`p-${ei}`} className="flex-row gap-3">
+              <View key={`pending-${index}`} className="flex-row gap-3">
                 <View className="w-[10px] items-center pt-1">
                   <View className="w-[10px] h-[10px] rounded-full border-[1.5px] border-gray-400 bg-transparent shrink-0" />
                 </View>
-                <View className={`flex-1 ${isLast ? '' : 'pb-4'}`}>
-                  <Text className="text-[13.5px] font-medium text-gray-500">
-                    Punch out · due {entry.time}
-                  </Text>
-                </View>
+                <Text className="flex-1 text-[13.5px] font-medium text-gray-500">
+                  Punch out · due {entry.time}
+                </Text>
               </View>
             );
           }
 
+          const label = entry.type === 'in' ? 'Punch in' : entry.type === 'out' ? 'Punch out' : 'Face punch';
+          const statusLabel = entry.verified === true
+            ? 'Face verified'
+            : entry.verified === false
+              ? entry.status || 'Verification failed'
+              : entry.status;
+
           return (
-            <View key={`${entry.type}-${ei}`} className="flex-row gap-3">
-              {/* Rail */}
+            <View key={`${entry.type}-${entry.time}-${index}`} className="flex-row gap-3">
               <View className="w-[10px] items-center pt-1">
-                <View className={`w-[9px] h-[9px] rounded-full shrink-0 ${entry.type === 'in' ? 'bg-green-600' : 'bg-[#1b2033]'}`} />
+                <View className={`w-[9px] h-[9px] rounded-full shrink-0 ${entry.verified === false ? 'bg-red-500' : entry.type === 'out' ? 'bg-[#1b2033]' : entry.type === 'in' ? 'bg-green-600' : 'bg-blue-500'}`} />
                 {!isLast && <View className="flex-1 w-[1.5px] bg-[#cfd3db] mt-1" />}
               </View>
 
-              {/* Content */}
               <View className={`flex-1 ${isLast ? '' : 'pb-4'}`}>
                 <View className="flex-row justify-between items-center gap-2">
                   <Text className="text-[13.5px] font-bold text-[#1b2033]">
-                    {entry.type === 'in' ? 'Punch in' : 'Punch out'} · {entry.time}
+                    {label} · {entry.time}
                   </Text>
-                  {entry.verified !== undefined && (
-                    <Text className={`text-[11.5px] font-medium shrink-0 ${entry.verified ? 'text-green-700' : 'text-red-600'}`}>
-                      {entry.verified ? 'Face verified' : 'Face not verified'}
+                  {!!statusLabel && (
+                    <Text className={`text-[11.5px] font-medium shrink-0 ${entry.verified === false ? 'text-red-600' : 'text-green-700'}`}>
+                      {statusLabel}
                     </Text>
                   )}
                 </View>
                 {!!entry.area && <Text className="text-[11.5px] text-gray-500 mt-0.5">Area: {entry.area}</Text>}
+                {!!entry.error && (
+                  <View className="mt-2 rounded-lg bg-red-50 px-2.5 py-2">
+                    <Text className="text-[11px] leading-4 text-red-700">{entry.error}</Text>
+                  </View>
+                )}
               </View>
             </View>
           );

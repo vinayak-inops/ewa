@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, FlatList, Pressable, StatusBar, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DayCard } from './_components/DayCard';
+import { DayCard } from './_components/PunchHistoryDayCard';
 import { EmptyState } from './_components/EmptyState';
 import { ErrorState } from './_components/ErrorState';
 import { usePunchHistory } from './_hooks/usePunchHistory';
@@ -46,11 +46,11 @@ export default function PunchHistoryScreen() {
       </View>
 
       {/* Body */}
-      {loading ? (
+      {loading && groups.length === 0 ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color="#1b2033" />
         </View>
-      ) : hasError ? (
+      ) : hasError && groups.length === 0 ? (
         <ErrorState onRetry={retry} />
       ) : (
         <FlatList
@@ -65,11 +65,15 @@ export default function PunchHistoryScreen() {
           )}
           contentContainerStyle={{ paddingBottom: insets.bottom + 40, flexGrow: 1 }}
           showsVerticalScrollIndicator={false}
+          maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
           onEndReached={loadMore}
-          onEndReachedThreshold={0.6}
+          onEndReachedThreshold={0.25}
           ListEmptyComponent={<EmptyState onGoBack={() => router.back()} />}
-          ListFooterComponent={loadingMore && hasMore ? (
-            <View className="py-4 items-center"><ActivityIndicator size="small" color="#1b2033" /></View>
+          ListFooterComponent={(loadingMore || (loading && groups.length > 0)) && hasMore ? (
+            <View className="py-5 items-center gap-2">
+              <ActivityIndicator size="small" color="#1b2033" />
+              <Text className="text-[11px] text-gray-500">Loading more punches…</Text>
+            </View>
           ) : null}
         />
       )}

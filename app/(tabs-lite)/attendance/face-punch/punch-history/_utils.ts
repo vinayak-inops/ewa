@@ -15,10 +15,24 @@ export type RawPunch = {
   faceMatched?: boolean;
   punchDirection?: string;
   direction?: string;
+  employeeID?: string;
+  tenantCode?: string;
+  organizationCode?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  geofenceValidated?: boolean;
+  geofenceEnabled?: boolean;
+  validationStage?: string;
+  errorDescription?: string | null;
+  punchPhotoPath?: string;
 };
 
 export type PunchEntry =
-  | { type: 'in' | 'out'; time: string; area?: string; verified?: boolean }
+  | {
+      type: 'in' | 'out' | 'punch'; time: string; area?: string; verified?: boolean;
+      status?: string; error?: string;
+    }
   | { type: 'pending';    time: string };
 
 export type DayGroup = {
@@ -72,10 +86,12 @@ export function minsToDisplay(mins: number, live: boolean) {
   return `${h}h ${String(m).padStart(2, '0')}m${live ? ' so far' : ''}`;
 }
 
-export function isInPunch(p: RawPunch) {
+export function getPunchType(p: RawPunch): 'in' | 'out' | 'punch' {
   const direction = p.inOut || p.typeOfMovement || p.punchDirection || p.direction || '';
-  if (!direction) return true;
-  return ['I', 'IN', 'PUNCH IN'].includes(direction.toUpperCase());
+  const normalized = direction.toUpperCase();
+  if (['I', 'IN', 'PUNCH IN'].includes(normalized)) return 'in';
+  if (['O', 'OUT', 'PUNCH OUT'].includes(normalized)) return 'out';
+  return 'punch';
 }
 
 export function punchDateTime(p: RawPunch) {

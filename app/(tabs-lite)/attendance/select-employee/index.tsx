@@ -14,6 +14,7 @@ import { getBffUserProfile } from '@/hooks/auth/bff-session';
 const getGraphQLUrl = () => process.env.EXPO_PUBLIC_GRAPHQL_URL ?? `${getApiBaseUrl()}/graphql`;
 const RECENT_KEY = 'face-punch:recent-employees';
 const PAGE_SIZE = 20;
+const PREFETCH_AT = 0.8;
 const ENROLLED_PHOTO_URL = () => `${getApiBaseUrl()}/api/query/employeeDetails/enrolledPhoto`;
 
 type Emp = {
@@ -31,12 +32,12 @@ type Emp = {
   };
 };
 
-const buildQuery = (search: string) => `
+const buildQuery = (search: string, offset: number) => `
   query SearchEmployeesByRole {
     searchEmployeesByRole(
       search: ${JSON.stringify(search)}
       hierarchyFilters: null
-      offset: 0
+      offset: ${offset}
       limit: ${PAGE_SIZE}
       criteriaRequests: null
     ) {
@@ -88,7 +89,15 @@ export default function SelectEmployeeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState<Emp[]>([]);
   const [selected, setSelected] = useState<Emp | null>(null);
+  const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const reqId = useRef(0);
+  const isFetching = useRef(false);
+  const itemsLen = useRef(0);
+  const totalRef = useRef(0);
+  const queryRef = useRef('');
+  itemsLen.current = results.length;
+  totalRef.current = total;
 
   useEffect(() => {
     AsyncStorage.getItem(RECENT_KEY)
@@ -96,34 +105,62 @@ export default function SelectEmployeeScreen() {
       .catch(() => {});
   }, []);
 
-  const search = useCallback(async (text: string) => {
+  const search = useCallback(async (text: string, offset = 0) => {
     const id = ++reqId.current;
-    setLoading(true);
+    const append = offset > 0;
+    isFetching.current = true;
+    if (append) setLoadingMore(true); else setLoading(true);
     setError(null);
     try {
       const res = await authedFetch(getGraphQLUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ query: buildQuery(text) }),
+        body: JSON.stringify({ query: buildQuery(text, offset) }),
       });
       const json = await res.json();
       if (json.errors?.length) throw new Error(json.errors[0]?.message ?? 'GraphQL error');
-      if (id === reqId.current) setResults(json?.data?.searchEmployeesByRole?.data ?? []);
+      if (id === reqId.current) {
+        const page: Emp[] = json?.data?.searchEmployeesByRole?.data ?? [];
+        setTotal(json?.data?.searchEmployeesByRole?.total ?? 0);
+        setResults((prev) => {
+          if (!append) return page;
+          const seen = new Set(prev.map((p) => p._id));
+          return [...prev, ...page.filter((p) => !seen.has(p._id))];
+        });
+      }
     } catch (e) {
       if (id === reqId.current) {
-        setResults([]);
+        if (!append) setResults([]);
         setError(e instanceof Error ? e.message : 'Failed to load employees');
       }
     } finally {
-      if (id === reqId.current) setLoading(false);
+      if (id === reqId.current) {
+        setLoading(false);
+        setLoadingMore(false);
+        isFetching.current = false;
+      }
     }
   }, []);
 
-  // Debounced search (empty query loads the default team list)
+  // Debounced search (empty query loads the default team list) — resets to page 1
   useEffect(() => {
-    const t = setTimeout(() => { void search(query.trim()); }, 350);
+    const t = setTimeout(() => {
+      queryRef.current = query.trim();
+      void search(queryRef.current, 0);
+    }, 350);
     return () => clearTimeout(t);
   }, [query, search]);
+
+  const loadMore = useCallback(() => {
+    if (isFetching.current || itemsLen.current >= totalRef.current || itemsLen.current === 0) return;
+    void search(queryRef.current, itemsLen.current);
+  }, [search]);
+
+  const handleScroll = useCallback((ev: any) => {
+    const { contentOffset, contentSize, layoutMeasurement } = ev.nativeEvent;
+    if (contentSize.height <= 0) return;
+    if ((contentOffset.y + layoutMeasurement.height) / contentSize.height >= PREFETCH_AT) loadMore();
+  }, [loadMore]);
 
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
@@ -207,6 +244,8 @@ export default function SelectEmployeeScreen() {
         contentContainerStyle={{ padding: 16 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
+        onScroll={handleScroll}
+        scrollEventThrottle={100}
       >
         {!query.trim() && recent.length > 0 && (
           <View className="mb-5">
@@ -232,7 +271,7 @@ export default function SelectEmployeeScreen() {
 
         <View className="flex-row justify-between items-center mb-2">
           <Text className="text-[11px] font-bold tracking-[0.8px] text-[#5f6b65]">
-            {query.trim() ? 'RESULTS' : 'YOUR TEAM'} · {results.length}
+            {query.trim() ? 'RESULTS' : 'YOUR TEAM'} · {results.length}{total > results.length ? ` of ${total}` : ''}
           </Text>
         </View>
 
@@ -266,6 +305,9 @@ export default function SelectEmployeeScreen() {
             ))
           )}
         </View>
+        {loadingMore && (
+          <View className="py-4 items-center"><ActivityIndicator size="small" color="#1e6b3e" /></View>
+        )}
       </ScrollView>
 
       {/* Footer */}
