@@ -3,6 +3,7 @@ import { usePostRequest } from "@/hooks/api/usePostRequest"
 import { Ionicons } from "@expo/vector-icons"
 import { Check, ChevronDown, Search, X } from "lucide-react-native"
 import React, { useEffect, useMemo, useState } from "react"
+import { useSelectedEmployeeId } from '@/hooks/selected-employee'
 import { useBlockedDates } from '../../../_components/hooks/useBlockedDates'
 import { useLeaveIdentity } from '../../../_components/hooks/useLeaveIdentity'
 import { useSpecialLeavePolicy } from '../../../_components/hooks/useSpecialLeavePolicy'
@@ -248,7 +249,8 @@ function PickerModal({ visible, onClose, title, options, onSelect, selectedValue
 
 export default function SpecialLeaveFormPopup({ isOpen, onClose, onSuccess }: Props) {
   // Identity + data scope from Redux (set at login by StoreProvider)
-  const { employeeId, tenantCode } = useLeaveIdentity()
+  const { employeeId: ownId, tenantCode } = useLeaveIdentity()   // logged-in user
+  const employeeId = useSelectedEmployeeId()                       // employee the special leave is for
   const insets = useSafeAreaInsets()
   const { data: profile } = useGetRequest<Record<string, any>>({
     url: 'employeeDetails/profile',
@@ -341,7 +343,7 @@ export default function SpecialLeaveFormPopup({ isOpen, onClose, onSuccess }: Pr
         tenantCode, organizationCode: tenantCode,
         workflowName: "specialLeave Application", stateEvent: "NEXT",
         workflowState: "INITIATED",
-        uploadedBy: employeeId, createdBy: employeeId, employeeID: employeeId,
+        uploadedBy: ownId, createdBy: ownId, employeeID: employeeId,
         appliedDate: `${yy}-${mo}-${dd}`,
         createdOn: `${yy}-${mo}-${dd}T${hh}:${mi}:${ss}.${ms}+05:30`,
         uploadTime: `${yy}-${mo}-${dd}T${hh}:${mi}:${ss}`,

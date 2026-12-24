@@ -1,5 +1,6 @@
 ﻿import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useSelectedEmployeeId } from "@/hooks/selected-employee"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
 import { Check, ChevronDown, X } from "lucide-react-native"
@@ -166,7 +167,8 @@ function LeavePickerModal({
 
 export default function EncashmentFormPopup({ isOpen, onClose, onSubmit }: Props) {
   const insets = useSafeAreaInsets()
-  const employeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
+  const ownId = useSelector((s: RootState) => s.role.employeeId) ?? ""   // logged-in user
+  const employeeId = useSelectedEmployeeId()                              // employee the encashment is for
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
 
   const { data: profile } = useGetRequest<Record<string, any>>({
@@ -307,8 +309,8 @@ export default function EncashmentFormPopup({ isOpen, onClose, onSubmit }: Props
         remarks: remarks.trim() || undefined,
         workflowName: "leaveEncashment Application",
         tenantCode,
-        uploadedBy: employeeId,
-        createdBy: employeeId,
+        uploadedBy: ownId,
+        createdBy: ownId,
         createdOn: `${yy}-${mo}-${dd}T${hh}:${mi}:${ss}.${ms}+05:30`,
         uploadTime: `${yy}-${mo}-${dd}T${hh}:${mi}:${ss}`,
         organizationCode: tenantCode,

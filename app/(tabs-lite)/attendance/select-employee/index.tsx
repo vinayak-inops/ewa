@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, Pressable, ScrollView, StatusBar, Text, TextInput, View,
@@ -79,7 +79,18 @@ function Avatar({ emp, size = 40, active }: { emp: Emp; size?: number; active?: 
   );
 }
 
-export default function SelectEmployeeScreen() {
+/** forMonth: pick an employee for the month summary (no face-registration check). */
+export function SelectEmployee({ forMonth = false, destination, subtitle, cta, faceCheck = false }: {
+  forMonth?: boolean;
+  /** Keep the face-registration check, but still open a single employee straight away (used by Face punch). */
+  faceCheck?: boolean;
+  /** Route to open with the chosen employee (skips the face-registration check). Defaults to month trends. */
+  destination?: string;
+  subtitle?: string; cta?: string;
+}) {
+  const pickOnly = forMonth || !!destination;
+  const autoOpen = pickOnly || faceCheck;
+  const target = destination ?? '/(tabs-lite)/attendance/month-trends';
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -88,7 +99,8 @@ export default function SelectEmployeeScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState<Emp[]>([]);
-  const [selected, setSelected] = useState<Emp | null>(null);
+  const [selectedEmp, setSelected] = useState<Emp | null>(null);
+  const selected = selectedEmp;
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const reqId = useRef(0);
@@ -96,6 +108,16 @@ export default function SelectEmployeeScreen() {
   const itemsLen = useRef(0);
   const totalRef = useRef(0);
   const queryRef = useRef('');
+  const autoOpened = useRef(false);
+  // month summary: hold the picker back until the first load has been checked
+  const [firstLoadDone, setFirstLoadDone] = useState(false);
+  const forMonthRef = useRef(autoOpen);
+  const continueRef = useRef<(emp: Emp, replace?: boolean) => void>(() => {});
+  const routerRef = useRef(router);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+  forMonthRef.current = autoOpen;
+  routerRef.current = router;
   itemsLen.current = results.length;
   totalRef.current = total;
 
@@ -122,6 +144,17 @@ export default function SelectEmployeeScreen() {
       if (id === reqId.current) {
         const page: Emp[] = json?.data?.searchEmployeesByRole?.data ?? [];
         setTotal(json?.data?.searchEmployeesByRole?.total ?? 0);
+        // Month summary, first load with no search: a single employee is opened straight away.
+        if (forMonthRef.current && !append && !text && !autoOpened.current
+            && page.length === 1 && (json?.data?.searchEmployeesByRole?.total ?? 0) === 1) {
+          autoOpened.current = true;
+          const only = page[0];
+          if (!pickOnly) { setSelected(only); continueRef.current(only, true); } else
+          routerRef.current.replace({
+            pathname: targetRef.current as any,
+            params: { employeeId: only.employeeID, employeeName: [only.firstName, only.middleName, only.lastName].filter(Boolean).join(' ') },
+          });
+        }
         setResults((prev) => {
           if (!append) return page;
           const seen = new Set(prev.map((p) => p._id));
@@ -135,12 +168,13 @@ export default function SelectEmployeeScreen() {
       }
     } finally {
       if (id === reqId.current) {
+        if (!append && !text && !autoOpened.current) setFirstLoadDone(true);
         setLoading(false);
         setLoadingMore(false);
         isFetching.current = false;
       }
     }
-  }, []);
+  }, [pickOnly]);
 
   // Debounced search (empty query loads the default team list) — resets to page 1
   useEffect(() => {
@@ -165,7 +199,8 @@ export default function SelectEmployeeScreen() {
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
 
-  const handleContinue = async () => {
+  const handleContinue = async (override?: Emp, replace = false) => {
+    const selected = override ?? selectedEmp;
     if (!selected || checking) return;
     setChecking(true);
     setCheckError(null);
@@ -173,6 +208,18 @@ export default function SelectEmployeeScreen() {
       const profile = await getBffUserProfile();
       const tenantCode = selected.tenantCode || profile?.tenantCode || '';
       const organizationCode = selected.organizationCode || tenantCode;
+
+      // Month trends only needs the employee: no face-registration check
+      if (pickOnly) {
+        const next3 = [selected, ...recent.filter((r) => r.employeeID !== selected.employeeID)].slice(0, 3);
+        setRecent(next3);
+        AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next3)).catch(() => {});
+        router.push({
+          pathname: target as any,
+          params: { employeeId: selected.employeeID, employeeName: fullName(selected) },
+        });
+        return;
+      }
 
       const res = await authedFetch(ENROLLED_PHOTO_URL(), {
         method: 'POST',
@@ -193,20 +240,47 @@ export default function SelectEmployeeScreen() {
         tenantCode,
         organizationCode,
       };
-      router.push({
+      const go = replace ? router.replace : router.push;
+      go({
         pathname: (json.hasEnrolledPhoto
           ? '/(tabs-lite)/attendance/face-punch'
           : '/(tabs-lite)/attendance/register-face') as any,
         params,
       });
     } catch (e) {
+      setFirstLoadDone(true);
       setCheckError(e instanceof Error ? e.message : 'Could not check face registration');
     } finally {
       setChecking(false);
     }
   };
 
+  continueRef.current = (emp, replace) => { void handleContinue(emp, replace); };
+
   const isSel = (e: Emp) => selected?.employeeID === e.employeeID;
+
+  if (autoOpen && !firstLoadDone) {
+    return (
+      <View className="flex-1 bg-[#f4f6f5]">
+        <StatusBar barStyle="light-content" backgroundColor="#14231c" />
+        <View className="bg-[#14231c] px-4 pb-4" style={{ paddingTop: insets.top + 14 }}>
+          <View className="flex-row items-center gap-3">
+            <Pressable onPress={() => router.back()} hitSlop={8} className="w-7 h-7 items-center justify-center">
+              <Ionicons name="arrow-back" size={22} color="#fff" />
+            </Pressable>
+            <View>
+              <Text className="text-white text-[18px] font-bold">Select employee</Text>
+              <Text className="text-[#b8c7bf] text-xs mt-0.5">{subtitle ?? "View a team member's attendance"}</Text>
+            </View>
+          </View>
+        </View>
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#1e6b3e" />
+          <Text className="text-xs text-[#5f6b65] mt-3">Checking your team…</Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View className="flex-1 bg-[#f4f6f5]">
@@ -220,7 +294,7 @@ export default function SelectEmployeeScreen() {
           </Pressable>
           <View>
             <Text className="text-white text-[18px] font-bold">Select employee</Text>
-            <Text className="text-[#b8c7bf] text-xs mt-0.5">Punch for a team member</Text>
+            <Text className="text-[#b8c7bf] text-xs mt-0.5">{subtitle ?? (forMonth ? "View a team member's attendance" : 'Punch for a team member')}</Text>
           </View>
         </View>
         <View className="flex-row items-center gap-2 bg-white rounded-xl px-3 h-[46px]">
@@ -324,15 +398,23 @@ export default function SelectEmployeeScreen() {
         )}
         {checkError && <Text className="text-xs text-[#b42318] mb-2">{checkError}</Text>}
         <Pressable
-          onPress={handleContinue}
+          onPress={() => handleContinue()}
           disabled={!selected || checking}
           className={`h-[52px] rounded-xl items-center justify-center ${selected ? 'bg-[#1e6b3e]' : 'bg-[#a7b5ad]'}`}
         >
           {checking
             ? <ActivityIndicator color="#fff" />
-            : <Text className="text-white text-base font-bold">Continue to face punch</Text>}
+            : <Text className="text-white text-base font-bold">{cta ?? (forMonth ? 'Continue to month summary' : 'Continue to face punch')}</Text>}
         </Pressable>
       </View>
     </View>
   );
+}
+
+/** /attendance/select-employee (face punch flow); ?next=month-trends switches to the month summary flow. */
+export default function SelectEmployeeScreen() {
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const forMonth = next === 'month-trends';
+  // Face punch flow: one employee opens straight away (after the face-registration check), like the application forms.
+  return <SelectEmployee forMonth={forMonth} faceCheck={!forMonth} />;
 }

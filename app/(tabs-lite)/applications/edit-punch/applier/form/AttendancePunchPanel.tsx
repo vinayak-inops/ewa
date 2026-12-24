@@ -1,8 +1,10 @@
 ﻿import { Ionicons } from "@expo/vector-icons"
+import { useRouter } from "expo-router"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, TouchableOpacity, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
 import { useGetRequest } from "@/hooks/api/useGetRequest"
+import { useSelectedEmployeeId } from "@/hooks/selected-employee"
 import { RootState } from "@/store"
 import { useSelector } from "react-redux"
 import EditPunchFormModal from "./EditPunchFormModal"
@@ -204,8 +206,9 @@ const DAY_W = 54   // card width
 const DAY_GAP = 8  // gap between cards
 
 export default function AttendancePunchPanel({ onClose, onSuccess }: Props) {
+  const router = useRouter()
   const today = useMemo(() => new Date(), [])
-  const employeeId = useSelector((st: RootState) => st.role.employeeId) ?? ""
+  const employeeId = useSelectedEmployeeId()
   const tenantCode = useSelector((st: RootState) => st.role.org) ?? ""
   const { data: profile } = useGetRequest<Record<string, any>>({
     url: "employeeDetails/profile", method: "POST", attendance: false,
@@ -475,10 +478,11 @@ export default function AttendancePunchPanel({ onClose, onSuccess }: Props) {
 
           {/* ── Add new punch ── */}
           <TouchableOpacity
-            onPress={() => {
-              const blank: PunchRow = { id: "", employeeID: "", inOut: "I", typeOfMovement: "P", punchedTime: "", readerSerialNumber: "", processed: "" }
-              handleEditPunch(blank)
-            }}
+            // a missing punch is raised as a punch application for the selected day
+            onPress={() => router.push({
+              pathname: "/(tabs-lite)/applications/punch-application/applier/form",
+              params: { employeeId, date: toKey(selectedDate) },
+            } as any)}
             activeOpacity={0.75}
             className="mt-4 h-12 bg-white flex-row justify-center items-center gap-2 rounded-2xl"
             style={{ borderWidth: 1.5, borderStyle: "dashed", borderColor: "#9cc7ad" }}

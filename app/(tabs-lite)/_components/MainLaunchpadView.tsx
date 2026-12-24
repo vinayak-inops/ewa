@@ -12,9 +12,10 @@ import { GatePassButton } from './GatePassButton';
 import { MedicalAlert } from './MedicalAlert';
 import { ShortcutsSection } from './ShortcutsSection';
 
-const GATE_STATUS   = 'CLEARED\nTO WORK';
-const GATE_SUBTITLE = 'You can come to work tomorrow';
-const SHIFT_INFO    = 'B Shift · 14:00–22:00 · Gate 3 · Plant 2 — Hosur';
+const GATE_LABEL    = 'GETTING STARTED';
+const GATE_STATUS   = 'WELCOME TO\nIDDION';
+const GATE_SUBTITLE = 'Punch in, check your attendance and apply for leave from one place';
+const SHIFT_INFO    = 'Tap Today for day details · Use Apply for leave & requests';
 const MED_DAYS_LEFT = 9;
 
 export function MainLaunchpadView() {
@@ -26,6 +27,7 @@ export function MainLaunchpadView() {
       <LaunchpadHeader />
 
       <GateStatusCard
+        label={GATE_LABEL}
         status={GATE_STATUS}
         subtitle={GATE_SUBTITLE}
         shiftInfo={SHIFT_INFO}
@@ -43,12 +45,7 @@ export function MainLaunchpadView() {
           sub="Book the camp on 29 Aug or you'll be stopped at the gate from 3 Sep."
         />
 
-        <AttendanceStatusCard
-          punchInTime="13:52"
-          shiftEnd="22:00"
-          area="Gate 3 · Plant 2"
-          isOnShift
-        />
+        <AttendanceStatusCard />
 
         <TodaySection />
 

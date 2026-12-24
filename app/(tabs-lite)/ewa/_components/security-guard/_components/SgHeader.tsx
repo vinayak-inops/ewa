@@ -8,7 +8,7 @@ type Props = {
 
 export function SgHeader({ employeeName, paddingTop }: Props) {
   return (
-    <View className={`flex-row justify-between items-center mb-1 pt-[${paddingTop}px]`}>
+    <View className="flex-row justify-between items-center mb-1" style={{ paddingTop: paddingTop }}>
       <View>
         <Text className="text-[12px] text-[#8C93B8]">Salary++</Text>
         <Text className="text-[20px] font-bold text-white mt-[2px]">{employeeName || '[Name]'}</Text>

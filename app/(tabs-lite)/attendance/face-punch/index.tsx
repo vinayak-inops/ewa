@@ -3,12 +3,20 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SelectEmployee } from '../select-employee';
 import { FacePunch } from './_components/FacePunch';
 import { PunchArea } from './_components/PunchArea';
 import { TodayCard } from './_components/TodayCard';
 import { useFacePunch } from './_hooks/useFacePunch';
 
 export default function FacePunchScreen() {
+  const { employeeId } = useLocalSearchParams<{ employeeId?: string }>();
+  // Same flow as the application forms: choose the employee first (one employee opens automatically).
+  if (!employeeId) return <SelectEmployee faceCheck subtitle="Punch for a team member" />;
+  return <FacePunchContent />;
+}
+
+function FacePunchContent() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -24,7 +32,7 @@ export default function FacePunchScreen() {
   const plantName  = params.plantName  ?? 'Plant 2';
 
   const {
-    firstPunch, workedDisplay, progressPct,
+    firstPunch, lastPunch, dayState, dayNote, workedDisplay, progressPct,
     punchDirection, areas, selectedAreaId, selectedArea,
     setSelectedAreaId, gpsAccuracy, isLocatingGps, handleRefreshGps,
     nearestName, locationError, currentCoords,
@@ -74,6 +82,9 @@ export default function FacePunchScreen() {
       >
         <TodayCard
           firstPunch={firstPunch}
+          lastPunch={lastPunch}
+          dayState={dayState}
+          dayNote={dayNote}
           workedDisplay={workedDisplay}
           progressPct={progressPct}
           shiftEnd={shiftEnd}

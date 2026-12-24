@@ -1,17 +1,31 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, Text, View } from 'react-native';
 
+import type { DayState } from '../_hooks/useFacePunch';
+
+const PILL: Record<DayState, { label: string; bg: string; fg: string }> = {
+  notStarted: { label: 'Not started', bg: 'bg-green-100', fg: 'text-green-700' },
+  onShift:    { label: 'On shift',    bg: 'bg-green-100', fg: 'text-green-700' },
+  completed:  { label: 'Completed',   bg: 'bg-gray-200',  fg: 'text-gray-700' },
+  holiday:    { label: 'Holiday',     bg: 'bg-amber-100', fg: 'text-amber-700' },
+  weekOff:    { label: 'Week off',    bg: 'bg-gray-200',  fg: 'text-gray-700' },
+  leave:      { label: 'On leave',    bg: 'bg-blue-100',  fg: 'text-blue-700' },
+};
+
 type FirstPunch = { time: string; location: string; isIn: boolean };
 
 type Props = {
   firstPunch:    FirstPunch | null;
+  lastPunch:     { time: string; location: string } | null;
+  dayState:      DayState;
+  dayNote:       string;
   workedDisplay: string;
   progressPct:   number;
   shiftEnd:      string;
   onFullHistory: () => void;
 };
 
-export function TodayCard({ firstPunch, workedDisplay, progressPct, shiftEnd, onFullHistory }: Props) {
+export function TodayCard({ firstPunch, lastPunch, dayState, dayNote, workedDisplay, progressPct, shiftEnd, onFullHistory }: Props) {
   return (
     <>
       {/* Section header */}
@@ -35,12 +49,12 @@ export function TodayCard({ firstPunch, workedDisplay, progressPct, shiftEnd, on
               {workedDisplay}
             </Text>
           </View>
-          <View className="bg-green-100 px-2.5 py-1 rounded-full mt-1">
-            <Text className="text-xs font-semibold text-green-700">
-              {firstPunch ? 'On shift' : 'Not started'}
-            </Text>
+          <View className={`${PILL[dayState].bg} px-2.5 py-1 rounded-full mt-1`}>
+            <Text className={`text-xs font-semibold ${PILL[dayState].fg}`}>{PILL[dayState].label}</Text>
           </View>
         </View>
+
+        {dayNote ? <Text className="text-xs text-gray-500 px-3.5 mt-1">{dayNote}</Text> : null}
 
         {/* Progress bar */}
         <View className="h-1 bg-gray-200 rounded mx-3.5 mt-3 mb-3.5 overflow-hidden">
@@ -79,12 +93,24 @@ export function TodayCard({ firstPunch, workedDisplay, progressPct, shiftEnd, on
           {/* Punch out row */}
           <View className="flex-row gap-2.5">
             <View className="w-3 items-center">
-              <View className="w-[9px] h-[9px] rounded-full mt-1 shrink-0 border-[1.5px] border-gray-500 bg-white" />
+              <View className={`w-[9px] h-[9px] rounded-full mt-1 shrink-0 ${lastPunch ? 'bg-green-800' : 'border-[1.5px] border-gray-500 bg-white'}`} />
             </View>
             <View className="flex-1">
-              <Text className="text-[13px] text-gray-900">
-                Punch out · due <Text className="font-medium">{shiftEnd}</Text>
-              </Text>
+              {lastPunch ? (
+                <>
+                  <View className="flex-row justify-between items-center">
+                    <Text className="text-[13px] text-gray-900">
+                      Punch out · <Text className="font-medium">{lastPunch.time}</Text>
+                    </Text>
+                    <Text className="text-xs font-medium text-green-700">Face verified</Text>
+                  </View>
+                  {lastPunch.location ? <Text className="text-[11px] text-gray-500 mt-0.5">Area: {lastPunch.location}</Text> : null}
+                </>
+              ) : (
+                <Text className="text-[13px] text-gray-900">
+                  Punch out · due <Text className="font-medium">{shiftEnd}</Text>
+                </Text>
+              )}
             </View>
           </View>
 

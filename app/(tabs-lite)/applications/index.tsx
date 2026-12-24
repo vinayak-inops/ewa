@@ -41,16 +41,30 @@ const ACTION_ITEMS = [
   { id: 'a3', tag: 'INFO', title: 'Shift roster updated', desc: 'Review your shift for next week', btn: 'View', icon: 'swap-horizontal-outline' as const },
 ];
 
-const LEAVE_BALANCE = [
-  { label: 'Casual', value: '6' },
-  { label: 'Sick', value: '4' },
-  { label: 'Earned', value: '12' },
-  { label: 'Comp off', value: '2' },
-];
+/** Names for leave codes the API returns (unknown codes are shown as the code). */
+const LEAVE_LABEL: Record<string, string> = {
+  CL: 'Casual', SL: 'Sick', EL: 'Earned', PL: 'Privilege', ML: 'Maternity',
+  CO: 'Comp off', COMPOFF: 'Comp off', LWP: 'Unpaid', AL: 'Annual',
+};
+
+type LeaveBalanceRow = { leaveCode: string; leaveTitle?: string; balance: number };
 
 /* ── Sub-components ── */
 
+/** POST /api/query/leaveBalance/leaveBalance  { employeeID } → [{ balances: [{ leaveCode, balance }] }] */
 function LeaveBalanceCard({ onApply }: { onApply: () => void }) {
+  const employeeID = useAppSelector(s => s.role.employeeId) ?? '';
+  const { data, loading, error } = useGetRequest<{ balances?: LeaveBalanceRow[] }[]>({
+    url: 'leaveBalance/leaveBalance',
+    method: 'POST',
+    attendance: false,
+    data: { employeeID },
+    enabled: !!employeeID,
+  });
+
+  const rows = (Array.isArray(data) ? data : []).flatMap(d => d?.balances ?? []);
+  const fmt = (n: number) => String(Math.round((Number(n) || 0) * 10) / 10);
+
   return (
     <View className="bg-white rounded-2xl border border-slate-100 mx-4 overflow-hidden">
       <View className="flex-row justify-between items-center px-4 pt-3.5 pb-3">
@@ -59,17 +73,28 @@ function LeaveBalanceCard({ onApply }: { onApply: () => void }) {
           <Text className="text-[13px] font-semibold text-[#1f6b3f]">Apply leave ›</Text>
         </Pressable>
       </View>
-      <View className="flex-row border-t border-slate-100">
-        {LEAVE_BALANCE.map((item, idx) => (
-          <View
-            key={item.label}
-            className={`flex-1 py-3 items-center ${idx < LEAVE_BALANCE.length - 1 ? "border-r border-[#f1f5f9]" : ""}`}
-          >
-            <Text className="text-base font-bold text-slate-800">{item.value}</Text>
-            <Text className="text-[11px] text-slate-400 mt-0.5">{item.label}</Text>
-          </View>
-        ))}
-      </View>
+      {rows.length > 0 ? (
+        <View className="flex-row flex-wrap border-t border-slate-100">
+          {rows.map((item, idx) => (
+            <View
+              key={`${item.leaveCode}-${idx}`}
+              className={`py-3 items-center border-slate-100 ${idx % 4 !== 3 && idx !== rows.length - 1 ? 'border-r' : ''} ${idx >= 4 ? 'border-t' : ''}`}
+              style={{ width: `${100 / Math.min(rows.length, 4)}%` }}
+            >
+              <Text className="text-base font-bold text-slate-800">{fmt(item.balance)}</Text>
+              <Text className="text-[11px] text-slate-400 mt-0.5" numberOfLines={1}>
+                {LEAVE_LABEL[item.leaveCode?.toUpperCase()] ?? item.leaveTitle ?? item.leaveCode}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <View className="border-t border-slate-100 py-4 items-center">
+          {loading
+            ? <ActivityIndicator size="small" color="#1f6b3f" />
+            : <Text className="text-xs text-slate-400">{error ? "Couldn't load leave balance" : 'No leave balance found'}</Text>}
+        </View>
+      )}
     </View>
   );
 }

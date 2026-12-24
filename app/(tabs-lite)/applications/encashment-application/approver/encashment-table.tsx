@@ -97,7 +97,7 @@ export default function EncashmentTable({
     <View className="flex-1 bg-[#f8fafc]">
 
       {/* Header - fixed */}
-      <View className={`bg-[#0a1c63] flex-row items-center px-4 pb-[14px] gap-[10px] pt-[${insets.top + 14}px]`}>
+      <View className="bg-[#0a1c63] flex-row items-center px-4 pb-[14px] gap-[10px]" style={{ paddingTop: insets.top + 14 }}>
         <Pressable onPress={() => router.back()} hitSlop={8} className="w-8 h-8 rounded-lg bg-white/[0.15] items-center justify-center">
           <ChevronLeft size={20} color="#fff" />
         </Pressable>

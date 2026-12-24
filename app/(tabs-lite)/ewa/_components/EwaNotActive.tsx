@@ -6,7 +6,7 @@ export function EwaNotActive() {
   const insets = useSafeAreaInsets();
 
   return (
-    <View className={`flex-1 bg-white pt-[${insets.top}px]`}>
+    <View className="flex-1 bg-white" style={{ paddingTop: insets.top }}>
       {/* Header */}
       <View className="flex-row justify-between items-center px-5 py-[14px] border-b border-[#f1f5f9]">
         <Text className="text-[16px] font-bold text-[#0f172a]">Earned Wage Access</Text>

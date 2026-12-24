@@ -150,7 +150,7 @@ export default function AllTransactionsScreen() {
     .toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 
   const NavBar = (onBack: () => void, subtitle?: string) => (
-    <View className={`bg-[#0b1c4e] px-4 pb-[18px] pt-[${insets.top + 12}px]`}>
+    <View className="bg-[#0b1c4e] px-4 pb-[18px]" style={{ paddingTop: insets.top + 12 }}>
       <View className="flex-row justify-between items-center">
         <View className="flex-row items-center gap-3">
           <Pressable onPress={onBack} hitSlop={8} className="w-8 h-8 rounded-full bg-white/[0.12] items-center justify-center">

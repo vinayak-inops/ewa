@@ -1,5 +1,6 @@
 ﻿import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useSelectedEmployeeId } from "@/hooks/selected-employee"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
 import { Check, ChevronDown, Plus, X } from "lucide-react-native"
@@ -338,7 +339,8 @@ const DURATION_ORDER: Duration[] = ["First-Half", "Second-Half", "Full-Day"]
 
 export default function CompoffFormPopup({ onClose, onSuccess }: Props) {
   const insets = useSafeAreaInsets()
-  const employeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
+  const ownId = useSelector((s: RootState) => s.role.employeeId) ?? ""   // logged-in user
+  const employeeId = useSelectedEmployeeId()                              // employee the comp off is for
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
 
   const { data: profile } = useGetRequest<Record<string, any>>({
@@ -464,8 +466,8 @@ const { post, loading: posting } = usePostRequest({
         remarks: remarks.trim(),
         workflowName: "compOff Application",
         tenantCode,
-        uploadedBy: employeeId,
-        createdBy: employeeId,
+        uploadedBy: ownId,
+        createdBy: ownId,
         createdOn,
         uploadTime: createdOn,
         organizationCode: tenantCode,

@@ -129,7 +129,7 @@ export function GigWorkerScreen() {
           onWithdraw={() => router.push('/(tabs-lite)/information' as any)}
         />
 
-        <View className={`px-3 gap-[14px] pb-[${insets.bottom + 32}px]`}>
+        <View className="px-3 gap-[14px]" style={{ paddingBottom: insets.bottom + 32 }}>
           <GwEarningsChart
             earnings={earnings}
             rangeLabel={rangeLabel}

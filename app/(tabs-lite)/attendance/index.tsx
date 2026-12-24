@@ -1,3 +1,6 @@
-import { AttendanceScreenContent } from './_components/AttendanceScreenContent';
+import { SelectEmployee } from './select-employee';
 
-export default AttendanceScreenContent;
+/** The attendance tab always opens on the employee picker; Month trends opens after a choice. */
+export default function AttendanceIndex() {
+  return <SelectEmployee forMonth />;
+}

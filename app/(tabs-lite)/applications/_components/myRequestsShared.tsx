@@ -63,7 +63,7 @@ function formatReqDate(iso: string): string {
   if (!iso) return '—'
   try {
     const d = new Date(iso)
-    if (isNaN(d.getTime())) return iso
+    if (isNaN(d.getTime())) return /NaN/.test(String(iso)) ? '—' : String(iso)
     return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
   } catch { return iso }
 }

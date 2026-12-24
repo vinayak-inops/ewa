@@ -8,6 +8,8 @@ export default function AttendanceLayout() {
       <Stack.Screen name="register-face/index" />
       <Stack.Screen name="face-punch/index" />
       <Stack.Screen name="muster/index" />
+      <Stack.Screen name="month-trends/index" />
+      <Stack.Screen name="day-details/index" />
       <Stack.Screen name="face-punch/punch-history/index" />
     </Stack>
   );

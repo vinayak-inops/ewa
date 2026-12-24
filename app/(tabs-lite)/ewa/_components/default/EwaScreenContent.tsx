@@ -143,7 +143,7 @@ export function EwaScreenContent() {
   if (selectedTransaction) {
     return (
       <EwaSyncGate>
-        <View className={`flex-1 bg-[#f8fafc] px-[14px] pb-6 pt-[${insets.top + 16}px]`}>
+        <View className="flex-1 bg-[#f8fafc] px-[14px] pb-6" style={{ paddingTop: insets.top + 16 }}>
           <AnimatedSuccessState
             title="Request Status"
             message="This is the saved withdrawal request status for your selected transaction."
@@ -175,7 +175,7 @@ export function EwaScreenContent() {
           contentContainerStyle={{ paddingBottom: insets.bottom + 92 }}
         >
           {/* ── DARK HERO SECTION ── */}
-          <View className={`bg-[#0a1c63] px-4 pb-4 rounded-b-[28px] z-[2] elevation-6 pt-[${insets.top + 12}px]`}>
+          <View className="bg-[#0a1c63] px-4 pb-4 rounded-b-[28px] z-[2] elevation-6" style={{ paddingTop: insets.top + 12 }}>
             <View className="flex-row justify-between items-center mb-5">
               <View>
                 <Text className="text-[#93afd4] text-[12px] font-semibold">Salary++</Text>

@@ -9,58 +9,23 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
 import { Image, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useGetRequest } from '@/hooks/api/useGetRequest';
-import { RootState } from '@/store';
-import { useSelector } from 'react-redux';
+import { useEmployeeProfile } from '@/hooks/useEmployeeProfile';
 
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function LaunchpadHeader() {
   const router = useRouter();
-  const [profile,    setProfile]    = useState<Record<string, any> | null>(null);
-  const employeeId = useSelector((s: RootState) => s.role.employeeId);
-  const tenantCode = useSelector((s: RootState) => s.role.org);
-
-  // Fetch employee profile
-  useGetRequest<any[]>({
-    url: 'contract_employee/search',
-    method: 'POST',
-    data: [
-      ...(tenantCode ? [{ field: 'tenantCode', operator: 'eq', value: tenantCode }] : []),
-      ...(employeeId ? [{ field: 'employeeID', operator: 'eq', value: employeeId }] : []),
-    ],
-    enabled: !!(tenantCode && employeeId),
-    dependencies: [tenantCode, employeeId],
-    onSuccess: (rows) => setProfile(Array.isArray(rows) && rows.length > 0 ? rows[0] : null),
-    onError:   ()     => setProfile(null),
-  });
-
-  // Derived display values
-  const fullName = useMemo(() => {
-    if (!profile) return '';
-    const joined = [profile.firstName, profile.middleName, profile.lastName]
-      .filter(Boolean)
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-    return joined;
-  }, [profile]);
-
-  const department = profile?.deployment?.department?.departmentName as string | undefined;
-  const displayId  = (profile?.employeeID as string) || '';
-
-  const subtitle = [displayId, department].filter(Boolean).join('  ·  ');
+  // Same profile API (employeeDetails/profile) the other headers use.
+  const { employeeId, name, location } = useEmployeeProfile();
+  const fullName = name === employeeId ? '' : name;
+  const subtitle = [employeeId ? `ID ${employeeId}` : '', location].filter(Boolean).join('  ·  ');
 
   // Photo URL from profile (field name may vary by API)
-  const photoUrl = useMemo(() => {
-    const url = profile?.photoUrl ?? profile?.profilePhoto ?? profile?.photo ?? profile?.imageUrl;
-    return typeof url === 'string' && url.startsWith('http') ? url : null;
-  }, [profile]);
+  const photoUrl: string | null = null;
 
   return (
     <>

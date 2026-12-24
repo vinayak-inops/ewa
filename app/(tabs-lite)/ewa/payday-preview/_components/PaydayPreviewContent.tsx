@@ -114,7 +114,7 @@ export function PaydayPreviewContent() {
   const txCount    = transactions.length;
 
   return (
-    <View className={`flex-1 bg-[#f1f5f9] pt-[${insets.top}px]`}>
+    <View className="flex-1 bg-[#f1f5f9]" style={{ paddingTop: insets.top }}>
       <StatusBar barStyle="light-content" backgroundColor="#0a1c63" />
 
       <ScreenHeader
@@ -123,7 +123,7 @@ export function PaydayPreviewContent() {
         onBack={() => router.push('/(tabs-lite)/ewa' as any)}
       />
 
-      <View className={`h-[${HEADER_SPACER_HEIGHT(insets.top)}px]`} />
+      <View className="" style={{ height: HEADER_SPACER_HEIGHT(insets.top) }} />
 
       <ScrollView
         showsVerticalScrollIndicator={false}

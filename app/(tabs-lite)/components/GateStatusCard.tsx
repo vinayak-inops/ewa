@@ -32,12 +32,14 @@ function DiagonalStripes() {
 type Props = {
   status?:    string;   // default: "CLEARED\nTO WORK"
   subtitle?:  string;   // default: "You can come to work tomorrow"
+  label?:     string;   // default: "GATE STATUS"
   shiftInfo?: string;   // default: "B Shift · 14:00–22:00 · Gate 3 · Plant 2"
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function GateStatusCard({
+  label     = 'GATE STATUS',
   status    = 'CLEARED\nTO WORK',
   subtitle  = 'You can come to work tomorrow',
   shiftInfo = 'B Shift · 14:00–22:00 · Gate 3 · Plant 2 — Hosur',
@@ -55,7 +57,7 @@ export function GateStatusCard({
 
         {/* Date label */}
         <Text className="text-white/75 text-[11px] font-bold tracking-[1.2px]">
-          GATE STATUS · {dayLabel}
+          {label} · {dayLabel}
         </Text>
 
         {/* Status lines */}

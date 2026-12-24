@@ -1,6 +1,7 @@
 ﻿import { Ionicons } from "@expo/vector-icons"
 import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useSelectedEmployeeId } from "@/hooks/selected-employee"
 import { RootState } from "@/store"
 import React, { useEffect, useMemo, useState } from "react"
 import { useSelector } from "react-redux"
@@ -168,7 +169,8 @@ function InputRow({ icon, children, error, filled, disabled }: {
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function OtFormPopup({ onClose, onSuccess }: Props) {
-  const employeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
+  const ownId = useSelector((s: RootState) => s.role.employeeId) ?? ""   // logged-in user
+  const employeeId = useSelectedEmployeeId()                              // employee the overtime is for
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
 
   const { data: profile } = useGetRequest<Record<string, any>>({
@@ -272,8 +274,8 @@ export default function OtFormPopup({ onClose, onSuccess }: Props) {
         approvedOT: approvedVal,
         tenantCode,
         organizationCode: tenantCode,
-        uploadedBy: employeeId,
-        createdBy: employeeId,
+        uploadedBy: ownId,
+        createdBy: ownId,
         createdOn,
         uploadTime,
         appliedDate,

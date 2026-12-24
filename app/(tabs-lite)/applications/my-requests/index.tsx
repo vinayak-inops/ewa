@@ -82,7 +82,17 @@ function TabList({ tab, body, headers, bottomPad, onOpen }: TabListProps) {
     return <View className="flex-1 items-center justify-center"><ActivityIndicator size="large" color="#14213a" /></View>
   }
 
+  if (items.length === 0) {
+    return (
+      <View className="mx-4 bg-white rounded-2xl border border-slate-100 py-10 items-center">
+        <Ionicons name="document-outline" size={32} color="#c8cdd8" />
+        <Text className="text-sm text-slate-400 mt-2">{tab === "all" ? "No requests yet" : `No ${tab} requests`}</Text>
+      </View>
+    )
+  }
+
   return (
+    <View className="mx-4 bg-white rounded-2xl border border-slate-100 overflow-hidden" style={{ flexShrink: 1, marginBottom: bottomPad }}>
     <FlatList
       data={items}
       keyExtractor={(it, i) => it._id || String(i)}
@@ -91,21 +101,14 @@ function TabList({ tab, body, headers, bottomPad, onOpen }: TabListProps) {
       onEndReachedThreshold={0.4}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#14213a" />}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingBottom: bottomPad }}
-      className="bg-white border-y border-slate-100"
-      style={{ flexGrow: 0, maxHeight: "100%" }}
-      ListEmptyComponent={
-        <View className="py-12 items-center">
-          <Ionicons name="document-outline" size={32} color="#c8cdd8" />
-          <Text className="text-sm text-slate-400 mt-2">{tab === "all" ? "No requests yet" : `No ${tab} requests`}</Text>
-        </View>
-      }
+      style={{ flexGrow: 0 }}
       ListFooterComponent={
         loading && hasMore && items.length > 0
           ? <View className="py-3 items-center"><ActivityIndicator size="small" color="#1f6b3f" /></View>
           : null
       }
     />
+    </View>
   )
 }
 

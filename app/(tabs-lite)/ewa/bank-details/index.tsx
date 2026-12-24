@@ -13,7 +13,7 @@ export default function EwaBankDetailsPage() {
     <View className="flex-1 bg-[#f1f5f9]">
       <StatusBar barStyle="light-content" backgroundColor="#0b1c4e" />
 
-      <View className={`bg-[#0b1c4e] px-4 pb-[18px] pt-[${insets.top + 12}px]`}>
+      <View className="bg-[#0b1c4e] px-4 pb-[18px]" style={{ paddingTop: insets.top + 12 }}>
         <View className="flex-row justify-between items-center">
           <View className="flex-row items-center gap-3">
             <Pressable onPress={() => router.push('/(tabs-lite)/ewa' as any)} hitSlop={8} className="w-8 h-8 rounded-full bg-white/[0.12] items-center justify-center">

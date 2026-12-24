@@ -51,7 +51,12 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
   }
 
   // Hide tab bar on the select-employee page (it has its own Continue footer)
-  if (pathname.startsWith('/attendance/select-employee') || pathname.startsWith('/attendance/register-face')) {
+  if (
+    pathname === '/attendance' ||
+    pathname.startsWith('/attendance/day-details') ||
+    pathname.startsWith('/attendance/select-employee') ||
+    pathname.startsWith('/attendance/register-face')
+  ) {
     return null;
   }
 
@@ -65,7 +70,9 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
 
   return (
     <View
-      className={`bg-white border-t border-[#e5e7eb] flex-row items-stretch justify-around elevation-[12] pb-[${Math.max(insets.bottom, 8)}px]`}
+      className="bg-white border-t border-[#e5e7eb] flex-row items-stretch justify-around elevation-[12]"
+      // Dynamic padding must be a style: NativeWind can't build `pb-[${n}px]` class names at runtime.
+      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
     >
       <TabItem
         label="Home"
@@ -81,7 +88,10 @@ function LiteCustomTabBar({ state, navigation }: BottomTabBarProps) {
         iconActive="time"
         focused={state.index === attendanceIndex}
         disabled={!visible.attendance}
-        onPress={() => nav(state.routes[attendanceIndex].name)}
+        onPress={() =>
+          // Always land on the employee picker, never on a month summary left open from before.
+          (navigation as any).navigate(state.routes[attendanceIndex].name, { screen: 'index' })
+        }
       />
 
       <TabItem

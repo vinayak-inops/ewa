@@ -1,5 +1,6 @@
 ﻿
 import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useSelectedEmployeeId } from "@/hooks/selected-employee"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
 import { Calendar, ChevronDown, Clock, X } from "lucide-react-native"
@@ -268,7 +269,8 @@ function validateForm(f: FormData): FormErrors {
 export default function EditPunchFormModal({
   isOpen, onClose, punchRecord, attendanceDate, month, year, onSuccess,
 }: Props) {
-  const jwtEmployeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
+  const jwtEmployeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""   // logged-in user
+  const targetEmployeeId = useSelectedEmployeeId()                                   // employee the punch is for
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
 
 
@@ -328,7 +330,7 @@ export default function EditPunchFormModal({
     setErrors(errs)
     if (Object.keys(errs).length > 0) return
 
-    const employeeID = punchRecord?.employeeID || jwtEmployeeId
+    const employeeID = punchRecord?.employeeID || targetEmployeeId
     if (!employeeID || !tenantCode) {
       setErrors(p => ({ ...p, remarks: "Unable to determine employee or tenant. Please try again." }))
       return

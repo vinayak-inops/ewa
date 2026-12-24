@@ -35,7 +35,7 @@ export function FwHeroSection({
   const progressPercent = limitAmount > 0 ? Math.min((takenAmount / limitAmount) * 100, 100) : 0;
 
   return (
-    <View className={`bg-[#1a2a5c] px-4 pb-[18px] rounded-b-[22px] pt-[${paddingTop + 20}px]`}>
+    <View className="bg-[#1a2a5c] px-4 pb-[18px] rounded-b-[22px]" style={{ paddingTop: paddingTop + 20 }}>
       {/* Greeting row */}
       <View className="flex-row justify-between items-center mb-[14px]">
         <Text className="text-white text-[18px] font-bold">Namaste, {employeeName || '[Name]'}</Text>

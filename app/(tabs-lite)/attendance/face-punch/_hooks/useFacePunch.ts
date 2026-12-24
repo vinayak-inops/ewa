@@ -19,10 +19,23 @@ type TodayPunch = {
   readerSerialNumber: string;
 };
 
+type DayStatus = {
+  date: string;
+  isPresent?: boolean; isHoliday?: boolean; isWeekOff?: boolean; onLeave?: boolean;
+  leaveType?: string | null; onHalfDayLeave?: boolean;
+  firstHalfLeaveType?: string | null; secondHalfLeaveType?: string | null;
+  hoursWorked?: number; extraHours?: number; shiftCode?: string | null;
+  firstIn?: any; lastOut?: any;
+};
+const punchTime = (p: any): string => (p ? fmt(p.transactionTime || p.punchedTime || p.time || p.punchTime || '') : '');
+const punchPlace = (p: any): string => p?.readerSerialNumber || p?.location || p?.siteName || '';
+
 type FirstPunch = { time: string; location: string; isIn: boolean };
+export type DayState = 'notStarted' | 'onShift' | 'completed' | 'holiday' | 'weekOff' | 'leave';
 
 function fmt(iso: string) {
   if (!iso) return '--:--';
+  if (/^\d{1,2}:\d{2}/.test(iso)) return iso.slice(0, 5).padStart(5, '0');
   try {
     return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
   } catch { return '--:--'; }
@@ -68,6 +81,9 @@ type Params = {
 
 type UseFacePunchResult = {
   firstPunch:      FirstPunch | null;
+  lastPunch:       { time: string; location: string } | null;
+  dayState:        DayState;
+  dayNote:         string;
   workedDisplay:   string;
   progressPct:     number;
   punchDirection:  'in' | 'out';
@@ -103,6 +119,18 @@ export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftSt
     onError:   () => setTodayPunches([]),
   });
 
+  // ── Today's day status (dayStatus API) ────────────────────────────────────
+  const [dayStatus, setDayStatus] = useState<DayStatus | null>(null);
+  const today = todayISOKey();
+  useGetRequest<DayStatus[]>({
+    url: 'dayStatus',
+    method: 'POST',
+    data: { employeeID: employeeId, fromDate: today, toDate: today },
+    enabled: !!employeeId,
+    onSuccess: (rows) => setDayStatus((Array.isArray(rows) ? rows : []).find(r => r?.date?.slice(0, 10) === today) ?? null),
+    onError: () => setDayStatus(null),
+  });
+
   const sortedPunches = useMemo(
     () => [...todayPunches].sort((a, b) =>
       new Date(a.transactionTime || a.punchedTime).getTime() -
@@ -112,6 +140,9 @@ export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftSt
   );
 
   const firstPunch = useMemo((): FirstPunch | null => {
+    if (dayStatus?.firstIn) {
+      return { time: punchTime(dayStatus.firstIn), location: punchPlace(dayStatus.firstIn) || `${gateName} · ${plantName}`, isIn: true };
+    }
     if (sortedPunches.length === 0) return null;
     const p = sortedPunches[0];
     const isIn = p.inOut?.toUpperCase() === 'I' || p.typeOfMovement?.toUpperCase() === 'I';
@@ -120,7 +151,7 @@ export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftSt
       location: p.readerSerialNumber || `${gateName} · ${plantName}`,
       isIn,
     };
-  }, [sortedPunches, gateName, plantName]);
+  }, [dayStatus, sortedPunches, gateName, plantName]);
 
   const punchDirection = useMemo((): 'in' | 'out' => {
     if (sortedPunches.length === 0) return 'in';
@@ -129,13 +160,24 @@ export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftSt
     return isIn ? 'out' : 'in';
   }, [sortedPunches]);
 
+  const lastPunch = useMemo(() => {
+    const out = dayStatus?.lastOut;
+    if (!out) return null;
+    const t = punchTime(out);
+    // A single punch can come back as both first-in and last-out.
+    if (dayStatus?.firstIn && t === punchTime(dayStatus.firstIn)) return null;
+    return { time: t, location: punchPlace(out) };
+  }, [dayStatus]);
+
   const workedMinutes = useMemo(() => {
+    if (typeof dayStatus?.hoursWorked === 'number' && dayStatus.hoursWorked > 0) return Math.round(dayStatus.hoursWorked * 60);
+    if (lastPunch) return 0;
     if (!firstPunch) return 0;
     const [h, m] = firstPunch.time.split(':').map(Number);
     if (isNaN(h) || isNaN(m)) return 0;
     const punchInMs = new Date().setHours(h, m, 0, 0);
     return Math.max(0, Math.floor((Date.now() - punchInMs) / 60000));
-  }, [firstPunch]);
+  }, [dayStatus, firstPunch, lastPunch]);
 
   const shiftTotalMinutes = useMemo(() => {
     const [sh, sm] = shiftStart.split(':').map(Number);
@@ -145,6 +187,15 @@ export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftSt
 
   const workedDisplay = `${Math.floor(workedMinutes / 60)}h ${workedMinutes % 60}m`;
   const progressPct   = Math.min(1, workedMinutes / shiftTotalMinutes);
+
+  const dayState: DayState = dayStatus?.isHoliday ? 'holiday'
+    : dayStatus?.isWeekOff ? 'weekOff'
+    : dayStatus?.onLeave ? 'leave'
+    : lastPunch ? 'completed'
+    : firstPunch ? 'onShift' : 'notStarted';
+  const dayNote = dayStatus?.onHalfDayLeave
+    ? `Half-day leave${dayStatus.firstHalfLeaveType || dayStatus.secondHalfLeaveType ? ` (${dayStatus.firstHalfLeaveType || dayStatus.secondHalfLeaveType})` : ''}`
+    : dayState === 'leave' && dayStatus?.leaveType ? `On leave (${dayStatus.leaveType})` : '';
 
   // ── Allotted sites (siteMapping API) ──────────────────────────────────────
   useEffect(() => {
@@ -260,6 +311,9 @@ export function useFacePunch({ employeeId, tenantCode, organizationCode, shiftSt
 
   return {
     firstPunch,
+    lastPunch,
+    dayState,
+    dayNote,
     workedDisplay,
     progressPct,
     punchDirection,

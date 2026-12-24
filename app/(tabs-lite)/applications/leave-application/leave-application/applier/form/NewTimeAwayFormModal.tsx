@@ -17,6 +17,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import LeaveSubmitSuccess from '../../leave-submit-success'
 import { useBlockedDates } from '../../../_components/hooks/useBlockedDates'
+import { useSelectedEmployeeId } from '@/hooks/selected-employee'
 import { useLeaveIdentity } from '../../../_components/hooks/useLeaveIdentity'
 import { useLeavePolicy } from '../../../_components/hooks/useLeavePolicy'
 
@@ -208,7 +209,8 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
   const [submitApiError, setSubmitApiError] = useState('')
   const [successData, setSuccessData] = useState<{ employeeID: string; dates: string; leaveCode: string } | null>(null)
 
-  const { employeeId, tenantCode } = useLeaveIdentity()
+  const { employeeId: ownId, tenantCode } = useLeaveIdentity()   // logged-in user
+  const employeeId = useSelectedEmployeeId()                       // employee the leave is for
   const insets = useSafeAreaInsets()
 
   const { data: profile } = useGetRequest<Record<string, any>>({
@@ -318,8 +320,8 @@ export default function NewTimeAwayFormModal({ isOpen, onClose, onSuccess }: Pro
         workflowName: 'leave Application',
         stateEvent: 'NEXT',
         typeOfAbsence: 'Time Away',
-        uploadedBy: employeeId,
-        createdBy: employeeId,
+        uploadedBy: ownId,
+        createdBy: ownId,
         createdOn,
         employeeID: employeeId,
         fromDate: sorted.length ? toddmmyyyy(sorted[0]!) : '',

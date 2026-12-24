@@ -23,7 +23,7 @@ export function GwHero({
   onWithdraw,
 }: Props) {
   return (
-    <View className={`bg-[#14503c] px-4 pb-4 rounded-b-[20px] pt-[${paddingTop + 18}px]`}>
+    <View className="bg-[#14503c] px-4 pb-4 rounded-b-[20px]" style={{ paddingTop: paddingTop + 18 }}>
       {/* Top row */}
       <View className="flex-row justify-between items-start mb-4">
         <View>

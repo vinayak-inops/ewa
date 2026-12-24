@@ -133,6 +133,7 @@ function TabList({ tab, baseBody, headers, search, refreshKey, hiddenIds, bottom
   }
 
   return (
+    <View className="mx-4 bg-white rounded-2xl border border-slate-100 overflow-hidden" style={{ flexShrink: 1, marginBottom: bottomPad }}>
     <FlatList
       data={visible}
       keyExtractor={(it, i) => it._id || String(i)}
@@ -141,12 +142,10 @@ function TabList({ tab, baseBody, headers, search, refreshKey, hiddenIds, bottom
       onEndReachedThreshold={0.4}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); reload() }} tintColor="#14213a" />}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={{ paddingBottom: bottomPad }}
-      className="bg-white border-y border-slate-100"
-      style={{ flexGrow: 0, maxHeight: "100%" }}
+      style={{ flexGrow: 0 }}
       ItemSeparatorComponent={() => <View className="h-px bg-[#f1f5f9]" />}
       ListEmptyComponent={
-        <View className="bg-white rounded-2xl border border-slate-100 py-10 items-center">
+        <View className="py-10 items-center">
           <Ionicons name="checkmark-circle-outline" size={36} color="#c8cdd8" />
           <Text className="text-sm font-semibold text-slate-400 mt-2">
             {tab === "pending" ? "No requests waiting" : `No ${tab} requests`}
@@ -159,6 +158,7 @@ function TabList({ tab, baseBody, headers, search, refreshKey, hiddenIds, bottom
           : null
       }
     />
+    </View>
   )
 }
 

@@ -23,7 +23,7 @@ export function CwHero({
   onTakeWage,
 }: Props) {
   return (
-    <View className={`bg-[#3b2a1e] px-4 pb-[22px] rounded-b-[22px] pt-[${paddingTop + 20}px]`}>
+    <View className="bg-[#3b2a1e] px-4 pb-[22px] rounded-b-[22px]" style={{ paddingTop: paddingTop + 20 }}>
       {/* Project row */}
       <View className="flex-row items-center gap-3 mb-4">
         <View className="w-10 h-10 rounded-[10px] bg-[#f59e0b] items-center justify-center shrink-0">

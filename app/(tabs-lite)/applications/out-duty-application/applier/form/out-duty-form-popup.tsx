@@ -1,6 +1,7 @@
 ﻿import OutDutySubmitSuccess from "../../_components/out-duty-submit-success"
 import { useGetRequest } from "@/hooks/api/useGetRequest"
 import { usePostRequest } from "@/hooks/api/usePostRequest"
+import { useSelectedEmployeeId } from "@/hooks/selected-employee"
 import { RootState } from "@/store"
 import { Ionicons } from "@expo/vector-icons"
 import React, { useEffect, useMemo, useState } from "react"
@@ -195,7 +196,8 @@ function InputRow({ icon, children, error, filled }: {
 
 export default function OutDutyFormPopup({ onClose, onSuccess }: Props) {
   const insets     = useSafeAreaInsets()
-  const employeeId = useSelector((s: RootState) => s.role.employeeId) ?? ""
+  const ownId = useSelector((s: RootState) => s.role.employeeId) ?? ""   // logged-in user
+  const employeeId = useSelectedEmployeeId()                              // employee the out duty is for
   const tenantCode = useSelector((s: RootState) => s.role.org) ?? ""
 
   const { data: profile } = useGetRequest<Record<string, any>>({
@@ -275,7 +277,7 @@ export default function OutDutyFormPopup({ onClose, onSuccess }: Props) {
         remarks: remarks.trim(),
         tenantCode,
         workflowName: "outDuty Application",
-        uploadedBy: employeeId, createdBy: employeeId,
+        uploadedBy: ownId, createdBy: ownId,
         createdOn: `${yy}-${mo}-${dd}T${hh}:${mi}:${ss}.${ms}+05:30`,
         uploadTime: `${yy}-${mo}-${dd}T${hh}:${mi}:${ss}`,
         organizationCode: tenantCode,

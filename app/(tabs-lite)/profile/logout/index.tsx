@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bffLogout } from '@/hooks/auth/bff-session';
 import { clearBiometricSession } from '@/hooks/auth/biometric-session';
 import { clearAuthTokens } from '@/hooks/auth/token-store';
@@ -37,6 +38,8 @@ export default function LogoutScreen() {
     try { await bffLogout(); } catch {}
     await clearBiometricSession();
     await clearAuthTokens();
+    // Recently picked employees belong to this user; don't leak them to the next login.
+    await AsyncStorage.removeItem('face-punch:recent-employees').catch(() => {});
     dispatch(clearRole());
     router.replace('/(auth)/login');
   };
@@ -102,7 +105,7 @@ export default function LogoutScreen() {
         </View>
 
         {/* Bottom actions */}
-        <View className={`mt-auto pt-6 pb-[${Math.max(insets.bottom, 20)}px]`}>
+        <View className="mt-auto pt-6" style={{ paddingBottom: Math.max(insets.bottom, 20) }}>
           <Pressable
             onPress={performLogout}
             disabled={isLoggingOut}
